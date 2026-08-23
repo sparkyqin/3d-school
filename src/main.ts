@@ -2,13 +2,15 @@
 // TODO(渐进拆分): 本文件当前为整块游戏逻辑。将按模块拆分为 src/ 下多个文件后, 移除本行并补上类型。
 //
 import * as THREE from 'three';
-import { buildCampus, ground, cars, hoopPos, accessibleBuildings, swing, seesaw, flag,
-  lampHeads, clouds, npcDeskPos, teacherNPC, subjectBoard, drawSubjectBoard, libraryBooks,
-  ringZ1, ringZ2, ringX1, ringX2, nextMorningReading } from './world/campus';
+import { buildCampus } from './world/campus';
 import { makeStudent } from './world/character';
 import { makeCar, makeBus, makeSubwayCar } from './world/vehicles';
 import { chatTopics } from './npc/chatTopics';
+import { npcDefs, doorW, cafFront, cafPlaza, dormFront, breakSpots, lunchSpots, exerciseSpots } from './npc/npcData';
 import { quizBank, QUIZ_LEVEL } from './systems/quizData';
+import { DAY_LEN, hourNow, dayFrac, skyState, nightFactor, CLASS_SUBJECTS, SUBJECT_LABEL, periodAt } from './systems/daycycle';
+import { playBell, speakText } from './systems/audio';
+import { PATH, PCOLS, pidx, pcx, pcz, blockRect, carveRect, findPath, isOpen, nearestOpenCell } from './systems/pathfinding';
 import { colliders, collidePlayer } from './world/collision';
 import { GATE_Z, MAIN, LIB, GYM, LAB, CAF, DORM, ADMIN, FIELD, COURT, PLAY, FOUNTAIN, GARDEN } from './world/config';
 
@@ -54,47 +56,11 @@ const { ground, cars, hoopPos, accessibleBuildings, swing, seesaw, flag, lampHea
 /* ============================================================
    昼夜系统
 ============================================================ */
-const DAY_LEN = 600;      // 一天实际时长（秒）≈10分钟/天，避免时间过飞
 let dayTime = 0;          // 当日已过时间
 let dayCount = 1;
-function hourNow() { return 7 + (dayTime / DAY_LEN) * 15; } // 7:00 → 22:00
-function dayFrac() { return dayTime / DAY_LEN; }
 
-// 天空关键帧（插值）
-const SKY = [
-  { f: 0.00, sky: 0x9ed2ff, fog: 0xcfe4ff, sun: [0.6, 0.9, 0.35], sunI: 0.75, hemiI: 0.72, sunC: 0xfff2d6 }, // 7:00
-  { f: 0.28, sky: 0x74c6f2, fog: 0xbcdff5, sun: [0.1, 1.0, 0.2], sunI: 1.15, hemiI: 0.85, sunC: 0xfff6e0 }, // ~11:12
-  { f: 0.44, sky: 0x68c2f0, fog: 0xaeddf5, sun: [-0.2, 1.0, 0.1], sunI: 1.2, hemiI: 0.85, sunC: 0xfff6e0 }, // ~13:36
-  { f: 0.60, sky: 0x8cc4ef, fog: 0xc2d9ee, sun: [-0.5, 0.9, 0.3], sunI: 0.95, hemiI: 0.72, sunC: 0xffe8c8 }, // ~16:00
-  { f: 0.74, sky: 0xffa36b, fog: 0xecc0a6, sun: [-0.72, 0.5, 0.4], sunI: 0.35, hemiI: 0.5, sunC: 0xffc9a0 },  // ~18:06 黄昏
-  { f: 0.82, sky: 0x3a4a6b, fog: 0x3a4a6b, sun: [-0.9, 0.25, 0.3], sunI: 0.14, hemiI: 0.36, sunC: 0x9fb4d8 }, // ~19:18
-  { f: 1.00, sky: 0x0e1b30, fog: 0x0e1b30, sun: [0.0, 0.7, 0.2], sunI: 0.08, hemiI: 0.3, sunC: 0xaac4ff },   // 22:00
-];
-function v3lerp(a, b, t) {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-}
-function skyState(frac) {
-  let a = SKY[0], b = SKY[SKY.length - 1];
-  for (let i = 0; i < SKY.length - 1; i++) {
-    if (frac >= SKY[i].f && frac <= SKY[i + 1].f) { a = SKY[i]; b = SKY[i + 1]; break; }
-  }
-  const span = (b.f - a.f) || 1;
-  const t = Math.max(0, Math.min(1, (frac - a.f) / span));
-  return {
-    sky: new THREE.Color(a.sky).lerp(new THREE.Color(b.sky), t),
-    fog: new THREE.Color(a.fog).lerp(new THREE.Color(b.fog), t),
-    sunC: new THREE.Color(a.sunC).lerp(new THREE.Color(b.sunC), t),
-    sunI: a.sunI + (b.sunI - a.sunI) * t,
-    hemiI: a.hemiI + (b.hemiI - a.hemiI) * t,
-    dir: v3lerp(a.sun, b.sun, t),
-  };
-}
-function nightFactor() {
-  const h = hourNow();
-  return Math.max(0, Math.min(1, (h - 18.2) / 1.8));
-}
 function applySky() {
-  const s = skyState(dayFrac());
+  const s = skyState(dayFrac(dayTime));
   scene.background.copy(s.sky);
   scene.fog.color.copy(s.fog);
   sun.color.copy(s.sunC);
@@ -104,7 +70,7 @@ function applySky() {
   sun.position.set(gx + s.dir[0] * 260, gy + s.dir[1] * 300, gz + s.dir[2] * 260);
   sun.target.position.set(gx, 0, gz);
   sun.target.updateMatrixWorld();
-  const n = nightFactor();
+  const n = nightFactor(hourNow(dayTime));
   lampHeads.forEach(h => { h.material.emissiveIntensity = 0.5 + 3.2 * n; });
   // 地铁乘车：压暗环境模拟隧道
   if (rideActive && rideMode === 'subway') {
@@ -119,45 +85,9 @@ let gy = 0;
 /* ============================================================
    作息时间表
 ============================================================ */
-// 各节"上课"轮流科目：语文→数学→英语→语文→数学（让玩家能上到语文课）
-const CLASS_SUBJECTS = ['chinese', 'math', 'english', 'chinese', 'math'];
-const SUBJECT_LABEL = { math: '数学', chinese: '语文', english: '英语' };
 
-function periodAt(h) {
-  if (h < 8.0)  return { name: '早读',   type: 'read',   subject: 'chinese' };
-  if (h < 9.2)  return { name: '上课·语文', type: 'class', subject: 'chinese' };
-  if (h < 9.8)  return { name: '课间',   type: 'break' };
-  if (h < 11.0) return { name: '上课·数学', type: 'class', subject: 'math' };
-  if (h < 11.5) return { name: '课间操', type: 'exercise' };
-  if (h < 12.4) return { name: '上课·英语', type: 'class', subject: 'english' };
-  if (h < 13.8) return { name: '午休',   type: 'lunch' };
-  if (h < 14.8) return { name: '上课·语文', type: 'class', subject: 'chinese' };
-  if (h < 15.8) return { name: '活动课', type: 'activity' };
-  if (h < 16.5) return { name: '放学',   type: 'after' };
-  return { name: '夜晚·自由', type: 'night' };
-}
-let currentPeriod = periodAt(hourNow());
+let currentPeriod = periodAt(hourNow(dayTime));
 let fastForward = false;
-
-// 铃声（WebAudio）
-let audioCtx = null;
-function playBell(high = false) {
-  try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const now = audioCtx.currentTime;
-    const notes = high ? [880, 1174] : [659, 880];
-    notes.forEach((f, i) => {
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      o.type = 'triangle'; o.frequency.value = f;
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
-      o.connect(g).connect(audioCtx.destination);
-      o.start(now + i * 0.25); o.stop(now + i * 0.9);
-    });
-  } catch (e) {}
-}
 
 /* ============================================================
    玩家
@@ -172,33 +102,6 @@ const ponytails = girl.userData.tails;
    NPC 学生 + 作息调度
    A* 寻路走格点（避开建筑），进教室/食堂走门洞走廊
 ============================================================ */
-const PATH = { CELL: 4, MIN: -120, MAX: 120 };
-const PCOLS = (PATH.MAX - PATH.MIN) / PATH.CELL;
-const blocked = new Uint8Array(PCOLS * PCOLS);
-function pidx(x, z) {
-  const cx = Math.floor((x - PATH.MIN) / PATH.CELL);
-  const cz = Math.floor((z - PATH.MIN) / PATH.CELL);
-  if (cx < 0 || cx >= PCOLS || cz < 0 || cz >= PCOLS) return -1;
-  return cz * PCOLS + cx;
-}
-function pcx(i) { return PATH.MIN + (i % PCOLS) * PATH.CELL + PATH.CELL / 2; }
-function pcz(i) { return PATH.MIN + Math.floor(i / PCOLS) * PATH.CELL + PATH.CELL / 2; }
-function blockRect(x0, x1, z0, z1) {
-  const cx0 = Math.max(0, Math.floor((x0 - PATH.MIN) / PATH.CELL));
-  const cx1 = Math.min(PCOLS - 1, Math.floor((x1 - PATH.MIN) / PATH.CELL));
-  const cz0 = Math.max(0, Math.floor((z0 - PATH.MIN) / PATH.CELL));
-  const cz1 = Math.min(PCOLS - 1, Math.floor((z1 - PATH.MIN) / PATH.CELL));
-  for (let cx = cx0; cx <= cx1; cx++)
-    for (let cz = cz0; cz <= cz1; cz++) blocked[cz * PCOLS + cx] = 1;
-}
-function carveRect(x0, x1, z0, z1) {
-  const cx0 = Math.max(0, Math.floor((x0 - PATH.MIN) / PATH.CELL));
-  const cx1 = Math.min(PCOLS - 1, Math.floor((x1 - PATH.MIN) / PATH.CELL));
-  const cz0 = Math.max(0, Math.floor((z0 - PATH.MIN) / PATH.CELL));
-  const cz1 = Math.min(PCOLS - 1, Math.floor((z1 - PATH.MIN) / PATH.CELL));
-  for (let cx = cx0; cx <= cx1; cx++)
-    for (let cz = cz0; cz <= cz1; cz++) blocked[cz * PCOLS + cx] = 0;
-}
 // 建筑（含城市楼）标记阻挡
 colliders.forEach(c => blockRect(c.x0 - 0.5, c.x1 + 0.5, c.z0 - 0.5, c.z1 + 0.5));
 // 可进入建筑内部：先整体阻挡，再开凿门洞走廊
@@ -215,92 +118,6 @@ carveRect(DORM.cx - DORM.w / 2 + 1, DORM.cx + DORM.w / 2 - 1, DORM.cz - 10, DORM
 carveRect(LAB.cx - LAB.w / 2 + 1, LAB.cx + LAB.w / 2 - 1, LAB.cz - 6, LAB.cz + LAB.d / 2 - 1);
 carveRect(ADMIN.cx - ADMIN.w / 2 + 1, ADMIN.cx + ADMIN.w / 2 - 1, ADMIN.cz - 6, ADMIN.cz + ADMIN.d / 2 - 1);
 
-const DR = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-function findPath(x0, z0, x1, z1) {
-  const s = pidx(x0, z0), g = pidx(x1, z1);
-  if (s < 0 || g < 0) return null;
-  if (s === g) return [new THREE.Vector3(x1, 0, z1)];
-  if (blocked[g]) return null;
-  const cost = new Float32Array(blocked.length).fill(Infinity);
-  const prev = new Int32Array(blocked.length).fill(-2);
-  const open = [s]; cost[s] = 0; prev[s] = -1;
-  let found = false;
-  while (open.length) {
-    let bi = 0;
-    for (let i = 1; i < open.length; i++) if (cost[open[i]] < cost[open[bi]]) bi = i;
-    const cur = open.splice(bi, 1)[0];
-    if (cur === g) { found = true; break; }
-    const cx = cur % PCOLS, cz = Math.floor(cur / PCOLS);
-    for (const [dx, dz] of DR) {
-      const nx = cx + dx, nz = cz + dz;
-      if (nx < 0 || nx >= PCOLS || nz < 0 || nz >= PCOLS) continue;
-      const ni = nz * PCOLS + nx;
-      if (blocked[ni]) continue;
-      const nc = cost[cur] + (dx && dz ? 1.414 : 1);
-      if (nc < cost[ni]) { cost[ni] = nc; prev[ni] = cur; open.push(ni); }
-    }
-  }
-  if (!found) return null;
-  const cells = [];
-  let ci = g;
-  while (ci >= 0) { cells.push(ci); ci = prev[ci]; }
-  cells.reverse();
-  const way = [];
-  let prevDir = null;
-  for (let i = 0; i < cells.length; i++) {
-    const cx = cells[i] % PCOLS, cz = Math.floor(cells[i] / PCOLS);
-    if (i < cells.length - 1) {
-      const nx = cells[i + 1] % PCOLS, nz = Math.floor(cells[i + 1] / PCOLS);
-      const dir = (nx - cx) + ':' + (nz - cz);
-      if (dir !== prevDir) { way.push(new THREE.Vector3(pcx(cells[i]), 0, pcz(cells[i]))); prevDir = dir; }
-    }
-  }
-  way.push(new THREE.Vector3(x1, 0, z1));
-  return way;
-}
-
-// 区域点（开阔地）
-const doorW = new THREE.Vector3(0, 0, -16);        // 主楼门口
-const cafFront = new THREE.Vector3(CAF.cx, 0, CAF.cz + CAF.d / 2 + 2); // 食堂门前
-const cafPlaza = new THREE.Vector3(CAF.cx, 0, 30); // 食堂前广场（南侧开阔）
-const dormFront = new THREE.Vector3(DORM.cx, 0, DORM.cz + DORM.d / 2 + 2);
-const breakSpots = [
-  new THREE.Vector3(PLAY.cx, 0, PLAY.cz + 2),
-  new THREE.Vector3(FIELD.cx, 0, FIELD.cz),
-  new THREE.Vector3(GARDEN.x, 0, GARDEN.z),
-  new THREE.Vector3(0, 0, 40),
-  new THREE.Vector3(COURT.cx, 0, COURT.cz),
-  new THREE.Vector3(GYM.cx - 6, 0, GYM.cz + GYM.d / 2 + 4),
-  new THREE.Vector3(0, 0, 60),
-  new THREE.Vector3(-55, 0, 25),
-];
-const lunchSpots = [
-  new THREE.Vector3(-55, 0, 52), new THREE.Vector3(-55, 0, 56),
-  new THREE.Vector3(-58, 0, 55), new THREE.Vector3(-52, 0, 55),
-  new THREE.Vector3(-55, 0, 60), new THREE.Vector3(-58, 0, 59),
-  new THREE.Vector3(-52, 0, 59), new THREE.Vector3(-55, 0, 48),
-];
-// 课间操站位：分散在操场各处，避免全部挤在一个点
-const exerciseSpots = [
-  new THREE.Vector3(FIELD.cx - 7, 0, FIELD.cz + 3),
-  new THREE.Vector3(FIELD.cx + 7, 0, FIELD.cz + 3),
-  new THREE.Vector3(FIELD.cx - 7, 0, FIELD.cz - 4),
-  new THREE.Vector3(FIELD.cx + 7, 0, FIELD.cz - 4),
-  new THREE.Vector3(FIELD.cx, 0, FIELD.cz + 6),
-  new THREE.Vector3(FIELD.cx - 4, 0, FIELD.cz + 9),
-  new THREE.Vector3(FIELD.cx + 4, 0, FIELD.cz + 9),
-  new THREE.Vector3(FIELD.cx, 0, FIELD.cz - 7),
-];
-const npcDefs = [
-  { name: '小雨', hair: 0x3e2723, top: 0x1976d2, bottom: 0x263238, desk: 0, break: 2, shoe: 0x263238 },
-  { name: '阿杰', hair: 0x212121, top: 0x2e7d32, bottom: 0x37474f, desk: 1, break: 1, shoe: 0x1b1b1b },
-  { name: '婷婷', hair: 0x5d4037, top: 0xad1457, bottom: 0x4a148c, desk: 2, break: 4, shoe: 0x880e4f },
-  { name: '小磊', hair: 0x4e342e, top: 0xef6c00, bottom: 0x4e342e, desk: 3, break: 3, shoe: 0xbf360c },
-  { name: '悦悦', hair: 0x6a3f1f, top: 0x7b1fa2, bottom: 0x37474f, desk: 4, break: 5, shoe: 0x4a148c },
-  { name: '明轩', hair: 0x3e2723, top: 0x00838f, bottom: 0x263238, desk: 5, break: 6, shoe: 0x212121 },
-  { name: '思思', hair: 0x8d4e85, top: 0xf06292, bottom: 0x4a148c, desk: 6, break: 7, shoe: 0x880e4f },
-  { name: '浩然', hair: 0x212121, top: 0x5d4037, bottom: 0x3e2723, desk: 7, break: 0, shoe: 0x1b1b1b },
-];
 const npcs = npcDefs.map((def, i) => {
   const grp = makeStudent(def);
   grp.position.set(breakSpots[def.break].x, 0, breakSpots[def.break].z);
@@ -445,20 +262,6 @@ quizSpeakEl.addEventListener('click', () => {
   const q = quizState.list[quizState.idx];
   if (q) speakText(q.speak || q.q);
 });
-
-// 语音朗读（触屏自动、桌面手动）
-function speakText(text) {
-  if (!('speechSynthesis' in window) || !text) return;
-  try {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'zh-CN'; u.rate = 0.9; u.pitch = 1.1;
-    const vs = window.speechSynthesis.getVoices();
-    const zv = vs.find(v => /zh|cmn/i.test(v.lang)) || vs.find(v => /Chinese/i.test(v.name));
-    if (zv) u.voice = zv;
-    window.speechSynthesis.speak(u);
-  } catch (e) {}
-}
 
 function startQuiz(cat) {
   if (quizState.active) return;
@@ -1070,7 +873,7 @@ function updateFFUI() {
 
 function updateStateUI() {
   periodEl.textContent = currentPeriod.name;
-  const h = hourNow();
+  const h = hourNow(dayTime);
   const hh = String(Math.floor(h)).padStart(2, '0');
   const mm = String(Math.floor((h % 1) * 60)).padStart(2, '0');
   clockEl.textContent = hh + ':' + mm;
@@ -1313,24 +1116,6 @@ lookZoneEl.addEventListener('touchcancel', () => { lookState.active = false; });
 // 点地行走：把屏幕轻点换算到地面坐标，用寻路走过去
 const tapRay = new THREE.Raycaster();
 const tapNdc = new THREE.Vector2();
-function nearestOpenCell(x, z) {
-  const cx0 = Math.floor((x - PATH.MIN) / PATH.CELL);
-  const cz0 = Math.floor((z - PATH.MIN) / PATH.CELL);
-  if (cx0 < 0 || cx0 >= PCOLS || cz0 < 0 || cz0 >= PCOLS) return -1;
-  if (!blocked[cz0 * PCOLS + cx0]) return cz0 * PCOLS + cx0;
-  for (let r = 1; r <= 10; r++) {
-    for (let dz = -r; dz <= r; dz++) {
-      for (let dx = -r; dx <= r; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-        const cx = cx0 + dx, cz = cz0 + dz;
-        if (cx < 0 || cx >= PCOLS || cz < 0 || cz >= PCOLS) continue;
-        const i = cz * PCOLS + cx;
-        if (!blocked[i]) return i;
-      }
-    }
-  }
-  return -1;
-}
 function tapMove(cx, cy) {
   if (stateLock || quizState.active || chatActive || pickupActive || readingBook || fadePhase > 0) return;
   if (girl.userData.path) return;
@@ -1341,7 +1126,7 @@ function tapMove(cx, cy) {
   if (!hits.length) return;
   const p = hits[0].point;
   let goal = pidx(p.x, p.z);
-  if (goal < 0 || blocked[goal]) {
+  if (!isOpen(goal)) {
     goal = nearestOpenCell(p.x, p.z);
     if (goal < 0) return;
   }
@@ -1551,7 +1336,7 @@ function update(dt) {
   if (!atHome) dayTime += dt * (fastForward ? 4 : 1);
   if (dayTime >= DAY_LEN) { dayTime -= DAY_LEN; dayCount++; fastForward = false; updateFFUI(); }
   const prevPeriodType = currentPeriod.type;
-  currentPeriod = periodAt(hourNow());
+  currentPeriod = periodAt(hourNow(dayTime));
   if (currentPeriod.type !== prevPeriodType) {
     updateStateUI();
     playBell(currentPeriod.type === 'class' || currentPeriod.type === 'read');
@@ -2341,7 +2126,7 @@ function arriveHome() {
   girl.userData.path = null; girl.userData.targetRot = undefined; girl.userData.sitting = false;
   // 时间推进到晚上
   dayTime = DAY_LEN * 0.86;   // ≈ 19:54
-  currentPeriod = periodAt(hourNow());
+  currentPeriod = periodAt(hourNow(dayTime));
   routeStudentAll();
   promptEl.innerHTML = '到家啦！吃饭 / 写作业 / 玩耍，累了就上床<b>睡觉</b>';
   promptEl.style.display = 'block';
@@ -2373,7 +2158,7 @@ function leaveHomeToNextDay() {
     floorLevel = 0; currentRooftop = null; currentFloorBuilding = null; currentFloor = 1;
     yaw = 0; camYaw = 0; camPitch = -0.35;
     npcs.forEach(st => { st.wentHome = false; st.group.visible = true; st.path = []; st.state = 'idle'; });
-    currentPeriod = periodAt(hourNow());
+    currentPeriod = periodAt(hourNow(dayTime));
     routeStudentAll();
     clampStats(); updateStatsUI(); updateStateUI();
   });
