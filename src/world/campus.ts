@@ -357,7 +357,7 @@ const podium = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.3, 0.9),
   new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.8 }));
 podium.position.set(MAIN.cx, 0.65, MAIN.cz - MAIN.d / 2 + 3); podium.castShadow = true;
 buildGroup.add(podium);
-// 课桌（9 张：中间为玩家座位）
+// 课桌（9 张：中间为玩家座位）+ 椅凳（桌面 y1.15，凳面 y0.45）
 function makeDesk(x, z) {
   const g = new THREE.Group();
   const top = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.7),
@@ -368,6 +368,18 @@ function makeDesk(x, z) {
       new THREE.MeshStandardMaterial({ color: 0x795548, roughness: 0.8 }));
     leg.position.set(lx, 0.55, lz); g.add(leg);
   }
+  // 椅凳放在课桌北侧（学生面朝南 rot=π 坐下，臀部对准凳面）
+  const stool = new THREE.Group();
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.07, 0.55),
+    new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 }));
+  seat.position.y = 0.45; seat.castShadow = true; stool.add(seat);
+  for (let lx of [-0.22, 0.22]) for (let lz of [-0.22, 0.22]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 6),
+      new THREE.MeshStandardMaterial({ color: 0x795548, roughness: 0.8 }));
+    leg.position.set(lx, 0.225, lz); stool.add(leg);
+  }
+  stool.position.set(0, 0, 0.9);   // 课桌本地 +z（北）侧
+  g.add(stool);
   g.position.set(x, 0, z);
   return g;
 }
@@ -653,6 +665,21 @@ function makeTable(x, z) {
   return g;
 }
 [[-55, 50], [-55, 54], [-55, 58], [-58, 56], [-52, 56]].forEach(([x, z]) => scene.add(makeTable(x, z)));
+// 食堂长凳：餐桌两侧（±z 1.0m），凳面高 0.45，就餐坐下时有依托
+[[-55, 50], [-55, 54], [-55, 58], [-58, 56], [-52, 56]].forEach(([x, z]) => {
+  for (const dz of [-1.0, 1.0]) {
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.07, 0.4),
+      new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 }));
+    bench.position.set(x, 0.45, z + dz); bench.castShadow = true;
+    scene.add(bench);
+    for (const lx of [-0.75, 0.75]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 6),
+        new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.8 }));
+      leg.position.set(x + lx, 0.225, z + dz);
+      scene.add(leg);
+    }
+  }
+});
 // 宿舍（4 层，可进入）
 hollowCampusBox(DORM.cx, DORM.cz, DORM.w, DORM.d, 28, '#ffab91', '#ffe0e0', 4);
 // 宿舍内部：上下铺床位

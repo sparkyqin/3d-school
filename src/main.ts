@@ -24,6 +24,9 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// ACES 电影级色调映射：高光不过曝、色彩过渡更柔和（业界 3A/开放世界标配）
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd6ff);
@@ -112,7 +115,9 @@ npcDeskPos.forEach(([dx, dz]) => carveRect(dx - 1.5, dx + 1.5, dz - 0.6, dz + 2.
 carveRect(-1.5, 1.5, -23.5, -21.8); // 玩家座位
 carveRect(-61, -55, -40, -33); // 图书馆过道（门洞 → 阅读位）
 blockRect(CAF.cx - CAF.w / 2, CAF.cx + CAF.w / 2, CAF.cz - CAF.d / 2, CAF.cz + CAF.d / 2); // 食堂
-carveRect(-59, -51, 46, 64);  // 食堂过道（开口 → 餐桌）
+// 食堂过道：从北门(z=65)进 → 餐桌。z0 必须 > 46.4（南墙 collider z45~45.9 + 阻挡余量0.5，
+// 且 4m 格点 cell41 覆盖 z44~48），否则会把南墙格凿开，NPC 直接穿墙进食堂
+carveRect(-59, -51, 48.5, 64);
 // 新开凿的室内空间（体育馆/宿舍/实验楼/行政楼）
 carveRect(GYM.cx - GYM.w / 2 + 1, GYM.cx + GYM.w / 2 - 1, GYM.cz - 13, GYM.cz + GYM.d / 2 - 1);
 carveRect(DORM.cx - DORM.w / 2 + 1, DORM.cx + DORM.w / 2 - 1, DORM.cz - 10, DORM.cz + DORM.d / 2 - 1);
@@ -269,7 +274,8 @@ function startQuiz(cat) {
   // 'current' = 按当前课节科目决定（语文/数学/英语轮流）
   if (cat === 'current') cat = (currentPeriod && currentPeriod.subject) || 'math';
   const pool = (quizBank[cat] || []).filter(q => q.diff <= QUIZ_LEVEL);
-  if (!pool.length) { exitState(); return; }
+  // 无题可出：只跳过答题，不终止活动状态（角色仍坐下，状态计时器到点自然退出）
+  if (!pool.length) return;
   quizState.list = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
   quizState.active = true; quizState.cat = cat;
   quizState.idx = 0; quizState.right = 0; quizState.wrong = 0; quizState.answered = false;
@@ -365,7 +371,9 @@ function endQuiz() {
   quizEl.style.display = 'none';
   document.body.classList.remove('quiz-open');
   stats.knowledge += bonus; clampStats(); updateStatsUI();
-  exitState();
+  // 答完题只关答题面板：活动（上课/阅读/实验）继续，坐姿保持，
+  // 由 stateTimer > def.time 自动退出，或玩家按 E 手动退出
+  showLockHint(!isLockedNow());
 }
 
 function closeQuiz() {
@@ -375,7 +383,7 @@ function closeQuiz() {
   quizEl.style.display = 'none';
   document.body.classList.remove('quiz-open');
   updateStatsUI();
-  exitState();
+  showLockHint(!isLockedNow());
 }
 
 // 自由活动时段：课间 / 活动课 / 放学 / 夜晚（上课、午休、课间操时不贴身跟随）
@@ -937,6 +945,9 @@ function showLockHint(show) { lockhint.style.display = show ? 'block' : 'none'; 
 showLockHint(!IS_TOUCH);
 
 const isLockedNow = () => IS_TOUCH || document.pointerLockElement === renderer.domElement;
+
+// 坐姿高度：角色模型臀位约在局部 y≈1.2（inner 抬高 0.53 后），凳面高 0.45 → 身体下沉 ≈0.75
+const SIT_Y = 0.75;
 renderer.domElement.addEventListener('click', () => {
   if (IS_TOUCH || isLockedNow()) return;
   const p = renderer.domElement.requestPointerLock();
@@ -1100,6 +1111,8 @@ const SPEED = 8;
 const RUN = 16;
 const GRAVITY = 30;
 let yVel = 0, onGround = true;
+let running = false, moving = false;   // 供相机 FOV 反馈读取
+let jumpBuffer = 0;                    // 落地前按跳的缓冲窗口（秒）
 const START_POS = new THREE.Vector3(0, 0, 55);
 
 function resetGirl() {
@@ -1157,6 +1170,17 @@ function updateCamera() {
 
   camera.position.lerp(camPos, 0.25);
   camera.quaternion.setFromEuler(new THREE.Euler(camPitch, camYaw, 0, 'YXZ'));
+  // 跑步 FOV 反馈：冲刺时视野微张（60→66），停下平滑收回，强化速度感
+  const targetFov = (running && moving && !rideActive) ? 66 : 60;
+  if (Math.abs(camera.fov - targetFov) > 0.05) {
+    camera.fov += (targetFov - camera.fov) * 0.08;
+    camera.updateProjectionMatrix();
+  }
+  // 起跳缓冲：落地前 0.15s 内按下跳跃，落地瞬间自动起跳（手感优化）
+  if (jumpBuffer > 0) {
+    jumpBuffer -= 1 / 60;
+    if (onGround && !stateLock) { yVel = 9; onGround = false; jumpBuffer = 0; }
+  }
 }
 
 const promptEl = document.getElementById('prompt');
@@ -1323,7 +1347,7 @@ function update(dt) {
     girl.userData.tapArrive = false;
   }
   const path = girl.userData.path;
-  let moving = false;
+  moving = false; running = false;
   if (fadePhase > 0 || chatActive || pickupActive || readingBook || rideActive || atHome) {
     // 淡入淡出 / 聊天 / 阅读 / 接送 / 乘车 / 到家期间禁止自由移动
   } else if (pickupWalkHome) {
@@ -1378,7 +1402,7 @@ function update(dt) {
       move.addScaledVector(forward, touchMove.fwd);
       move.addScaledVector(right, touchMove.strafe);
     }
-    const running = (keys['ShiftLeft'] || keys['ShiftRight']) || touchRun;
+    running = (keys['ShiftLeft'] || keys['ShiftRight']) || touchRun;
     const sp = running ? RUN : SPEED;
     if (move.lengthSq() > 0) {
       move.normalize().multiplyScalar(sp * dt);
@@ -1388,7 +1412,11 @@ function update(dt) {
       walkPhase += dt * (running ? 16 : 10);
       moving = true;
     }
-    if (keys['Space'] && onGround) { yVel = 9; onGround = false; }
+    // 空格：在地面立即起跳；在空中记入缓冲，落地瞬间自动起跳
+    if (keys['Space']) {
+      if (onGround) { yVel = 9; onGround = false; }
+      else jumpBuffer = 0.15;
+    }
   }
 
   // 重力（滑梯动画期间由动画控制 Y；乘车期间由车辆控制 Y，不下落）
@@ -1449,6 +1477,8 @@ function update(dt) {
   } else if (girl.userData.sitting && !girl.userData.path) {
     legL.rotation.x = -1.2; legR.rotation.x = -1.2;
     armL.rotation.x = -0.6; armR.rotation.x = -0.6;
+    // 坐下时臀部落在凳面高度（重力分支每帧先归位 floorLevel，此处再加偏移不会累积）
+    girl.position.y = floorLevel + SIT_Y;
   } else {
     legL.rotation.x *= 0.8; legR.rotation.x *= 0.8;
     armL.rotation.x *= 0.8; armR.rotation.x *= 0.8;
@@ -1723,6 +1753,8 @@ function updateNPCs(dt) {
     if (st.state === 'sit') {
       ud.legL.rotation.x = -1.2; ud.legR.rotation.x = -1.2;
       ud.armL.rotation.x = -0.6; ud.armR.rotation.x = -0.6;
+      // 坐姿：同样落到凳面高度（走路分支每帧先归 y=0，此处加偏移不会累积）
+      st.group.position.y = SIT_Y;
       if (!st.path.length) st.group.rotation.y = Math.PI;
     } else if (st.state === 'walk') {
       const s = Math.sin(st.walkPhase);
@@ -2194,6 +2226,20 @@ if (location.hash === '#debug') {
     get skyColor() { return scene.background.getHex(); },
     get carPositions() { return cars.map(c => [Math.round(c.position.x * 100) / 100, Math.round(c.position.z * 100) / 100]); },
     get npcPositions() { return npcs.map(n => [Math.round(n.group.position.x * 100) / 100, Math.round(n.group.position.z * 100) / 100]); },
+    // 验证：起点→终点的 A* 路径是否穿越某矩形（世界坐标），供穿墙回归测试
+    pathCrossesRect(x0, z0, x1, z1, rx0, rz0, rx1, rz1) {
+      const p = findPath(x0, z0, x1, z1);
+      if (!p) return null;
+      for (let i = 1; i < p.length; i++) {
+        const steps = Math.ceil(p[i].distanceTo(p[i - 1]) / 0.5);
+        for (let s = 0; s <= steps; s++) {
+          const x = THREE.MathUtils.lerp(p[i - 1].x, p[i].x, s / steps);
+          const z = THREE.MathUtils.lerp(p[i - 1].z, p[i].z, s / steps);
+          if (x > rx0 && x < rx1 && z > rz0 && z < rz1) return { x, z };
+        }
+      }
+      return null;
+    },
     testScore() {
       if (bball.ball) removeBall();
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), ballMat);
