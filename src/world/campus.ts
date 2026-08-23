@@ -270,9 +270,44 @@ function makeBuildingSign(text, w, h, bg, fg) {
 const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 9, 12),
   new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 0.6, roughness: 0.3 }));
 flagPole.position.set(FLAG.x, 4.5, FLAG.z); flagPole.castShadow = true; scene.add(flagPole);
-const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.1),
-  new THREE.MeshStandardMaterial({ color: 0xff3b3b, side: THREE.DoubleSide }));
-flag.position.set(FLAG.x + 1.7, 9.3, FLAG.z); scene.add(flag);
+// 旗杆顶端金球
+const flagCap = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12),
+  new THREE.MeshStandardMaterial({ color: 0xffd54f, metalness: 0.8, roughness: 0.25 }));
+flagCap.position.set(FLAG.x, 9.1, FLAG.z); scene.add(flagCap);
+// 国旗：细分平面 + 五星贴图，靠旗杆端固定、自由端做波浪飘动
+function makeFlagTexture() {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 210;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#ff3b3b'; x.fillRect(0, 0, 320, 210);
+  // 画五角星（cx,cy 中心，r 外接半径，旋转角）
+  function star(cx, cy, r, rot) {
+    x.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rr = i % 2 === 0 ? r : r * 0.382;
+      const a = rot + i * Math.PI / 5;
+      const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+      i === 0 ? x.moveTo(px, py) : x.lineTo(px, py);
+    }
+    x.closePath(); x.fill();
+  }
+  x.fillStyle = '#ffde00';
+  star(50, 50, 26, -Math.PI / 2);          // 左上大星（一个角朝右上小星方向）
+  // 4 颗小星，朝向大星中心
+  const bigCx = 50, bigCy = 50;
+  const small = [[110, 18], [138, 40], [138, 72], [110, 94]];
+  for (const [sx, sy] of small) {
+    const ang = Math.atan2(bigCy - sy, bigCx - sx);
+    star(sx, sy, 9, ang);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  return t;
+}
+const flagGeo = new THREE.PlaneGeometry(3.2, 2.1, 10, 7);
+const flag = new THREE.Mesh(flagGeo, new THREE.MeshStandardMaterial({
+  map: makeFlagTexture(), side: THREE.DoubleSide, roughness: 0.85,
+}));
+flag.position.set(FLAG.x + 1.6, 9.3, FLAG.z); flag.castShadow = true; scene.add(flag);
 
 /* ============================================================
    主教学楼（6 层，地面层为室内教室）
@@ -849,15 +884,45 @@ const swing = makeSwing(); swing.position.x = 2.5; playGroup.add(swing);
 const seesaw = makeSeesaw(); seesaw.position.z = 3; seesaw.position.x = 1; playGroup.add(seesaw);
 
 // 喷泉
+const fountainGroup = new THREE.Group();
 const fountainBase = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, 1.2, 24),
   new THREE.MeshStandardMaterial({ color: 0x9e9e9e, roughness: 0.7 }));
-fountainBase.position.set(FOUNTAIN.x, 0.6, FOUNTAIN.z); fountainBase.castShadow = true; scene.add(fountainBase);
+fountainBase.position.set(FOUNTAIN.x, 0.6, FOUNTAIN.z); fountainBase.castShadow = true; fountainGroup.add(fountainBase);
 const fountainWater = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.2, 24),
-  new THREE.MeshStandardMaterial({ color: 0x4fc3f7, roughness: 0.2 }));
-fountainWater.position.set(FOUNTAIN.x, 1.25, FOUNTAIN.z); scene.add(fountainWater);
+  new THREE.MeshStandardMaterial({ color: 0x4fc3f7, roughness: 0.15, transparent: true, opacity: 0.85 }));
+fountainWater.position.set(FOUNTAIN.x, 1.25, FOUNTAIN.z); fountainGroup.add(fountainWater);
 const fountainJet = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 2.6, 12),
-  new THREE.MeshStandardMaterial({ color: 0x80deea, roughness: 0.2, transparent: true, opacity: 0.6 }));
-fountainJet.position.set(FOUNTAIN.x, 2.6, FOUNTAIN.z); scene.add(fountainJet);
+  new THREE.MeshStandardMaterial({ color: 0x80deea, roughness: 0.2, transparent: true, opacity: 0.5 }));
+fountainJet.position.set(FOUNTAIN.x, 2.6, FOUNTAIN.z); fountainGroup.add(fountainJet);
+// 水花粒子：圆形径向渐变贴图 + Points
+function makeDropTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d')!;
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.4, 'rgba(180,230,255,0.9)');
+  g.addColorStop(1, 'rgba(180,230,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+const DROP_COUNT = 140;
+const dropPos = new Float32Array(DROP_COUNT * 3);
+const dropParts: { vx: number; vy: number; vz: number; life: number }[] = [];
+for (let i = 0; i < DROP_COUNT; i++) {
+  dropParts.push({ vx: 0, vy: 0, vz: 0, life: 0 });
+  dropPos[i * 3] = FOUNTAIN.x;
+  dropPos[i * 3 + 1] = -5;            // 初始藏在地下，不可见
+  dropPos[i * 3 + 2] = FOUNTAIN.z;
+}
+const dropGeo = new THREE.BufferGeometry();
+dropGeo.setAttribute('position', new THREE.BufferAttribute(dropPos, 3));
+const fountainDrops = new THREE.Points(dropGeo, new THREE.PointsMaterial({
+  size: 0.22, map: makeDropTexture(), transparent: true, depthWrite: false,
+  opacity: 0.9, sizeAttenuation: true,
+}));
+fountainDrops.userData = { parts: dropParts, count: DROP_COUNT };
+fountainGroup.add(fountainDrops);
+scene.add(fountainGroup);
 
 // 花园（花圃）
 function flowerBed(x, z) {
@@ -1183,7 +1248,8 @@ const clouds = [
     morningReadIdx++;
     return b;
   }
-  return { ground, cars, hoopPos, accessibleBuildings, swing, seesaw, flag, lampHeads, clouds,
+  return { ground, cars, hoopPos, accessibleBuildings, swing, seesaw, flag, fountain: { base: fountainBase, water: fountainWater, jet: fountainJet, drops: fountainDrops },
+    lampHeads, clouds,
     npcDeskPos, teacherNPC, subjectBoard, drawSubjectBoard, morningReadings, libraryBooks,
     ringZ1, ringZ2, ringX1, ringX2, nextMorningReading };
 }

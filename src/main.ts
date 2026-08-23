@@ -50,7 +50,7 @@ scene.add(sun);
 scene.add(sun.target);
 
 // 校园世界搭建（围墙 / 建筑 / 绿地 / 街景 / 云）
-const { ground, cars, hoopPos, accessibleBuildings, swing, seesaw, flag, lampHeads, clouds,
+const { ground, cars, hoopPos, accessibleBuildings, swing, seesaw, flag, fountain, lampHeads, clouds,
   npcDeskPos, teacherNPC, subjectBoard, drawSubjectBoard, libraryBooks,
   ringZ1, ringZ2, ringX1, ringX2, nextMorningReading } = buildCampus(scene);
 
@@ -1444,6 +1444,8 @@ function update(dt) {
     legR.rotation.x = -s * 0.6;
     armL.rotation.x = -s * 0.5;
     armR.rotation.x = s * 0.5;
+    // 走路微起伏：抬腿瞬间身体微升，消除"踩泥"感（仅地面行走；滑梯/乘车由各自逻辑覆盖 y）
+    if (slidePhase < 0 && !rideActive) girl.position.y = floorLevel + Math.abs(s) * 0.06;
   } else if (girl.userData.sitting && !girl.userData.path) {
     legL.rotation.x = -1.2; legR.rotation.x = -1.2;
     armL.rotation.x = -0.6; armR.rotation.x = -0.6;
@@ -1471,7 +1473,25 @@ function update(dt) {
   if (seesaw.userData.board) {
     seesaw.userData.board.rotation.z = Math.sin(performance.now() * 0.0015) * 0.12;
   }
-  flag.rotation.y = Math.sin(performance.now() * 0.003) * 0.3;
+  // 国旗飘动：细分平面顶点 z 位移波浪，靠旗杆端(x=-1.6)振幅0、自由端(x=+1.6)振幅大
+  {
+    const time = performance.now() * 0.003;
+    const pos = flag.geometry.attributes.position;
+    if (!flag.userData.orig) {
+      flag.userData.orig = pos.array.slice();
+      flag.geometry.computeVertexNormals();
+    }
+    const orig = flag.userData.orig as Float32Array;
+    for (let i = 0; i < pos.count; i++) {
+      const lx = orig[i * 3];          // 本地 x：-1.6(靠杆) ~ +1.6(自由端)
+      const ly = orig[i * 3 + 1];
+      const f = (lx + 1.6) / 3.2;      // 固定端 0 → 自由端 1
+      const wave = Math.sin(time * 2 - f * 5) * 0.28 * f;
+      pos.setXYZ(i, lx, ly, wave);
+    }
+    pos.needsUpdate = true;
+    flag.geometry.computeVertexNormals();
+  }
 
   // 滑梯动画（到达 slideSpot 后自动循环：爬梯→滑下→走回）
   if (currentState === 'play' && !girl.userData.path && slidePhase < 0) {
@@ -1530,6 +1550,9 @@ function update(dt) {
     if (p >= 1) { slidePhase = (slidePhase + 1) % 5; slideTimer = 0; }
   }
 
+  // 喷泉水花
+  updateFountain(dt);
+
   // NPC 更新
   updateNPCs(dt);
   updateFriendFollow(dt);
@@ -1573,6 +1596,48 @@ function update(dt) {
 
 function routeStudentAll() {
   npcs.forEach(st => { st.zoneKey = currentPeriod.type; routeStudent(st, currentPeriod.type); });
+}
+
+// 喷泉水花粒子 + 水柱脉动 + 水面涟漪
+const fountainTime0 = performance.now();
+function updateFountain(dt: number) {
+  const time = (performance.now() - fountainTime0) * 0.001;
+  // 水柱脉动
+  fountain.jet.scale.y = 1 + Math.sin(time * 3.5) * 0.1;
+  fountain.jet.material.opacity = 0.4 + Math.abs(Math.sin(time * 3.5)) * 0.2;
+  // 水面涟漪：透明度轻微脉动
+  (fountain.water.material as THREE.MeshStandardMaterial).opacity = 0.75 + Math.sin(time * 2) * 0.1;
+  // 粒子物理
+  const pos = fountain.drops.geometry.attributes.position as THREE.BufferAttribute;
+  const parts = fountain.drops.userData.parts as { vx: number; vy: number; vz: number; life: number }[];
+  const count = fountain.drops.userData.count as number;
+  const g = 14;                        // 喷泉下落重力（小于角色 GRAVITY，显飘逸）
+  const cx = FOUNTAIN.x, cz = FOUNTAIN.z;
+  const surfaceY = 1.3;
+  for (let i = 0; i < count; i++) {
+    const p = parts[i];
+    p.life -= dt;
+    p.vy -= g * dt;
+    const ix = i * 3;
+    const arr = pos.array as Float32Array;
+    arr[ix] += p.vx * dt;
+    arr[ix + 1] += p.vy * dt;
+    arr[ix + 2] += p.vz * dt;
+    // 落回水面或寿命到 → 重新从喷口喷出
+    if (arr[ix + 1] < surfaceY || p.life <= 0) {
+      // 中央喷口略带随机偏移，向上 + 水平散布
+      const spread = Math.random() * 0.4;
+      const ang = Math.random() * Math.PI * 2;
+      arr[ix] = cx + Math.cos(ang) * spread;
+      arr[ix + 1] = surfaceY + Math.random() * 0.3;
+      arr[ix + 2] = cz + Math.sin(ang) * spread;
+      p.vy = 7 + Math.random() * 3;          // 上升初速
+      p.vx = Math.cos(ang) * (1 + Math.random() * 1.5);
+      p.vz = Math.sin(ang) * (1 + Math.random() * 1.5);
+      p.life = 2 + Math.random();
+    }
+  }
+  pos.needsUpdate = true;
 }
 
 // 老师显示/隐藏 + 讲台科目牌 + 微小站立动画
