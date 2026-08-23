@@ -16,6 +16,7 @@ import { colliders, collidePlayer } from './world/collision';
 import { GATE_Z, MAIN, LIB, GYM, LAB, CAF, DORM, ADMIN, FIELD, COURT, PLAY, FOUNTAIN, GARDEN } from './world/config';
 import { DISHES, makeDishMesh } from './world/canteen';
 import { attachGLTFPlayer } from './world/playerModel';
+import { saveGame, loadGame, clearSave } from './systems/save';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -1067,6 +1068,36 @@ function updateBballHUD() {
 }
 
 /* ============================================================
+   存档（localStorage）：自动保存 + 启动读档
+============================================================ */
+function doSave() {
+  saveGame({
+    dayCount, dayTime,
+    stats: { ...stats },
+    friendships: { ...friendships },
+    bballScore: bball.score,
+  });
+}
+// 节流自动保存：每 5s 一次；关键节点（睡觉进入次日）立即保存
+let autoSaveTimer = 0;
+function saveNow() { doSave(); autoSaveTimer = 0; }
+
+// 启动读档：恢复天数/时刻/属性/好感度，位置与 NPC 布局按当前时段重新路由
+(function restoreSave() {
+  const s = loadGame();
+  if (!s) return;
+  dayCount = s.dayCount;
+  dayTime = s.dayTime;
+  Object.assign(stats, s.stats);
+  Object.keys(s.friendships || {}).forEach(k => {
+    if (k in friendships) friendships[k] = s.friendships[k];
+  });
+  if (typeof s.bballScore === 'number') bball.score = s.bballScore;
+  currentPeriod = periodAt(hourNow(dayTime));
+  clampStats(); updateStatsUI(); updateStateUI(); updateFriendsUI();
+})();
+
+/* ============================================================
    篮球小游戏
 ============================================================ */
 const { bball, ballMat, shootBall, removeBall, updateBall } = createBasketball({
@@ -1522,6 +1553,9 @@ function update(dt) {
   clampStats();
   statTicker += dt;
   if (statTicker > 0.25) { statTicker = 0; updateStatsUI(); updateStateUI(); }
+  // 自动存档节流（5s）
+  autoSaveTimer += dt;
+  if (autoSaveTimer >= 5) { autoSaveTimer = 0; doSave(); }
 
   // 玩家路径移动（执行状态时自动走到目标点）
   // 手动摇杆/键盘可打断轻点寻路
@@ -2478,6 +2512,7 @@ function leaveHomeToNextDay() {
     girl.userData.path = null; girl.userData.targetRot = undefined; girl.userData.sitting = false;
     // 推进到次日 7:00
     dayTime = 0; dayCount++;
+    saveNow();   // 关键节点：新的一天立即存档
     girl.position.copy(START_POS);
     girl.position.y = 0; onGround = true; yVel = 0;
     floorLevel = 0; currentRooftop = null; currentFloorBuilding = null; currentFloor = 1;
@@ -2562,3 +2597,14 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
 });
+
+// 关闭/刷新页面前抢救一次存档
+window.addEventListener('beforeunload', () => { doSave(); });
+
+// 调试钩子扩展：手动存/读/清档，供自动化验证
+if (location.hash === '#debug' && window.__game) {
+  Object.assign(window.__game, {
+    saveNow, clearSave,
+    get friendshipsRaw() { return friendships; },
+  });
+}
