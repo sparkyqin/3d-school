@@ -10,6 +10,7 @@ import { npcDefs, doorW, cafFront, cafPlaza, dormFront, breakSpots, lunchSpots, 
 import { quizBank, QUIZ_LEVEL } from './systems/quizData';
 import { DAY_LEN, hourNow, dayFrac, skyState, nightFactor, CLASS_SUBJECTS, SUBJECT_LABEL, periodAt } from './systems/daycycle';
 import { playBell, speakText } from './systems/audio';
+import { createBasketball } from './systems/basketball';
 import { PATH, PCOLS, pidx, pcx, pcz, blockRect, carveRect, findPath, isOpen, nearestOpenCell } from './systems/pathfinding';
 import { colliders, collidePlayer } from './world/collision';
 import { GATE_Z, MAIN, LIB, GYM, LAB, CAF, DORM, ADMIN, FIELD, COURT, PLAY, FOUNTAIN, GARDEN } from './world/config';
@@ -898,79 +899,13 @@ function updateBballHUD() {
 /* ============================================================
    篮球小游戏
 ============================================================ */
-const bball = { active: false, score: 0, ball: null, t: 0 };
-const ballMat = new THREE.MeshStandardMaterial({ color: 0xff8c1a, roughness: 0.6 });
-function shootBall() {
-  if (bball.ball || !bball.active) return;
-  const cf = new THREE.Vector3(
-    -Math.sin(camYaw) * Math.cos(camPitch),
-    Math.sin(camPitch),
-    -Math.cos(camYaw) * Math.cos(camPitch)
-  );
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 12), ballMat);
-  mesh.castShadow = true;
-  const start = girl.position.clone();
-  start.x += cf.x * 2; start.z += cf.z * 2; start.y = 2.4;
-  mesh.position.copy(start);
-  scene.add(mesh);
-  const vel = cf.clone().multiplyScalar(17);
-  vel.y += 3.5;
-  bball.ball = { mesh, vel, t: 0, settled: 0, scored: false };
-}
-function removeBall() {
-  if (bball.ball) { scene.remove(bball.ball.mesh); bball.ball.mesh.geometry.dispose(); }
-  bball.ball = null;
-}
-function updateBall(dt) {
-  if (!bball.ball) return;
-  const b = bball.ball;
-  b.t += dt;
-  b.vel.y -= 18 * dt;
-
-  // 辅助瞄准：球向篮筐方向飞行且未过筐时，水平方向轻微向篮筐靠拢（降低瞄准难度）
-  if (!b.scored && b.vel.z < 0 && b.mesh.position.z > hoopPos.z - 0.5) {
-    const hdx = hoopPos.x - b.mesh.position.x;
-    const hdz = hoopPos.z - b.mesh.position.z;
-    const att = 1.6;
-    b.vel.x += hdx * att * dt;
-    b.vel.z += hdz * att * dt;
-  }
-
-  b.mesh.position.x += b.vel.x * dt;
-  b.mesh.position.y += b.vel.y * dt;
-  b.mesh.position.z += b.vel.z * dt;
-
-  // 进球判定：下坠阶段、篮筐高度附近（±1.5）、水平距离 ≤1.5 → 吸附进筐得分（判定更宽松）
-  if (!b.scored && b.vel.y < 0 && Math.abs(b.mesh.position.y - hoopPos.y) < 1.5) {
-    const dx = b.mesh.position.x - hoopPos.x;
-    const dz = b.mesh.position.z - hoopPos.z;
-    if (dx * dx + dz * dz < 1.5 * 1.5) {
-      b.scored = true;
-      b.mesh.position.x = hoopPos.x;
-      b.mesh.position.z = hoopPos.z;
-      bball.score++;
-      updateBballHUD();
-    }
-  }
-  // 篮板反弹（范围放宽）
-  if (!b.scored && b.vel.z < 0 && b.mesh.position.z < hoopPos.z &&
-      Math.abs(b.mesh.position.x - hoopPos.x) < 2.2 &&
-      b.mesh.position.y > 3.0 && b.mesh.position.y < 6.0) {
-    b.vel.z = Math.abs(b.vel.z) * 0.6;
-    b.mesh.position.z = hoopPos.z;
-  }
-  // 地面弹跳
-  if (b.mesh.position.y < 0.35 && b.vel.y < 0) {
-    b.mesh.position.y = 0.35;
-    b.vel.y *= -0.5;
-    b.vel.x *= 0.8;
-    b.vel.z *= 0.8;
-  }
-  if (Math.abs(b.vel.y) < 0.4 && b.mesh.position.y <= 0.4) {
-    b.settled += dt;
-    if (b.settled > 1.2) removeBall();
-  } else if (b.t > 10) removeBall();
-}
+const { bball, ballMat, shootBall, removeBall, updateBall } = createBasketball({
+  scene,
+  getPlayer: () => girl,
+  getCam: () => ({ yaw: camYaw, pitch: camPitch }),
+  hoopPos,
+  onScore: updateBballHUD,
+});
 
 /* ============================================================
    输入控制
