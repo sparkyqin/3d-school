@@ -1,6 +1,8 @@
-// @ts-nocheck
-// TODO(渐进拆分): 本文件当前为整块游戏逻辑。将按模块拆分为 src/ 下多个文件后, 移除本行并补上类型。
-//
+
+// 类型声明：调试钩子（#debug 时挂到 window 供自动化验证）
+declare global {
+  interface Window { __game?: Record<string, any>; }
+}
 import * as THREE from 'three';
 import { buildCampus } from './world/campus';
 import { makeStudent } from './world/character';
@@ -151,7 +153,16 @@ carveRect(DORM.cx - DORM.w / 2 + 1, DORM.cx + DORM.w / 2 - 1, DORM.cz - 10, DORM
 carveRect(LAB.cx - LAB.w / 2 + 1, LAB.cx + LAB.w / 2 - 1, LAB.cz - 6, LAB.cz + LAB.d / 2 - 1);
 carveRect(ADMIN.cx - ADMIN.w / 2 + 1, ADMIN.cx + ADMIN.w / 2 - 1, ADMIN.cz - 6, ADMIN.cz + ADMIN.d / 2 - 1);
 
-const npcs = npcDefs.map((def, i) => {
+// NPC 学生运行时状态（makeStudent 返回 Group + limb userData）
+interface NPCState {
+  def: { name: string; hair: number; top: number; bottom: number; desk: number; break: number; shoe: number };
+  group: any; desk: THREE.Vector3; lunch: any; break: any;
+  path: THREE.Vector3[]; state: string; arrive: string;
+  walkPhase: number; speed: number; zoneKey: any; idx: number; idleT: number;
+  following?: boolean; followDelay?: number; wentHome?: boolean;
+  chatPause?: boolean; baseRot?: number;
+}
+const npcs: NPCState[] = npcDefs.map((def, i) => {
   const grp = makeStudent(def);
   grp.position.set(breakSpots[def.break].x, 0, breakSpots[def.break].z);
   scene.add(grp);
@@ -168,7 +179,7 @@ const npcs = npcDefs.map((def, i) => {
 /* ============================================================
    同学聊天 / 交友系统
 ============================================================ */
-const friendships = {};
+const friendships: Record<string, number> = {};
 npcDefs.forEach(def => { friendships[def.name] = 0; });
 friendships['王老师'] = 0;   // 老师也可聊天交友
 
@@ -628,7 +639,13 @@ const stateDefs = {
   homeSleep:  { name: '睡觉',  sit: true,  time: 16, rot: 0,       path: [homeSleepPt], fx: () => { stats.energy += 40; stats.mood += 6; } },
 };
 
-const interactables = [
+// 交互物（电梯类带 building，其余可选 seat）
+interface Interactable {
+  name: string; pos: THREE.Vector3; radius: number; prompt: string; state: string;
+  building?: { x: number; z: number; w: number; d: number; h: number; name: string; entry: THREE.Vector3; currentFloor?: number | string };
+  seat?: THREE.Vector3;
+}
+const interactables: Interactable[] = [
   { name: '教室',   pos: new THREE.Vector3(0, 0, -15),  radius: 7, prompt: '按 <b>E</b> 进教室<b>听课</b>', state: 'class' },
   // 早读时教室入口的提示会由 updatePrompt 动态替换为"早读"
   { name: '图书馆', pos: new THREE.Vector3(LIB.cx, 0, LIB.cz + LIB.d / 2 + 2), radius: 6, prompt: '按 <b>E</b> 进图书馆<b>阅读</b>', state: 'library' },
@@ -661,8 +678,8 @@ let currentState = null;
 let slidePhase = -1;   // -1=未开始 0=走向楼梯 1=爬梯 2=移到滑道口 3=滑下 4=走回起点
 let slideTimer = 0;
 let floorLevel = 0;           // 0=地面, >0=楼顶高度
-let currentRooftop = null;    // 当前所在楼顶的建筑对象
-let currentFloorBuilding = null;  // 当前所在楼层的建筑（普通楼层，非楼顶）
+let currentRooftop: any = null;    // 当前所在楼顶的建筑对象
+let currentFloorBuilding: any = null;  // 当前所在楼层的建筑（普通楼层，非楼顶）
 let fadePhase = 0;            // 0=无 1=淡出中 2=淡入中
 let fadeAction = null;        // 淡出完成后执行的回调
 let fadeTimer = 0;
@@ -914,8 +931,8 @@ function updateDishEating(dt) {
    电梯系统
 ============================================================ */
 let elevatorActive = false;
-let currentElevatorBuilding = null;
-let currentFloor = 1;
+let currentElevatorBuilding: any = null;
+let currentFloor: number | string = 1;
 const elevatorEl = document.getElementById('elevator');
 const elevatorBuildingEl = document.getElementById('elevatorBuilding');
 const elevatorFloorsEl = document.getElementById('elevatorFloors');
@@ -930,7 +947,7 @@ function openElevator(building) {
   if (document.pointerLockElement) document.exitPointerLock();
 
   elevatorBuildingEl.textContent = building.name;
-  elevatorCurrentFloorEl.textContent = currentFloor;
+  elevatorCurrentFloorEl.textContent = String(currentFloor);
 
   // 生成楼层按钮
   const totalFloors = Math.floor(building.h / 4); // 每层约4米高
@@ -946,7 +963,7 @@ function openElevator(building) {
   elevatorFloorsEl.innerHTML = html;
 
   // 绑定点击事件
-  elevatorFloorsEl.querySelectorAll('.floor-btn').forEach(btn => {
+  elevatorFloorsEl.querySelectorAll<HTMLDivElement>('.floor-btn').forEach(btn => {
     btn.onclick = () => selectFloor(btn.dataset.floor);
   });
 
@@ -1031,12 +1048,12 @@ const gradesBar = document.getElementById('st-grades');
 const energyBar = document.getElementById('st-energy');
 const moodBar = document.getElementById('st-mood');
 const knowBar = document.getElementById('st-know');
-const vGrades = document.getElementById('v-grades');
-const vEnergy = document.getElementById('v-energy');
-const vMood = document.getElementById('v-mood');
-const vKnow = document.getElementById('v-know');
+const vGrades = document.getElementById('v-grades') as HTMLElement;
+const vEnergy = document.getElementById('v-energy') as HTMLElement;
+const vMood = document.getElementById('v-mood') as HTMLElement;
+const vKnow = document.getElementById('v-know') as HTMLElement;
 const bballEl = document.getElementById('bball');
-const bballScoreEl = document.getElementById('bball-score');
+const bballScoreEl = document.getElementById('bball-score') as HTMLElement;
 const fadeEl = document.getElementById('fade');
 const ffIndEl = document.getElementById('ff-ind');
 function updateFFUI() {
@@ -1057,14 +1074,14 @@ function updateStatsUI() {
   energyBar.style.width = stats.energy + '%';
   moodBar.style.width = stats.mood + '%';
   knowBar.style.width = stats.knowledge + '%';
-  vGrades.textContent = Math.round(stats.grades);
-  vEnergy.textContent = Math.round(stats.energy);
-  vMood.textContent = Math.round(stats.mood);
-  vKnow.textContent = Math.round(stats.knowledge);
+  vGrades.textContent = String(Math.round(stats.grades));
+  vEnergy.textContent = String(Math.round(stats.energy));
+  vMood.textContent = String(Math.round(stats.mood));
+  vKnow.textContent = String(Math.round(stats.knowledge));
 }
 function updateBballHUD() {
   bballEl.style.display = bball.active ? 'block' : 'none';
-  bballScoreEl.textContent = bball.score;
+  bballScoreEl.textContent = String(bball.score);
 }
 
 /* ============================================================
@@ -1082,7 +1099,19 @@ function doSave() {
 let autoSaveTimer = 0;
 function saveNow() { doSave(); autoSaveTimer = 0; }
 
+/* ============================================================
+   篮球小游戏
+============================================================ */
+const { bball, ballMat, shootBall, removeBall, updateBall } = createBasketball({
+  scene,
+  getPlayer: () => girl,
+  getCam: () => ({ yaw: camYaw, pitch: camPitch }),
+  hoopPos,
+  onScore: updateBballHUD,
+});
+
 // 启动读档：恢复天数/时刻/属性/好感度，位置与 NPC 布局按当前时段重新路由
+// （放在 bball 声明之后，读档里要恢复篮球得分）
 (function restoreSave() {
   const s = loadGame();
   if (!s) return;
@@ -1096,17 +1125,6 @@ function saveNow() { doSave(); autoSaveTimer = 0; }
   currentPeriod = periodAt(hourNow(dayTime));
   clampStats(); updateStatsUI(); updateStateUI(); updateFriendsUI();
 })();
-
-/* ============================================================
-   篮球小游戏
-============================================================ */
-const { bball, ballMat, shootBall, removeBall, updateBall } = createBasketball({
-  scene,
-  getPlayer: () => girl,
-  getCam: () => ({ yaw: camYaw, pitch: camPitch }),
-  hoopPos,
-  onScore: updateBballHUD,
-});
 
 /* ============================================================
    输入控制
@@ -2251,7 +2269,7 @@ function finishPickupWalkHome() {
   startRideHome();
 }
 
-pickupEl.querySelectorAll('.pickup-btn').forEach(btn => {
+pickupEl.querySelectorAll<HTMLButtonElement>('.pickup-btn').forEach(btn => {
   btn.onclick = () => selectPickupMode(btn.dataset.mode);
 });
 
@@ -2586,7 +2604,7 @@ if (location.hash === '#debug') {
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), ballMat);
       mesh.position.set(hoopPos.x, hoopPos.y + 1, hoopPos.z);
       scene.add(mesh);
-      bball.ball = { mesh, vel: new THREE.Vector3(0, -6, 0), t: 0, settled: 0 };
+      bball.ball = { mesh, vel: new THREE.Vector3(0, -6, 0), t: 0, settled: 0, scored: false };
     },
   };
 }
