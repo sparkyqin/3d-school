@@ -15,6 +15,7 @@ import { PATH, PCOLS, pidx, pcx, pcz, blockRect, carveRect, findPath, isOpen, ne
 import { colliders, collidePlayer } from './world/collision';
 import { GATE_Z, MAIN, LIB, GYM, LAB, CAF, DORM, ADMIN, FIELD, COURT, PLAY, FOUNTAIN, GARDEN } from './world/config';
 import { DISHES, makeDishMesh } from './world/canteen';
+import { attachGLTFPlayer } from './world/playerModel';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -123,6 +124,8 @@ scene.add(girl);
 const legL = girl.userData.legL, legR = girl.userData.legR;
 const armL = girl.userData.armL, armR = girl.userData.armR;
 const ponytails = girl.userData.tails;
+// GLTF 骨骼模型异步替换程序化角色（加载失败自动兜底保留原角色）
+const playerAnim = attachGLTFPlayer(girl);
 
 /* ============================================================
    NPC 学生 + 作息调度
@@ -1673,7 +1676,11 @@ function update(dt) {
     armL.rotation.x *= 0.8; armR.rotation.x *= 0.8;
   }
 
-  // 马尾飘动
+  // GLTF 骨骼动画：按移动状态切换 idle/walk/run（模型就绪前 setMode 只记账不生效）
+  playerAnim.setMode(moving ? (running ? 'run' : 'walk') : 'idle');
+  playerAnim.update(dt);
+
+  // 马尾飘动（GLTF 模型就绪后程序化角色已隐藏，此段自然空转）
   const t = performance.now() * 0.005;
   if (ponytails.length) {
     ponytails[0].tail.rotation.z = Math.sin(t) * 0.15 - 0.1;
