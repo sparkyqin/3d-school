@@ -31,8 +31,13 @@ src/
 │   ├── character.ts   # 角色工厂（玩家 + NPC 共用 makeStudent）
 │   └── vehicles.ts    # 车辆工厂（汽车 / 公交车 / 地铁车厢）
 ├── npc/
-│   └── chatTopics.ts  # NPC 聊天话题数据
+│   ├── chatTopics.ts  # NPC 聊天话题数据
+│   └── npcData.ts     # NPC 学生定义与活动区域点
 └── systems/
+    ├── daycycle.ts    # 昼夜时间常量、天空关键帧、作息时间表
+    ├── audio.ts       # WebAudio 铃声 + 语音朗读
+    ├── pathfinding.ts # A* 寻路（格点网格 + 门洞走廊开凿）
+    ├── basketball.ts  # 篮球小游戏（投篮物理 + 进筐判定）
     └── quizData.ts    # 知识问答题库
 ```
 
