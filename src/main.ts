@@ -15,6 +15,10 @@ import { PATH, PCOLS, pidx, pcx, pcz, blockRect, carveRect, findPath, isOpen, ne
 import { colliders, collidePlayer } from './world/collision';
 import { GATE_Z, MAIN, LIB, GYM, LAB, CAF, DORM, ADMIN, FIELD, COURT, PLAY, FOUNTAIN, GARDEN } from './world/config';
 import { DISHES, makeDishMesh } from './world/canteen';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 /* ============================================================
    渲染器 / 场景 / 相机
@@ -34,6 +38,23 @@ scene.background = new THREE.Color(0x9fd6ff);
 scene.fog = new THREE.Fog(0x9fd6ff, 220, 560);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1600);
+
+/* ------------------------------------------------------------
+   后处理链：RenderPass → UnrealBloomPass → OutputPass
+   - Bloom 让夜景路灯/霓虹/喷泉水花有真实泛光（白天阈值高不干扰画面）
+   - OutputPass 统一做色调映射(ACES)与 sRGB 输出
+   - 抗锯齿交给 renderer 的 MSAA（antialias:true 时 composer 会走 WebGLRenderTarget 的 samples）
+------------------------------------------------------------ */
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.35,  // strength：轻微泛光，避免画面整体发糊
+  0.6,   // radius：光晕扩散半径
+  0.85   // threshold：只让高亮度区域（灯、高光）起泛光
+);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
 
 /* ============================================================
    光照（昼夜会动态调整）
@@ -112,6 +133,7 @@ colliders.forEach(c => blockRect(c.x0 - 0.5, c.x1 + 0.5, c.z0 - 0.5, c.z1 + 0.5)
 // 可进入建筑内部：先整体阻挡，再开凿门洞走廊
 blockRect(MAIN.cx - MAIN.w / 2, MAIN.cx + MAIN.w / 2, MAIN.cz - MAIN.d / 2, MAIN.cz + MAIN.d / 2); // 主楼
 carveRect(-3, 3, -33, -18);   // 教室中央过道（门洞 → 后排，注意 z0 南 z1 北）
+carveRect(-2, 2, -39, -35);   // 讲台区（老师下课后能寻路走回/走出教室）
 npcDeskPos.forEach(([dx, dz]) => carveRect(dx - 1.5, dx + 1.5, dz - 0.6, dz + 2.2)); // 各课桌座位
 carveRect(-1.5, 1.5, -23.5, -21.8); // 玩家座位
 carveRect(-61, -55, -40, -33); // 图书馆过道（门洞 → 阅读位）
@@ -147,10 +169,12 @@ npcDefs.forEach(def => { friendships[def.name] = 0; });
 friendships['王老师'] = 0;   // 老师也可聊天交友
 
 // 老师"虚拟NPC"对象：复用学生聊天UI，但不参与寻路/课间路线
+// 注意：teacherMode 会同步给 teacherChat，聊天判定按老师当前所在位置计算
 const teacherChat = {
   def: { name: '王老师' },
   isTeacher: true,
   chatPause: false,
+  baseRot: undefined as number | undefined,
 };
 
 let chatActive = false;
@@ -163,8 +187,15 @@ const chatBodyEl = document.getElementById('chatBody');
 const chatOptsEl = document.getElementById('chatOpts');
 const friendsEl = document.getElementById('friends');
 
+// 老师当前所处位置（讲台/办公室/家），用于聊天时的朝向与提示
+let teacherMode = 'hidden';
+// 老师作息状态机：hidden / podium / office / gone + 行走路径
+let teacherScheduleMode = 'hidden';
+let teacherPath: THREE.Vector3[] = [];
+let teacherArriveMode = '';
+
 function npcNearby() {
-  // 老师（上课/早读时段在讲台前，且玩家不在特殊场景时优先判定）
+  // 老师：上课/早读在讲台、其余时段在办公室（夜晚回家后不可见不可聊）
   if (teacherNPC && teacherNPC.visible) {
     const dx = teacherNPC.position.x - girl.position.x;
     const dz = teacherNPC.position.z - girl.position.z;
@@ -182,7 +213,15 @@ function openChat(st) {
   chatActive = true;
   chatNPC = st;
   if (st.isTeacher) {
-    // 老师：面朝玩家（不动位置）
+    // 老师：办公室坐着时起身面朝玩家；讲台讲课时保持原位
+    if (teacherNPC && teacherMode === 'office') {
+      teacherChat.baseRot = teacherNPC.rotation.y;
+      const dx = girl.position.x - teacherNPC.position.x;
+      const dz = girl.position.z - teacherNPC.position.z;
+      teacherNPC.rotation.y = Math.atan2(dx, dz);
+      const ud = teacherNPC.userData;
+      ud.legL.rotation.x = -1.2; ud.legR.rotation.x = -1.2;   // 坐姿保持
+    }
     if (document.pointerLockElement) document.exitPointerLock();
     chatEl.style.display = 'block';
     showChatTopic(st);
@@ -247,6 +286,11 @@ function closeChat() {
   chatEl.style.display = 'none';
   chatCooldown = 1.5;
   showLockHint(!isLockedNow());
+  // 老师恢复办公室坐姿朝向（坐北朝南办公）
+  if (teacherNPC && teacherMode === 'office' && teacherChat.baseRot !== undefined) {
+    teacherNPC.rotation.y = teacherChat.baseRot;
+    teacherChat.baseRot = undefined;
+  }
   // 如果好感度足够高，让NPC跟随玩家
   checkFriendFollow();
 }
@@ -1428,7 +1472,16 @@ function update(dt) {
     playBell(currentPeriod.type === 'class' || currentPeriod.type === 'read');
     routeStudentAll();
     // 新的一天（早读）清理昨日残留的接送家长，避免阻塞当天放学
-    if (currentPeriod.type === 'read') removeParent();
+    if (currentPeriod.type === 'read') {
+      removeParent();
+      // 老师新一天回讲台（上一天夜晚已"回家"消失）
+      if (teacherNPC && !teacherNPC.visible) {
+        teacherNPC.position.copy(teacherPodiumPos);
+        teacherNPC.position.y = 0;
+        teacherNPC.visible = true;
+      }
+      teacherMode = 'podium'; teacherScheduleMode = 'podium'; teacherPath = [];
+    }
     // 放学时爸妈来接
     if (currentPeriod.type === 'after' && !parentNPC) {
       spawnParent();
@@ -1806,38 +1859,133 @@ function updateFountain(dt: number) {
   pos.needsUpdate = true;
 }
 
-// 老师显示/隐藏 + 讲台科目牌 + 微小站立动画
+/* ============================================================
+   老师作息：讲台讲课 ⇄ 行政楼办公室办公 ⇄ 夜晚回家
+   - 上课/早读：讲台前讲课（科目牌显示）
+   - 课间/课间操/午休/放学等：走去行政楼办公室，坐办公桌后批改作业
+   - 夜晚：与学生一样走到校门外"回家"消失，次日早读再出现
+============================================================ */
+const TEACHER_SPEED = 4.6;
+// 老师办公位：行政楼前台桌后，面朝南（玩家进门即可看到）
+const teacherDeskPos = new THREE.Vector3(ADMIN.cx, 0, ADMIN.cz - 1.2);
+// 讲台位：教室北墙前，面朝学生（+z）
+const teacherPodiumPos = new THREE.Vector3(0, 0, -38);
+
+// 目标作息 → 老师应处的模式
+function teacherTargetMode() {
+  const t = currentPeriod.type;
+  if (atHome || rideActive || pickupWalkHome) return 'hidden';
+  if (t === 'class' || t === 'read') return 'podium';
+  if (t === 'night') return 'hidden';       // 与学生同时回家
+  return 'office';                           // 课间/课间操/午休/活动课/放学：办公室办公
+}
+
+function routeTeacher(target: THREE.Vector3, mode: string) {
+  const path = findPath(teacherNPC.position.x, teacherNPC.position.z, target.x, target.z);
+  if (path && path.length) { teacherPath = path; }
+  else { teacherPath = []; teacherNPC.position.copy(target); teacherMode = mode; }
+  teacherArriveMode = mode;
+}
+
 function updateTeacher(dt) {
   if (!teacherNPC) return;
-  const onDuty = (currentPeriod.type === 'class' || currentPeriod.type === 'read')
-    && !atHome && !rideActive && !pickupWalkHome;
-  if (onDuty !== teacherNPC.visible) teacherNPC.visible = onDuty;
-  if (!onDuty) {
-    if (subjectBoard) subjectBoard.visible = false;
+  const want = teacherTargetMode();
+
+  // 模式切换：安排路线（正在聊天时不打断，聊天判定按当前位置算）
+  if (want !== teacherScheduleMode && !chatActive) {
+    teacherScheduleMode = want;
+    if (want === 'podium') {
+      routeTeacher(teacherPodiumPos, 'podium');
+    } else if (want === 'office') {
+      routeTeacher(teacherDeskPos, 'office');
+    } else if (want === 'hidden') {
+      // 夜晚/离校：走到校门外消失
+      routeTeacher(new THREE.Vector3(0, 0, GATE_Z + 8), 'gone');
+    }
+    // 离开讲台时立即收起科目牌（老师已不站在讲台）
+    if (want !== 'podium' && subjectBoard) subjectBoard.visible = false;
+  }
+
+  // 沿路径行走（被玩家叫住聊天时暂停赶路，面朝玩家）
+  if (chatActive && chatNPC === teacherChat && teacherPath.length) {
+    const dx = girl.position.x - teacherNPC.position.x;
+    const dz = girl.position.z - teacherNPC.position.z;
+    teacherNPC.rotation.y = Math.atan2(dx, dz);
+    const ud = teacherNPC.userData;
+    ud.legL.rotation.x *= 0.85; ud.legR.rotation.x *= 0.85;
+    ud.armL.rotation.x *= 0.85; ud.armR.rotation.x *= 0.85;
     return;
   }
-  // 科目牌内容
-  const label = currentPeriod.type === 'read' ? '早读 · 语文'
-    : (SUBJECT_LABEL[currentPeriod.subject] || '语文') + ' 课';
-  if (subjectBoard) {
-    if (!subjectBoard.visible || subjectBoard.userData.label !== label) {
-      drawSubjectBoard(label);
-      subjectBoard.userData.label = label;
+  if (teacherPath.length) {
+    const target = teacherPath[0];
+    const dx = target.x - teacherNPC.position.x;
+    const dz = target.z - teacherNPC.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.7) {
+      teacherPath.shift();
+      if (!teacherPath.length) {
+        teacherMode = teacherArriveMode;
+        if (teacherArriveMode === 'gone') teacherNPC.visible = false;
+        else teacherNPC.position.y = teacherArriveMode === 'office' ? SIT_Y : 0;
+      }
+    } else {
+      const v = TEACHER_SPEED * dt;
+      teacherNPC.position.x += (dx / d) * v;
+      teacherNPC.position.z += (dz / d) * v;
+      teacherNPC.position.y = 0;
+      teacherNPC.rotation.y = Math.atan2(dx, dz);
+      // 走路摆臂摆腿
+      teacherNPC.userData.idleT += dt;
+      const s = Math.sin(teacherNPC.userData.idleT * 7);
+      const ud = teacherNPC.userData;
+      ud.legL.rotation.x = s * 0.5; ud.legR.rotation.x = -s * 0.5;
+      ud.armL.rotation.x = -s * 0.4; ud.armR.rotation.x = s * 0.4;
+      return;
     }
-    subjectBoard.visible = true;
   }
-  // 老师面朝学生（+z），讲台前轻微踱步/手势
-  teacherNPC.userData.idleT += dt;
-  const t = teacherNPC.userData.idleT;
+
   const ud = teacherNPC.userData;
-  // 朝向学生
-  teacherNPC.rotation.y = Math.sin(t * 0.6) * 0.25;
-  // 手臂小幅摆动（像在讲课/指点）
-  ud.armL.rotation.x = -0.3 + Math.sin(t * 2.2) * 0.18;
-  ud.armR.rotation.x = -0.2 + Math.cos(t * 2.2) * 0.22;
-  // 身体微幅起伏
-  teacherNPC.position.y = Math.abs(Math.sin(t * 1.8)) * 0.04;
-  ud.legL.rotation.x *= 0.85; ud.legR.rotation.x *= 0.85;
+  // 到岗后的姿态
+  if (teacherMode === 'podium') {
+    teacherNPC.visible = true;
+    // 科目牌内容
+    const label = currentPeriod.type === 'read' ? '早读 · 语文'
+      : (SUBJECT_LABEL[currentPeriod.subject] || '语文') + ' 课';
+    if (subjectBoard) {
+      if (!subjectBoard.visible || subjectBoard.userData.label !== label) {
+        drawSubjectBoard(label);
+        subjectBoard.userData.label = label;
+      }
+      subjectBoard.visible = true;
+    }
+    // 老师面朝学生（+z），讲台前轻微踱步/手势
+    ud.idleT += dt;
+    const t = ud.idleT;
+    teacherNPC.rotation.y = Math.sin(t * 0.6) * 0.25;
+    // 手臂小幅摆动（像在讲课/指点）
+    ud.armL.rotation.x = -0.3 + Math.sin(t * 2.2) * 0.18;
+    ud.armR.rotation.x = -0.2 + Math.cos(t * 2.2) * 0.22;
+    // 身体微幅起伏
+    teacherNPC.position.y = Math.abs(Math.sin(t * 1.8)) * 0.04;
+    ud.legL.rotation.x *= 0.85; ud.legR.rotation.x *= 0.85;
+  } else if (teacherMode === 'office') {
+    teacherNPC.visible = true;
+    if (subjectBoard) subjectBoard.visible = false;
+    if (chatActive && chatNPC === teacherChat) return;   // 聊天中保持面向玩家
+    // 办公室坐姿：面朝南（0），批改作业的手臂动作
+    ud.idleT += dt;
+    const t = ud.idleT;
+    teacherNPC.position.y = SIT_Y;
+    if (teacherChat.baseRot === undefined) teacherNPC.rotation.y = 0;
+    ud.legL.rotation.x = -1.2; ud.legR.rotation.x = -1.2;
+    // 批改作业：手臂前伸小幅挥动（红笔批注）
+    ud.armL.rotation.x = -0.7 + Math.sin(t * 3.2) * 0.1;
+    ud.armR.rotation.x = -0.6 + Math.cos(t * 3.2) * 0.12;
+  } else {
+    // hidden / gone / 路上前往 gone
+    if (subjectBoard) subjectBoard.visible = false;
+    if (teacherMode !== 'gone') teacherNPC.visible = false;
+  }
 }
 
 function updateNPCs(dt) {
@@ -2328,6 +2476,12 @@ function leaveHomeToNextDay() {
     floorLevel = 0; currentRooftop = null; currentFloorBuilding = null; currentFloor = 1;
     yaw = 0; camYaw = 0; camPitch = -0.35;
     npcs.forEach(st => { st.wentHome = false; st.group.visible = true; st.path = []; st.state = 'idle'; });
+    // 老师新的一天回讲台
+    if (teacherNPC) {
+      teacherNPC.position.copy(teacherPodiumPos);
+      teacherNPC.visible = true;
+      teacherMode = 'podium'; teacherScheduleMode = 'podium'; teacherPath = [];
+    }
     currentPeriod = periodAt(hourNow(dayTime));
     routeStudentAll();
     clampStats(); updateStatsUI(); updateStateUI();
@@ -2338,7 +2492,7 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(loopClock.getDelta(), 0.05);
   update(dt);
-  renderer.render(scene, camera);
+  composer.render();
 }
 
 // 启动：状态 UI + 属性 UI + NPC 初始路由
@@ -2346,6 +2500,12 @@ updateStateUI();
 updateStatsUI();
 updateFriendsUI();
 repathAll();
+// 启动即早读：老师直接在讲台就位
+if (teacherNPC) {
+  teacherNPC.position.copy(teacherPodiumPos);
+  teacherNPC.visible = true;
+  teacherMode = 'podium'; teacherScheduleMode = 'podium';
+}
 animate();
 
 // 调试钩子：仅当 URL 带 #debug 时暴露内部状态供自动化验证，不影响正常游戏
@@ -2361,6 +2521,7 @@ if (location.hash === '#debug') {
     get dayTime() { return dayTime; },
     set dayTime(v) { dayTime = v; },
     get period() { return currentPeriod.name; },
+    get teacherState() { return { mode: teacherMode, schedule: teacherScheduleMode, visible: teacherNPC ? teacherNPC.visible : false, pos: teacherNPC ? [Math.round(teacherNPC.position.x * 100) / 100, Math.round(teacherNPC.position.z * 100) / 100] : null }; },
     get skyColor() { return scene.background.getHex(); },
     get carPositions() { return cars.map(c => [Math.round(c.position.x * 100) / 100, Math.round(c.position.z * 100) / 100]); },
     get npcPositions() { return npcs.map(n => [Math.round(n.group.position.x * 100) / 100, Math.round(n.group.position.z * 100) / 100]); },
@@ -2392,4 +2553,5 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
 });
