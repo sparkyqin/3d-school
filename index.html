@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>校园自由活动</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #9fd6ff; font-family: "Microsoft YaHei", sans-serif; }
+  #app { width: 100vw; height: 100vh; display: block; }
+  #ui {
+    position: fixed; left: 0; top: 0; right: 0; z-index: 20;
+    pointer-events: none; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+  }
+  #topbar {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 10px 16px; font-size: 14px;
+  }
+  #info { background: rgba(0,0,0,0.45); padding: 8px 16px; border-radius: 12px; line-height: 1.6; }
+  #info #period { color: #ffd966; font-weight: bold; font-size: 15px; }
+  #info #clock { font-family: monospace; font-size: 15px; margin: 0 6px; }
+  #info #day { color: #a5d6ff; }
+  #stats {
+    display: flex; gap: 12px; background: rgba(0,0,0,0.45);
+    padding: 8px 14px; border-radius: 12px; line-height: 1.4;
+  }
+  .stat { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  .stat i { font-style: normal; width: 26px; }
+  .stat .bar {
+    width: 84px; height: 8px; background: rgba(255,255,255,0.18);
+    border-radius: 4px; overflow: hidden;
+  }
+  .stat .bar > div { height: 100%; border-radius: 4px; transition: width 0.3s; }
+  .stat em { font-style: normal; font-family: monospace; font-size: 12px; min-width: 22px; text-align: right; }
+  #st-grades { background: #64b5f6; }
+  #st-energy { background: #81c784; }
+  #st-mood   { background: #ffd54f; }
+  #st-know   { background: #ba68c8; }
+  #bball {
+    background: rgba(0,0,0,0.45); padding: 8px 14px; border-radius: 12px;
+    font-size: 14px; display: none;
+  }
+  #bball b { color: #ffd966; font-family: monospace; font-size: 18px; }
+  #ff-ind {
+    position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 21;
+    background: rgba(255,160,64,0.95); color: #5d2f00; padding: 4px 16px; border-radius: 999px;
+    font-size: 13px; font-weight: bold; display: none; pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  #help {
+    position: fixed; left: 12px; bottom: 12px; z-index: 20;
+    background: rgba(0,0,0,0.45); color: #fff; padding: 10px 14px; border-radius: 10px;
+    font-size: 12px; line-height: 1.7; pointer-events: none; max-width: 380px;
+  }
+  #help kbd {
+    background: #fff; color: #222; border-radius: 4px; padding: 1px 6px;
+    font: 11px/1.5 monospace; box-shadow: 0 1px 0 #999;
+  }
+  #prompt {
+    position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 20;
+    background: rgba(0,0,0,0.6); color: #fff; padding: 8px 18px; border-radius: 22px;
+    font-size: 14px; display: none; pointer-events: none;
+  }
+  #prompt b { color: #ffd966; }
+  #crosshair {
+    position: fixed; left: 50%; top: 50%; width: 6px; height: 6px;
+    margin: -3px 0 0 -3px; background: rgba(255,255,255,0.7); border-radius: 50%;
+    z-index: 15; pointer-events: none; display: none;
+  }
+  #lockhint {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 30;
+    background: rgba(0,0,0,0.65); color:#fff; padding: 14px 22px; border-radius: 12px;
+    font-size: 14px; text-align:center; pointer-events: none; display:none;
+  }
+  #lockhint b{color:#ffd966;}
+  #fade {
+    position: fixed; left: 0; top: 0; width: 100%; height: 100%;
+    background: #000; opacity: 0; z-index: 50; pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  #friends {
+    position: fixed; right: 12px; bottom: 12px; z-index: 20;
+    background: rgba(0,0,0,0.5); color: #fff; padding: 8px 12px; border-radius: 10px;
+    font-size: 12px; line-height: 1.6; pointer-events: none; display: none;
+  }
+  #friends b { color: #ffd966; }
+  #friends .fbar {
+    display: inline-block; width: 50px; height: 6px; background: rgba(255,255,255,0.18);
+    border-radius: 3px; overflow: hidden; vertical-align: middle; margin: 0 4px;
+  }
+  #friends .fbar > div { height: 100%; background: #ffb74d; border-radius: 3px; }
+  #chat {
+    position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 25;
+    background: rgba(20,20,28,0.92); color: #fff; padding: 0; border-radius: 14px;
+    font-size: 14px; width: 460px; max-width: 92vw; display: none;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4); overflow: hidden;
+  }
+  #chatHead {
+    padding: 10px 16px; background: rgba(255,255,255,0.08);
+    font-weight: bold; font-size: 15px; display: flex; justify-content: space-between; align-items: center;
+  }
+  #chatHead .fri { font-size: 11px; color: #ffb74d; font-weight: normal; }
+  #chatBody { padding: 12px 16px; line-height: 1.6; min-height: 48px; }
+  #chatBody .npc-line { color: #e3f2fd; margin-bottom: 10px; }
+  #chatBody .me-line { color: #c8e6c9; margin-bottom: 10px; text-align: right; }
+  #chatOpts { padding: 0 16px 12px; }
+  #chatOpts button {
+    display: block; width: 100%; margin-top: 6px; padding: 8px 12px;
+    background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 8px; font-size: 13px; cursor: pointer; text-align: left;
+    transition: background 0.15s;
+  }
+  #chatOpts button:hover { background: rgba(255,255,255,0.2); }
+  #chatOpts button:disabled { opacity: 0.4; cursor: default; }
+  /* ---- 答题面板（儿童友好） ---- */
+  #quiz {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 45;
+    background: rgba(30,30,55,0.97); color: #fff; padding: 22px 26px; border-radius: 20px;
+    width: 540px; max-width: 92vw; display: none; box-shadow: 0 12px 48px rgba(0,0,0,0.6);
+    border: 3px solid rgba(255,215,102,0.45); text-align: center;
+  }
+  #quizHead {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 17px; font-weight: bold; color: #ffd966; margin-bottom: 4px;
+  }
+  #quizTitle { font-size: 22px; }
+  #quizProgress { font-size: 15px; color: #a5d6ff; }
+  #quizSpeak {
+    background: #ffd966; color: #333; border: none; border-radius: 999px;
+    padding: 8px 22px; font-size: 16px; cursor: pointer; margin: 8px auto 2px; display: inline-block;
+  }
+  #quizQuestion {
+    font-size: 27px; font-weight: bold; line-height: 1.5; margin: 14px 0 12px;
+    min-height: 70px; display: flex; align-items: center; justify-content: center; color: #fff;
+  }
+  #quizOpts { display: flex; flex-direction: column; gap: 10px; }
+  #quizOpts button {
+    display: block; width: 100%; padding: 15px 12px; border: none; border-radius: 14px;
+    font-size: 24px; font-weight: bold; color: #fff; cursor: pointer; min-height: 62px;
+    transition: transform 0.1s, opacity 0.2s;
+  }
+  #quizOpts button:hover { transform: scale(1.03); }
+  #quizOpts button:disabled { opacity: 0.5; cursor: default; transform: none; }
+  #quizOpts .optA { background: #42a5f5; }
+  #quizOpts .optB { background: #66bb6a; }
+  #quizOpts .optC { background: #ffa726; }
+  #quizMsg { font-size: 20px; margin: 12px 0 2px; min-height: 32px; font-weight: bold; }
+  #quizQuit {
+    background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 10px; padding: 8px 26px; font-size: 15px; cursor: pointer; margin-top: 10px;
+  }
+  body.quiz-open #touchUI { display: none !important; }
+  #elevator {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 40;
+    background: rgba(30,30,40,0.95); color: #fff; padding: 20px; border-radius: 16px;
+    width: 320px; display: none; box-shadow: 0 12px 48px rgba(0,0,0,0.6);
+    border: 2px solid rgba(255,255,255,0.1);
+  }
+  #elevatorHead {
+    font-size: 18px; font-weight: bold; margin-bottom: 12px; text-align: center;
+    color: #ffd966; border-bottom: 1px solid rgba(255,255,255,0.15); padding-bottom: 10px;
+  }
+  #elevatorFloors {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0;
+  }
+  .floor-btn {
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px; padding: 12px; font-size: 16px; cursor: pointer;
+    transition: all 0.2s; text-align: center; font-weight: bold;
+  }
+  .floor-btn:hover { background: rgba(255,255,255,0.25); transform: scale(1.05); }
+  .floor-btn:active { transform: scale(0.95); }
+  .floor-btn.current { background: #4caf50; border-color: #4caf50; }
+  #elevatorCurrent {
+    text-align: center; font-size: 14px; color: #a5d6ff; margin-top: 12px;
+    padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1);
+  }
+  #elevatorCurrentFloor { color: #ffd966; font-weight: bold; font-size: 16px; }
+  #bookUI {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 42;
+    background: rgba(252,248,235,0.98); color: #333; padding: 28px 32px; border-radius: 12px;
+    width: 520px; max-height: 80vh; overflow-y: auto; display: none;
+    box-shadow: 0 16px 56px rgba(0,0,0,0.5); border: 1px solid #c8a878;
+    font-family: 'Georgia', 'KaiTi', serif;
+  }
+  #bookTitle { font-size: 22px; font-weight: bold; color: #5d4037; text-align: center; margin-bottom: 6px; }
+  #bookAuthor { font-size: 14px; color: #888; text-align: center; margin-bottom: 18px; font-style: italic; }
+  #bookContent { font-size: 15px; line-height: 1.9; text-indent: 2em; color: #3e2723; text-align: justify; }
+  #bookClose {
+    display: block; margin: 20px auto 0; background: #5d4037; color: #fff; border: none;
+    border-radius: 6px; padding: 8px 28px; font-size: 14px; cursor: pointer; transition: background 0.2s;
+  }
+  #bookClose:hover { background: #3e2723; }
+  #pickup {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 44;
+    background: rgba(30,30,40,0.95); color: #fff; padding: 24px; border-radius: 16px;
+    width: 360px; display: none; box-shadow: 0 12px 48px rgba(0,0,0,0.6);
+    border: 2px solid rgba(255,255,255,0.1);
+  }
+  #pickupHead { font-size: 20px; font-weight: bold; text-align: center; color: #ffd966; margin-bottom: 8px; }
+  #pickupBody { font-size: 14px; text-align: center; color: #a5d6ff; margin-bottom: 16px; }
+  #pickupOpts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pickup-btn {
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px; padding: 14px 8px; font-size: 14px; cursor: pointer;
+    transition: all 0.2s; text-align: center; color: #fff; display: flex;
+    align-items: center; justify-content: center; gap: 6px;
+  }
+  .pickup-btn:hover { background: rgba(255,255,255,0.25); transform: scale(1.05); }
+  .pickup-btn:active { transform: scale(0.95); }
+  .pickup-icon { font-size: 22px; }
+  #pickupHint { text-align: center; font-size: 12px; color: #888; margin-top: 14px; }
+
+  /* ---- 触屏控制 ---- */
+  body.touch, body.touch canvas { touch-action: none; -webkit-touch-callout: none; }
+  body.touch { overscroll-behavior: none; }
+  #touchUI { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 18; display: none; pointer-events: none; }
+  #touchUI.active { display: block; }
+  #joyZone { position: absolute; left: 0; bottom: 0; width: 42%; height: 60%; pointer-events: none; }
+  #joyBase {
+    position: absolute; left: 60px; bottom: 70px; width: 132px; height: 132px; border-radius: 50%;
+    background: rgba(255,255,255,0.10); border: 2px solid rgba(255,255,255,0.25);
+    pointer-events: auto; touch-action: none;
+  }
+  #joyKnob {
+    position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px;
+    border-radius: 50%; background: rgba(255,255,255,0.45); pointer-events: none;
+  }
+  #joyLabel { position: absolute; left: 60px; bottom: 16px; font-size: 12px; color: rgba(255,255,255,0.6); pointer-events: none; }
+  #lookZone { position: absolute; right: 0; top: 0; width: 58%; height: 100%; pointer-events: auto; touch-action: none; }
+  #lookLabel {
+    position: absolute; right: 24px; top: 20px; font-size: 12px; color: rgba(255,255,255,0.55);
+    background: rgba(0,0,0,0.25); padding: 4px 10px; border-radius: 10px; pointer-events: none;
+  }
+  #touchBtns { position: absolute; right: 16px; bottom: 130px; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+  .tbtn {
+    width: 64px; height: 64px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.35);
+    background: rgba(0,0,0,0.45); color: #fff; font-size: 13px; line-height: 1.15;
+    pointer-events: auto; touch-action: manipulation; -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 0;
+  }
+  .tbtn span { font-size: 10px; color: #ffd966; opacity: 0.8; }
+  .tbtn:active { background: rgba(255,255,255,0.35); color: #222; }
+  .tbtn-primary { width: 84px; height: 84px; font-size: 16px; background: rgba(255,215,102,0.20); border: 2px solid rgba(255,215,102,0.55); }
+  .tbtn-secondary { width: 58px; height: 58px; font-size: 13px; }
+  body.touch #lockhint, body.touch #help { display: none !important; }
+  /* 触屏：提示放大、交互半径更大（配合 JS ×1.5） */
+  body.touch #prompt { font-size: 19px; padding: 14px 30px; bottom: 96px; }
+</style>
+</head>
+<body>
+<div id="ui">
+  <div id="topbar">
+    <div id="info">
+      <span id="period">早读</span><span id="clock">07:00</span><span id="day">第1天</span>
+    </div>
+    <div id="stats">
+      <div class="stat"><i>成绩</i><div class="bar"><div id="st-grades"></div></div><em id="v-grades">60</em></div>
+      <div class="stat"><i>体力</i><div class="bar"><div id="st-energy"></div></div><em id="v-energy">100</em></div>
+      <div class="stat"><i>心情</i><div class="bar"><div id="st-mood"></div></div><em id="v-mood">90</em></div>
+      <div class="stat"><i>知识</i><div class="bar"><div id="st-know"></div></div><em id="v-know">40</em></div>
+    </div>
+    <div id="bball">🏀 命中 <b id="bball-score">0</b></div>
+  </div>
+  <div id="ff-ind">⏩ 快进中 ×4</div>
+</div>
+<canvas id="app"></canvas>
+<div id="crosshair"></div>
+<div id="prompt"></div>
+<div id="lockhint"><b>点击画面</b>开始操控　·　按 <b>Esc</b> 释放鼠标</div>
+<div id="help">
+  <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动　<kbd>Shift</kbd> 跑　鼠标转视角<br>
+  <kbd>E</kbd> 交互 / 聊天 / 结束当前状态　<kbd>Space</kbd> 跳跃（投篮时出手）<br>
+  <kbd>Q</kbd> 时间快进(×4)　<kbd>R</kbd> 重置位置　校门朝南可出校园<br>
+  靠近同学可<b>聊天交友</b>　出校门可上城市<b>楼顶</b>
+</div>
+<div id="friends"></div>
+<div id="chat">
+  <div id="chatHead"><span id="chatName"></span><span id="chatFri" class="fri"></span></div>
+  <div id="chatBody"></div>
+  <div id="chatOpts"></div>
+</div>
+<div id="quiz">
+  <div id="quizHead">
+    <span id="quizTitle"></span>
+    <span id="quizProgress"></span>
+  </div>
+  <button id="quizSpeak" type="button">🔊 听题</button>
+  <div id="quizQuestion"></div>
+  <div id="quizOpts"></div>
+  <div id="quizMsg"></div>
+  <button id="quizQuit" type="button">不答了</button>
+</div>
+<div id="elevator">
+  <div id="elevatorHead">电梯 - 选择楼层</div>
+  <div id="elevatorBuilding"></div>
+  <div id="elevatorFloors"></div>
+  <div id="elevatorCurrent">当前楼层：<span id="elevatorCurrentFloor">1</span>F</div>
+  <div id="elevatorHint">按 ESC 关闭</div>
+</div>
+<div id="bookUI">
+  <div id="bookTitle"></div>
+  <div id="bookAuthor"></div>
+  <div id="bookContent"></div>
+  <button id="bookClose">合上书本</button>
+</div>
+<div id="pickup">
+  <div id="pickupHead">爸妈来接你啦！</div>
+  <div id="pickupBody">选择回家方式：</div>
+  <div id="pickupOpts">
+    <button class="pickup-btn" data-mode="walk"><span class="pickup-icon">🚶</span>走路回家</button>
+    <button class="pickup-btn" data-mode="car"><span class="pickup-icon">🚗</span>开车回家</button>
+    <button class="pickup-btn" data-mode="bus"><span class="pickup-icon">🚌</span>坐公交</button>
+    <button class="pickup-btn" data-mode="subway"><span class="pickup-icon">🚇</span>坐地铁</button>
+  </div>
+  <div id="pickupHint">按 ESC 稍后再走</div>
+</div>
+<div id="fade"></div>
+
+<!-- 触屏控制（Pad/手机） -->
+<div id="touchUI">
+  <div id="joyZone">
+    <div id="joyBase"><div id="joyKnob"></div></div>
+    <div id="joyLabel">移动</div>
+  </div>
+  <div id="lookZone">
+    <div id="lookLabel">拖拽转视角</div>
+  </div>
+  <div id="touchBtns">
+    <button id="tBtnInteract" class="tbtn tbtn-primary" type="button">👋<br>交互</button>
+    <button id="tBtnJump" class="tbtn tbtn-primary" type="button">🏀<br>跳/投</button>
+    <button id="tBtnFF" class="tbtn tbtn-secondary" type="button">⏩<br>快进</button>
+    <button id="tBtnReset" class="tbtn tbtn-secondary" type="button">🔄<br>重置</button>
+  </div>
+</div>
+
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
