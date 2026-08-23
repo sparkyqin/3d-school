@@ -14,6 +14,7 @@ import { createBasketball } from './systems/basketball';
 import { PATH, PCOLS, pidx, pcx, pcz, blockRect, carveRect, findPath, isOpen, nearestOpenCell } from './systems/pathfinding';
 import { colliders, collidePlayer } from './world/collision';
 import { GATE_Z, MAIN, LIB, GYM, LAB, CAF, DORM, ADMIN, FIELD, COURT, PLAY, FOUNTAIN, GARDEN } from './world/config';
+import { DISHES, makeDishMesh } from './world/canteen';
 
 /* ============================================================
    渲染器 / 场景 / 相机
@@ -143,6 +144,14 @@ const npcs = npcDefs.map((def, i) => {
 ============================================================ */
 const friendships = {};
 npcDefs.forEach(def => { friendships[def.name] = 0; });
+friendships['王老师'] = 0;   // 老师也可聊天交友
+
+// 老师"虚拟NPC"对象：复用学生聊天UI，但不参与寻路/课间路线
+const teacherChat = {
+  def: { name: '王老师' },
+  isTeacher: true,
+  chatPause: false,
+};
 
 let chatActive = false;
 let chatNPC = null;
@@ -155,6 +164,12 @@ const chatOptsEl = document.getElementById('chatOpts');
 const friendsEl = document.getElementById('friends');
 
 function npcNearby() {
+  // 老师（上课/早读时段在讲台前，且玩家不在特殊场景时优先判定）
+  if (teacherNPC && teacherNPC.visible) {
+    const dx = teacherNPC.position.x - girl.position.x;
+    const dz = teacherNPC.position.z - girl.position.z;
+    if (dx * dx + dz * dz < 16) return teacherChat;
+  }
   for (const st of npcs) {
     const dx = st.group.position.x - girl.position.x;
     const dz = st.group.position.z - girl.position.z;
@@ -166,6 +181,13 @@ function npcNearby() {
 function openChat(st) {
   chatActive = true;
   chatNPC = st;
+  if (st.isTeacher) {
+    // 老师：面朝玩家（不动位置）
+    if (document.pointerLockElement) document.exitPointerLock();
+    chatEl.style.display = 'block';
+    showChatTopic(st);
+    return;
+  }
   // 让NPC停下并面向玩家
   st.path = [];
   st.chatPause = true;
@@ -449,6 +471,10 @@ function updateFriendsUI() {
     const v = Math.round(friendships[def.name]);
     html += def.name + '<span class="fbar"><div style="width:' + v + '%"></div></span>' + v + '<br>';
   }
+  {
+    const v = Math.round(friendships['王老师']);
+    if (v > 0) html += '王老师<span class="fbar"><div style="width:' + v + '%"></div></span>' + v + '<br>';
+  }
   friendsEl.innerHTML = html;
 }
 // 加载时先让所有人去教室（早读）
@@ -531,7 +557,11 @@ const stateDefs = {
   morningRead:{ name: '早读中',   sit: true,  time: 40, rot: Math.PI, path: [doorW, classSeat],   fx: () => { stats.knowledge += 8; stats.mood += 2; stats.energy -= 3; } },
   toilet:  { name: '上卫生间', sit: true,  time: 14, rot: Math.PI, path: [toiletSeatF],         fx: () => { stats.mood += 4; } },
   library: { name: '阅读中',   sit: true,  time: 30, rot: Math.PI, path: [libDoorPt, librarySeat], quiz: 'chinese', fx: () => { stats.knowledge += 12; stats.mood += 2; } },
-  canteen: { name: '用餐中',   sit: true,  time: 30,  rot: 0,       path: [cafFront, canteenSeat], fx: () => { stats.energy += 25; stats.mood += 3; } },
+  canteen: { name: '用餐中',   sit: true,  time: 30,  rot: 0,       path: [cafFront, canteenSeat], fx: () => {
+    const d = currentDish || null;
+    if (d) { stats.energy += d.energy; stats.mood += d.mood; }
+    else { stats.energy += 25; stats.mood += 3; }
+  } },
   rest:    { name: '休息中',   sit: true,  time: 22,  rot: -0.5,    path: [benchSeat],           fx: () => { stats.energy += 15; stats.mood += 3; } },
   fountain:{ name: '赏喷泉',   sit: false, time: 18,  rot: Math.PI, path: [fountainSpot],        fx: () => { stats.mood += 8; } },
   garden:  { name: '逛花园',   sit: false, time: 18,  rot: Math.PI, path: [gardenSpot],          fx: () => { stats.mood += 7; } },
@@ -555,7 +585,7 @@ const interactables = [
   // 早读时教室入口的提示会由 updatePrompt 动态替换为"早读"
   { name: '图书馆', pos: new THREE.Vector3(LIB.cx, 0, LIB.cz + LIB.d / 2 + 2), radius: 6, prompt: '按 <b>E</b> 进图书馆<b>阅读</b>', state: 'library' },
   { name: '图书', pos: new THREE.Vector3(-58, 0, -40), radius: 2, prompt: '按 <b>E</b> 翻阅<b>书籍</b>', state: 'readBook' },
-  { name: '食堂',   pos: new THREE.Vector3(CAF.cx, 0, CAF.cz + CAF.d / 2 + 2), radius: 6, prompt: '按 <b>E</b> 去食堂<b>吃饭</b>', state: 'canteen' },
+  { name: '食堂',   pos: new THREE.Vector3(CAF.cx, 0, CAF.cz + CAF.d / 2 + 2), radius: 6, prompt: '按 <b>E</b> 进食堂<b>点菜吃饭</b>', state: 'canteen' },
   { name: '女厕所', pos: new THREE.Vector3(-6.5, 0, -42), radius: 4, prompt: '按 <b>E</b> 去<b>上厕所</b>', state: 'toilet', seat: toiletSeatF },
   { name: '男厕所', pos: new THREE.Vector3(-15.5, 0, -42), radius: 4, prompt: '按 <b>E</b> 去<b>上厕所</b>', state: 'toilet', seat: toiletSeatM },
   { name: '篮球场', pos: new THREE.Vector3(COURT.cx, 0, COURT.cz), radius: 7, prompt: '按 <b>E</b> 打<b>篮球</b>（鼠标瞄准，空格/点击投篮）', state: 'basket' },
@@ -651,6 +681,8 @@ function exitState() {
   if (currentState === 'play') { slidePhase = -1; slideTimer = 0; girl.position.y = 0; onGround = true; yVel = 0; }
   // 早读退出时合上书
   if (currentState === 'morningRead' && readingBook) closeBookUI();
+  // 用餐结束：收走餐盘（正常吃完 → 吃完的状态由 dishEaten 满格体现）
+  if (currentState === 'canteen') { removeDish(); currentDish = null; }
   // 睡觉：推进到次日清晨
   if (currentState === 'homeSleep') { leaveHomeToNextDay(); }
   currentState = null;
@@ -678,6 +710,8 @@ function tryInteract() {
   if (readingBook) { closeBookUI(); return; }
   // 送接UI中：按 E 关闭
   if (pickupActive) { closePickupUI(); return; }
+  // 点菜面板中：按 E 关闭
+  if (menuActive) { closeMenu(); return; }
   // 淡入淡出中：忽略
   if (fadePhase > 0) return;
   // 在家场景：优先响应家内设施
@@ -715,6 +749,8 @@ function tryInteract() {
         if (currentPeriod.type === 'read') { enterState('morningRead', it); return; }
         enterState('class', it); return;
       }
+      // 食堂：先点菜，选完自动入座用餐
+      if (it.state === 'canteen') { openMenu(); return; }
       enterState(it.state, it); return;
     }
   }
@@ -745,6 +781,85 @@ function startFade(action) {
   fadePhase = 1;
   fadeAction = action;
   fadeEl.style.opacity = '1';
+}
+
+/* ============================================================
+   食堂点餐系统（选菜 → 入座 → 餐桌上能看到吃的菜）
+============================================================ */
+let menuActive = false;
+let currentDish = null;        // 当前吃的菜（Dish 对象）
+let dishMesh = null;           // 餐桌上的餐盘模型
+let dishEaten = 0;             // 0..1 用餐进度（食物随之缩小）
+const menuEl = document.getElementById('menu');
+const menuOptsEl = document.getElementById('menuOpts');
+
+function openMenu() {
+  if (menuActive) return;
+  menuActive = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  document.body.classList.add('menu-open');
+  menuOptsEl.innerHTML = '';
+  DISHES.forEach(dish => {
+    const btn = document.createElement('button');
+    btn.className = 'menu-btn';
+    btn.innerHTML =
+      '<span class="menu-icon">' + dish.icon + '</span>' +
+      '<span class="menu-info"><span class="menu-name">' + dish.name + '</span>' +
+      '<div class="menu-desc">' + dish.desc + '</div></span>' +
+      '<span class="menu-fx">体力 +' + dish.energy + '<br>心情 +' + dish.mood + '</span>';
+    btn.onclick = () => orderDish(dish);
+    menuOptsEl.appendChild(btn);
+  });
+  menuEl.style.display = 'block';
+}
+
+function closeMenu() {
+  menuActive = false;
+  menuEl.style.display = 'none';
+  document.body.classList.remove('menu-open');
+  showLockHint(!isLockedNow());
+}
+
+function orderDish(dish) {
+  closeMenu();
+  currentDish = dish;
+  enterState('canteen', null);
+}
+
+// 进入"用餐中"后：在面前餐桌上摆一份所选菜
+function spawnDishOnTable() {
+  if (!currentDish) return;
+  removeDish();
+  dishMesh = makeDishMesh(currentDish);
+  // 摆在玩家面前的桌面上（餐桌顶面 y=0.8），朝向与角色一致
+  const fx = Math.sin(girl.rotation.y), fz = Math.cos(girl.rotation.y);
+  dishMesh.position.set(
+    girl.position.x + fx * 0.9, 0.8, girl.position.z + fz * 0.9
+  );
+  dishMesh.rotation.y = girl.rotation.y;
+  scene.add(dishMesh);
+  dishEaten = 0;
+}
+
+function removeDish() {
+  if (dishMesh) { scene.remove(dishMesh); dishMesh = null; }
+  dishEaten = 0;
+}
+
+function updateDishEating(dt) {
+  if (currentState !== 'canteen' || !currentDish) return;
+  // 入座后（自动寻路结束）才把菜端上桌
+  if (!dishMesh && !girl.userData.path && girl.userData.sitting) spawnDishOnTable();
+  if (!dishMesh) return;
+  const def = stateDefs.canteen;
+  dishEaten = Math.min(1, dishEaten + dt / Math.max(1, def.time));
+  // 食物随用餐进度逐渐"吃掉"（缩到 25% 并下沉，碗筷保留）
+  const s = 1 - dishEaten * 0.75;
+  const food = dishMesh.userData.food;
+  if (food) {
+    food.scale.set(s, s, s);
+    food.position.y = (currentDish && currentDish.kind === 'noodle' ? 0.02 : 0.04) - dishEaten * 0.02;
+  }
 }
 
 /* ============================================================
@@ -928,6 +1043,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Escape' && readingBook) closeBookUI();
   if (e.code === 'Escape' && elevatorActive) closeElevator();
   if (e.code === 'Escape' && pickupActive) closePickupUI();
+  if (e.code === 'Escape' && menuActive) closeMenu();
   if (e.code === 'Escape' && quizState.active) quizHandleInteract();
   if (e.code === 'Space' && bball.active) shootBall();
 });
@@ -1074,6 +1190,12 @@ function tapMove(cx, cy) {
   const hits = tapRay.intersectObject(ground, false);
   if (!hits.length) return;
   const p = hits[0].point;
+  // 在家：家在寻路网格(-120..120)之外，A* 不可用，直接走到点击点（HOME 边界夹住不会穿墙）
+  if (atHome) {
+    girl.userData.path = [new THREE.Vector3(p.x, 0, p.z)];
+    girl.userData.tapArrive = true;
+    return;
+  }
   let goal = pidx(p.x, p.z);
   if (!isOpen(goal)) {
     goal = nearestOpenCell(p.x, p.z);
@@ -1234,7 +1356,9 @@ function updatePrompt() {
     else if (currentState === 'morningRead') txt = fitPrompt('正在<b>早读</b>　合上书本朗读　按 <b>E</b> 结束');
     else if (currentState === 'toilet') txt = fitPrompt('正在<b>上卫生间</b>　按 <b>E</b> 完成');
     else if (currentState === 'library') txt = fitPrompt('正在<b>阅读</b>　按 <b>E</b> 离开');
-    else if (currentState === 'canteen') txt = fitPrompt('正在<b>用餐</b>　按 <b>E</b> 离开');
+    else if (currentState === 'canteen') txt = fitPrompt(currentDish
+      ? '正在吃<b>' + currentDish.icon + ' ' + currentDish.name + '</b>　按 <b>E</b> 离开'
+      : '正在<b>用餐</b>　按 <b>E</b> 离开');
     else if (currentState === 'swing') txt = fitPrompt('正在<b>荡秋千</b>　按 <b>E</b> 下来');
     else if (currentState === 'play') txt = fitPrompt('正在<b>玩滑梯</b>　按 <b>E</b> 结束');
     else if (currentState === 'basket') txt = IS_TOUCH ? '瞄准篮筐，点<b>投篮</b>按钮投篮　点<b>交互</b>结束' : '瞄准篮筐，按 <b>空格</b>/<b>点击</b>投篮　按 <b>E</b> 结束';
@@ -1311,8 +1435,8 @@ function update(dt) {
     }
   }
 
-  // 状态计时（答题中不自动退出，由答题流程结束状态）
-  stateTimer += dt;
+  // 状态计时（答题中不自动退出，由答题流程结束状态；点菜面板打开时暂停计时）
+  if (!menuActive) stateTimer += dt;
   const def = currentState ? stateDefs[currentState] : null;
   if (stateLock && def && def.time > 0 && stateTimer > def.time && !quizState.active) {
     exitState();
@@ -1332,6 +1456,8 @@ function update(dt) {
   }
   // 聊天冷却
   if (chatCooldown > 0) chatCooldown = Math.max(0, chatCooldown - dt);
+  // 食堂用餐：食物逐渐被吃掉
+  updateDishEating(dt);
   // 接送面板冷却
   if (pickupCooldown > 0) pickupCooldown = Math.max(0, pickupCooldown - dt);
 
@@ -1351,8 +1477,9 @@ function update(dt) {
   }
   const path = girl.userData.path;
   moving = false; running = false;
-  if (fadePhase > 0 || chatActive || pickupActive || readingBook || rideActive || atHome) {
-    // 淡入淡出 / 聊天 / 阅读 / 接送 / 乘车 / 到家期间禁止自由移动
+  if (fadePhase > 0 || chatActive || pickupActive || readingBook || rideActive || menuActive) {
+    // 淡入淡出 / 聊天 / 阅读 / 接送 / 乘车期间禁止自由移动
+    // （到家后允许走动去吃饭/写作业/玩耍/睡觉，位置由下方 HOME 边界夹住）
   } else if (pickupWalkHome) {
     // 和爸爸一起走向校门（自动跟随，不响应操作）
     const tx = 0, tz = GATE_Z + 8;
@@ -1386,7 +1513,8 @@ function update(dt) {
       if (girl.userData.tapArrive) {
         girl.userData.tapArrive = false;
         if (chatCooldown <= 0) {
-          for (const it of interactables) {
+          const list = atHome ? homeInteractables : interactables;
+          for (const it of list) {
             if (girl.position.distanceTo(it.pos) < it.radius * (IS_TOUCH ? 1.5 : 1)) { tryInteract(); break; }
           }
         }
@@ -1452,6 +1580,11 @@ function update(dt) {
     const m = 0.8;
     girl.position.x = Math.max(b.x - b.w / 2 + m, Math.min(b.x + b.w / 2 - m, girl.position.x));
     girl.position.z = Math.max(b.z - b.d / 2 + m, Math.min(b.z + b.d / 2 - m, girl.position.z));
+  } else if (atHome) {
+    // 在家：家的墙体未注册为碰撞体，直接把玩家夹在房间内（留 0.8m 墙厚余量）
+    const m = 0.8;
+    girl.position.x = Math.max(HOME.cx - HOME.w / 2 + m, Math.min(HOME.cx + HOME.w / 2 - m, girl.position.x));
+    girl.position.z = Math.max(HOME.cz - HOME.d / 2 + m, Math.min(HOME.cz + HOME.d / 2 - m, girl.position.z));
   } else if (slidePhase < 0) {
     collidePlayer(girl.position);
   }
@@ -2154,6 +2287,8 @@ function arriveHome() {
   girl.rotation.y = Math.PI; yaw = Math.PI; camYaw = 0; camPitch = -0.35;
   floorLevel = 0; currentRooftop = null; currentFloorBuilding = null; currentFloor = 1;
   // 清理可能残留的活动状态（不触发 fx，避免错误加分）
+  if (menuActive) closeMenu();
+  if (currentDish) { removeDish(); currentDish = null; }
   if (readingBook) closeBookUI();
   if (quizState.active) { quizState.active = false; quizEl.style.display = 'none'; document.body.classList.remove('quiz-open'); }
   if (stateLock) { stateLock = false; stateTimer = 0; }

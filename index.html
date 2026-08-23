@@ -149,6 +149,7 @@
     border-radius: 10px; padding: 8px 26px; font-size: 15px; cursor: pointer; margin-top: 10px;
   }
   body.quiz-open #touchUI { display: none !important; }
+  body.menu-open #touchUI { display: none !important; }
   #elevator {
     position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 40;
     background: rgba(30,30,40,0.95); color: #fff; padding: 20px; border-radius: 16px;
@@ -209,6 +210,30 @@
   .pickup-btn:active { transform: scale(0.95); }
   .pickup-icon { font-size: 22px; }
   #pickupHint { text-align: center; font-size: 12px; color: #888; margin-top: 14px; }
+  /* ---- 食堂点菜面板 ---- */
+  #menu {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 43;
+    background: rgba(40,30,20,0.96); color: #fff; padding: 24px; border-radius: 16px;
+    width: 400px; max-width: 92vw; display: none; box-shadow: 0 12px 48px rgba(0,0,0,0.6);
+    border: 2px solid rgba(255,213,79,0.4);
+  }
+  #menuHead { font-size: 20px; font-weight: bold; text-align: center; color: #ffd966; margin-bottom: 4px; }
+  #menuSub { font-size: 13px; text-align: center; color: #ffcc80; margin-bottom: 16px; }
+  #menuOpts { display: flex; flex-direction: column; gap: 8px; }
+  .menu-btn {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 10px; padding: 12px 14px; font-size: 16px; cursor: pointer;
+    display: flex; align-items: center; gap: 10px; color: #fff; text-align: left;
+    transition: all 0.15s; width: 100%;
+  }
+  .menu-btn:hover { background: rgba(255,213,79,0.18); border-color: rgba(255,213,79,0.5); transform: scale(1.02); }
+  .menu-btn:active { transform: scale(0.98); }
+  .menu-icon { font-size: 26px; flex: none; }
+  .menu-info { flex: 1; min-width: 0; }
+  .menu-name { font-weight: bold; font-size: 16px; }
+  .menu-desc { font-size: 12px; color: #ffcc80; opacity: 0.85; margin-top: 2px; }
+  .menu-fx { font-size: 12px; color: #a5d6ff; flex: none; text-align: right; line-height: 1.5; }
+  #menuHint { text-align: center; font-size: 12px; color: #999; margin-top: 14px; }
 
   /* ---- 触屏控制 ---- */
   body.touch, body.touch canvas { touch-action: none; -webkit-touch-callout: none; }
@@ -314,6 +339,12 @@
     <button class="pickup-btn" data-mode="subway"><span class="pickup-icon">🚇</span>坐地铁</button>
   </div>
   <div id="pickupHint">按 ESC 稍后再走</div>
+</div>
+<div id="menu">
+  <div id="menuHead">🍽️ 食堂点餐</div>
+  <div id="menuSub">今天想吃点什么？</div>
+  <div id="menuOpts"></div>
+  <div id="menuHint">选择后自动入座用餐 · 按 ESC 稍后再点</div>
 </div>
 <div id="fade"></div>
 
