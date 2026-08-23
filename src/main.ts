@@ -647,7 +647,7 @@ function exitState() {
     stateDefs[currentState].fx();
     clampStats();
   }
-  if (currentState === 'basket') { bball.active = false; if (bball.ball) removeBall(); }
+  if (currentState === 'basket') { bball.active = false; if (bball.ball) removeBall(); updateBballHUD(); }
   if (currentState === 'play') { slidePhase = -1; slideTimer = 0; girl.position.y = 0; onGround = true; yVel = 0; }
   // 早读退出时合上书
   if (currentState === 'morningRead' && readingBook) closeBookUI();
@@ -933,7 +933,9 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 // 触屏设备检测（提前声明，供 Pointer Lock 分支判断）
-const IS_TOUCH = (navigator.maxTouchPoints > 0) && ('ontouchstart' in window);
+// 宽容判定：平板浏览器开“桌面模式”后 ontouchstart 会消失但 maxTouchPoints 仍在，
+// 只要有触摸点就启用触屏 UI（宁可在真桌面上多点一下，也不能让 pad 完全没法操作）
+const IS_TOUCH = (navigator.maxTouchPoints > 0);
 renderer.domElement.addEventListener('mousedown', () => {
   if (!IS_TOUCH && bball.active && isLockedNow()) shootBall();
 });
@@ -976,7 +978,8 @@ if (IS_TOUCH) {
 }
 // 触屏提示文案：把“按 E”替换成“点 交互”
 const ACT_HINT = IS_TOUCH ? '点 <b>交互</b>' : '按 <b>E</b>';
-function fitPrompt(s) { return IS_TOUCH ? s.replaceAll('按 <b>E</b>', ACT_HINT) : s; }
+// split/join 代替 replaceAll：旧版 Safari（<13.1，老 iPad / 部分内置浏览器常见）没有 replaceAll
+function fitPrompt(s) { return IS_TOUCH ? s.split('按 <b>E</b>').join(ACT_HINT) : s; }
 
 // 虚拟摇杆：把摇杆位移映射成 (fwd, strafe)，范围 [-1,1]
 const joyBaseEl = document.getElementById('joyBase');
@@ -1210,7 +1213,7 @@ function updatePrompt() {
       parentNPC && (parentState === 'approaching' || parentState === 'waiting')) {
     const d = girl.position.distanceTo(parentNPC.position);
     promptEl.innerHTML = d < 6
-      ? '和<b>' + parentLabel() + '</b>回家？按 <b>E</b> 选择交通方式'
+      ? fitPrompt('和<b>' + parentLabel() + '</b>回家？按 <b>E</b> 选择交通方式')
       : '👨‍👧 <b>' + parentLabel() + '</b>在校门口等你，快去找他一起回家';
     promptEl.style.display = 'block';
     return;
@@ -1262,7 +1265,7 @@ function updatePrompt() {
   else if (chatCooldown <= 0) {
     const st = npcNearby();
     if (st) {
-      promptEl.innerHTML = '按 <b>E</b> 与<b>' + st.def.name + '</b>聊天';
+      promptEl.innerHTML = fitPrompt('按 <b>E</b> 与<b>' + st.def.name + '</b>聊天');
       promptEl.style.display = 'block';
     } else promptEl.style.display = 'none';
   } else promptEl.style.display = 'none';
