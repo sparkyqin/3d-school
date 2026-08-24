@@ -14,6 +14,7 @@ import { PATH, PCOLS, pidx, pcx, pcz, blockRect, carveRect, findPath, isOpen, ne
 import { colliders, collidePlayer } from './world/collision';
 import { GATE_Z, MAIN, LIB, GYM, LAB, CAF, DORM, ADMIN, FIELD, COURT, PLAY, FOUNTAIN, GARDEN } from './world/config';
 import { saveGame, loadGame, clearSave } from './systems/save';
+import { createStory, actOf, weekOf } from './systems/story';
 import { createQuiz } from './ui/quiz';
 import { createChat } from './ui/chat';
 import { createElevator } from './systems/elevator';
@@ -91,6 +92,10 @@ let dayCount = 1;
 // 大课间（局域限时节点）：时钟冻结，真实倒计时 BIG_BREAK_SECONDS
 let bigBreakActive = false;
 let bigBreakLeft = 0;
+
+// 剧情进度（四幕骨架）与资源经济（小红花/赞赏贴纸/成长卡牌）
+const story = createStory();
+const res = { flowers: 0, stickers: 0, cards: 0 };
 
 function applySky() {
   const s = skyState(dayFrac(dayTime));
@@ -590,7 +595,9 @@ function updateStateUI() {
   const hh = String(Math.floor(h)).padStart(2, '0');
   const mm = String(Math.floor((h % 1) * 60)).padStart(2, '0');
   clockEl.textContent = hh + ':' + mm;
-  dayEl.textContent = '第' + dayCount + '天';
+  // 剧情幕（GDD 四幕：周数推进）
+  const act = actOf(dayCount);
+  dayEl.textContent = '第' + dayCount + '天 · 第' + weekOf(dayCount) + '周「' + act.title + '」';
   updateFFUI();
 }
 function updateStatsUI() {
@@ -617,6 +624,8 @@ function doSave() {
     stats: { ...stats },
     friendships: { ...friendships },
     bballScore: bball.score,
+    story: story.save(),
+    res: { ...res },
   });
 }
 // 节流自动保存：每 5s 一次；关键节点（睡觉进入次日）立即保存
@@ -737,6 +746,8 @@ const commute = createCommute({
     if (k in friendships) friendships[k] = s.friendships[k];
   });
   if (typeof s.bballScore === 'number') bball.score = s.bballScore;
+  if (s.story) story.load(s.story);
+  if (s.res) Object.assign(res, s.res);
   currentPeriod = periodAt(hourNow(dayTime));
   clampStats(); updateStatsUI(); updateStateUI(); chat.updateFriendsUI();
   // 读档落在课间节点中间：不补倒计时，直接跳到下一节点（避免启动即冻结时钟）
