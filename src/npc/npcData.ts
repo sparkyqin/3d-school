@@ -50,11 +50,12 @@ export const npcDefs = [
   { name: '浩然', hair: 0x212121, top: 0x5d4037, bottom: 0x3e2723, desk: 7, break: 0, shoe: 0x1b1b1b },
 ];
 
-// 周大爷（门卫老爷爷）：常驻西门传达室前，不做作息调度
-// 位置在校门内南侧（GATE_Z=105 一线，门柱 x=±12 之间为门洞，站门洞旁不挡路）
-export const GATEKEEPER_POS = new THREE.Vector3(-14, 0, 103);
+// 周大爷（门卫老爷爷）：常驻校门传达室前，不做作息调度
+// 位置在校门内西侧传达室门前（GATE_Z=105 一线，门柱 x=±12 之间为门洞，站传达室旁不挡路）
+export const GATEKEEPER_POS = new THREE.Vector3(-17, 0, 101.5);
 export const GATEKEEPER_DEF = {
   name: '周大爷',
-  skin: 0xd7b899, hair: 0xcccccc, top: 0x5d4037, bottom: 0x3e2723, shoe: 0x212121,
+  skin: 0xd7b899, hair: 0xf5f5f5,      // 满头白发
+  top: 0x1f3a5f, bottom: 0x263238, shoe: 0x212121,   // 深蓝门卫制服
   scale: 0.92,   // 微驼背的老人家，比学生矮一点
 };
