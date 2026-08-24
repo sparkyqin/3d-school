@@ -24,6 +24,9 @@ import { createFirstDay } from './systems/firstDay';
 import { createTimetable } from './systems/timetable';
 import { createBlackboard } from './systems/blackboard';
 import { createSuya } from './systems/suya';
+import { createJobs } from './systems/jobs';
+import { createTyping } from './systems/typing';
+import { createReading } from './systems/reading';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -381,6 +384,7 @@ const interactables: Interactable[] = [
   { name: '体育馆', pos: gymDoorPt, radius: 7, prompt: '按 <b>E</b> 进<b>体育馆</b>锻炼', state: 'gym' },
   { name: '宿舍',   pos: dormDoorPt, radius: 6, prompt: '按 <b>E</b> 进<b>宿舍</b>午休', state: 'dorm' },
   { name: '实验楼', pos: labDoorPt, radius: 6, prompt: '按 <b>E</b> 进<b>实验楼</b>做实验', state: 'lab' },
+  { name: '电脑房', pos: new THREE.Vector3(LAB.cx + 5, 0, LAB.cz + LAB.d / 2 + 3), radius: 4.5, prompt: '按 <b>E</b> 去<b>电脑房</b>拼音打写💻', state: 'computer' },
   { name: '行政楼', pos: adminDoorPt, radius: 6, prompt: '按 <b>E</b> 去<b>行政楼</b>交作业', state: 'admin' },
   { name: '长椅',   pos: new THREE.Vector3(13, 0, 44), radius: 3, prompt: '按 <b>E</b> 在<b>长椅</b>休息', state: 'rest' },
   { name: '喷泉',   pos: new THREE.Vector3(FOUNTAIN.x, 0, FOUNTAIN.z + 2), radius: 4, prompt: '按 <b>E</b> <b>赏喷泉</b>', state: 'fountain' },
@@ -500,6 +504,11 @@ function tryInteract() {
   if (blackboard.active) { blackboard.close(); return; }
   // 苏雅支线面板中：按 E 关闭
   if (suya.active) { suya.close(); return; }
+  // 小岗位/打写/读后问题/卡牌图鉴面板中：按 E 关闭
+  if (jobs.active) { jobs.close(); return; }
+  if (typing.active) { typing.close(); return; }
+  if (reading.active) { reading.close(); return; }
+  if (reading.albumActive) { reading.closeAlbum(); return; }
   // 淡入淡出中：忽略
   if (fadePhase > 0) return;
   // 在家场景：优先响应家内设施
@@ -545,9 +554,11 @@ function tryInteract() {
         return;
       }
       if (it.state === 'rooftop') { startFade(() => enterRooftop(it.building)); return; }
+      // 电脑房：拼音打写小游戏（阶段4）
+      if (it.state === 'computer') { typing.open(); return; }
       if (it.state === 'readBook') {
-        const book = libraryBooks[Math.floor(Math.random() * libraryBooks.length)];
-        openBookUI(book);
+        // 图书馆翻书（阶段4）：阅读卡牌收集（读后小问题 → 卡牌；集齐后开图鉴）
+        reading.interact();
         return;
       }
       // 教室：早读时段进入=早读（读课文），其余=上课
@@ -715,6 +726,41 @@ const suya = createSuya({
   awardSticker: (n) => { res.stickers += n; updateStatsUI(); },
 });
 
+// 小岗位竞选（阶段4，GDD §4 第二幕：班级小主人）
+// 张老师发起：黑板美容师 / 好人好事发现员 / 午餐管理员，三选一当选（旗标进存档）
+const jobs = createJobs({
+  fire: (f) => story.fire(f),
+  has: (f) => story.has(f),
+  getAct: () => actOf(dayCount).id,
+  onReward() { res.flowers++; stats.mood += 8; clampStats(); updateStatsUI(); },
+  speak: (t) => speakText(t),
+  isTouch: () => IS_TOUCH,
+});
+
+// 电脑房打写小游戏（阶段4，GDD §4）：实验楼内，点选字母键盘拼音打写
+// 练习词积累 → typing_words_* 旗标，第四幕舞台剧双语字幕素材
+const typing = createTyping({
+  fire: (f) => story.fire(f),
+  has: (f) => story.has(f),
+  addCards: (n) => { res.cards += n; updateStatsUI(); },
+  addSticker: (n) => { res.stickers += n; updateStatsUI(); },
+  addKnowledge: (n) => { stats.knowledge = Math.max(0, Math.min(100, stats.knowledge + n)); updateStatsUI(); },
+  speak: (t) => speakText(t),
+  isTouch: () => IS_TOUCH,
+});
+
+// 阅读卡牌收集（阶段4，GDD 资源经济"成长卡牌"）：
+// 图书馆翻书 → 读后小问题 → 阅读卡牌 + 图鉴；苏雅好感>0 解锁进阶书单
+const reading = createReading({
+  fire: (f) => story.fire(f),
+  has: (f) => story.has(f),
+  getSuyaFri: () => friendships['苏雅'] || 0,
+  addCards: (n) => { res.cards += n; updateStatsUI(); },
+  addKnowledge: (n) => { stats.knowledge = Math.max(0, Math.min(100, stats.knowledge + n)); updateStatsUI(); },
+  speak: (t) => speakText(t),
+  isTouch: () => IS_TOUCH,
+});
+
 const chat = createChat({
   npcs, girl, friendships, stats,
   getTeacherNPC: () => teacherNPC,
@@ -723,8 +769,16 @@ const chat = createChat({
   onUpdate: updateStatsUI,
   onLockHint: () => showLockHint(!isLockedNow()),
   // 聊天结束钩子：与苏雅聊完且好感 ≥ 20 → 自动"发现"她的怯场秘密（支线第 1 步）
+  // 与张老师聊完（第二幕起）→ 发起班级小岗位竞选（阶段4）
   onChatEnd(st) {
     if (st.def && st.def.name === '苏雅') suya.notice();
+    if (st.def && st.def.name === '张老师') {
+      const act = actOf(dayCount).id;
+      if (act !== 'act1' && !story.has('job_blackboard') && !story.has('job_detective') && !story.has('job_lunch')) {
+        speakText('张老师：下周的班级小岗位开始竞选啦，想好了随时来找我');
+        jobs.open();
+      }
+    }
   },
 });
 
@@ -877,6 +931,13 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Escape' && canteen.menuActive) canteen.closeMenu();
   if (e.code === 'Escape' && firstDay.uiActive) firstDay.closePanel();
   if (e.code === 'Escape' && blackboard.active) blackboard.close();
+  if (e.code === 'Escape' && suya.active) suya.close();
+  if (e.code === 'Escape' && jobs.active) jobs.close();
+  if (e.code === 'Escape' && typing.active) typing.close();
+  if (e.code === 'Escape' && reading.active) reading.close();
+  if (e.code === 'Escape' && reading.albumActive) reading.closeAlbum();
+  // 打写面板打开时，字母键直接转发给小游戏（拦截移动键副作用）
+  if (typing.active) typing.typeKey(e);
   if (e.code === 'Escape' && quiz.state.active) quiz.handleInteract();
   if (e.code === 'Space' && bball.active) shootBall();
 });
@@ -1032,7 +1093,7 @@ lookZoneEl.addEventListener('touchcancel', () => { lookState.active = false; });
 const tapRay = new THREE.Raycaster();
 const tapNdc = new THREE.Vector2();
 function tapMove(cx, cy) {
-  if (stateLock || quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0 || firstDay.uiActive || blackboard.active) return;
+  if (stateLock || quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0 || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive) return;
   if (girl.userData.path) return;
   const rect = renderer.domElement.getBoundingClientRect();
   tapNdc.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
@@ -1235,6 +1296,12 @@ function updatePrompt() {
       else if (s === 2 && (currentPeriod.type === 'after' || currentPeriod.type === 'night')) t = '按 <b>E</b> 看<b>苏雅的小小汇报演出</b>🎹';
       else if (s >= 3) t = '琴声悠扬，苏雅已经不怕上台了';
     }
+    // 图书馆桌上的书：阅读卡牌收集（阶段4）
+    if (found.state === 'readBook') {
+      t = reading.collected >= reading.total
+        ? '按 <b>E</b> 打开<b>阅读卡牌册</b>🃏（已集齐！）'
+        : '按 <b>E</b> 翻阅<b>书籍</b>，答对问题收<b>阅读卡牌</b>🃏';
+    }
     promptEl.innerHTML = fitPrompt(t); promptEl.style.display = 'block';
   }
   else if (firstDay.guideText()) {
@@ -1245,6 +1312,11 @@ function updatePrompt() {
   else if (actOf(dayCount).id === 'act2' && blackboard.available) {
     // 第二幕引导：黑板报编排（去教室后墙找黑板）
     promptEl.innerHTML = fitPrompt('这周的<b>黑板报</b>还没出刊，去教室后墙的<b>黑板</b>编排一下吧 🖨');
+    promptEl.style.display = 'block';
+  }
+  else if (actOf(dayCount).id !== 'act1' && jobs.available) {
+    // 阶段4引导：班级小岗位竞选（找张老师）
+    promptEl.innerHTML = fitPrompt('张老师发起了<b>班级小岗位竞选</b>，去和他聊聊选一个岗位吧 📣');
     promptEl.style.display = 'block';
   }
   else if (chat.cooldown <= 0) {
@@ -1372,8 +1444,8 @@ function update(dt) {
   }
   const path = girl.userData.path;
   moving = false; running = false;
-  if (fadePhase > 0 || chat.active || commute.pickupActive || readingBook || commute.rideActive || canteen.menuActive || firstDay.uiActive || blackboard.active) {
-    // 淡入淡出 / 聊天 / 阅读 / 接送 / 乘车 / 开学日事件面板 / 黑板报编排期间禁止自由移动
+  if (fadePhase > 0 || chat.active || commute.pickupActive || readingBook || commute.rideActive || canteen.menuActive || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive) {
+    // 淡入淡出 / 聊天 / 阅读 / 接送 / 乘车 / 开学日事件面板 / 黑板报编排 / 支线与小游戏面板期间禁止自由移动
     // （到家后允许走动去吃饭/写作业/玩耍/睡觉，位置由下方 HOME 边界夹住）
   } else if (commute.pickupWalkHome) {
     // 和爸爸一起走向校门（自动跟随，不响应操作）
@@ -1968,6 +2040,8 @@ if (location.hash === '#debug') {
     get camPitch() { return camPitch; },
     get dayTime() { return dayTime; },
     set dayTime(v) { dayTime = v; },
+    get dayCount() { return dayCount; },
+    set dayCount(v) { dayCount = Math.max(1, Math.floor(v)); },
     get period() { return currentPeriod.name; },
     get teacherState() { return { mode: teacherMode, schedule: teacherScheduleMode, visible: teacherNPC ? teacherNPC.visible : false, pos: teacherNPC ? [Math.round(teacherNPC.position.x * 100) / 100, Math.round(teacherNPC.position.z * 100) / 100] : null }; },
     get skyColor() { return scene.background.getHex(); },
@@ -2011,7 +2085,7 @@ window.addEventListener('beforeunload', () => { doSave(); });
 // 注意：getter 必须用 Object.defineProperty 挂载——Object.assign 会立刻调用
 // getter，把求值结果快照成普通属性，之后读到的一直是启动时的旧值。
 if (location.hash === '#debug' && window.__game) {
-  Object.assign(window.__game, { saveNow, clearSave, timetable, blackboard, suya });
+  Object.assign(window.__game, { saveNow, clearSave, timetable, blackboard, suya, jobs, typing, reading });
   Object.defineProperty(window.__game, 'friendshipsRaw', { get: () => friendships, enumerable: true });
   Object.defineProperty(window.__game, 'res', { get: () => ({ ...res }), enumerable: true });
   Object.defineProperty(window.__game, 'storyFlags', { get: () => story.save().flags, enumerable: true });

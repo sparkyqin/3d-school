@@ -661,6 +661,29 @@ function makeLabTable(x, z) {
   return g;
 }
 [[-58, -2], [-58, 3]].forEach(([x, z]) => scene.add(makeLabTable(x, z)));
+// 电脑房（实验楼内东侧一角，阶段4 打写小游戏）：一排小电脑桌 + 发光屏幕
+const computerRow = new THREE.Group();
+[[-53.5, 3.4], [-53.5, 1.6], [-53.5, -0.2]].forEach(([x, z]) => {
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.8),
+    new THREE.MeshStandardMaterial({ color: 0xb0bec5, roughness: 0.7 }));
+  desk.position.set(x, 0.72, z); desk.castShadow = true; computerRow.add(desk);
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.7),
+    new THREE.MeshStandardMaterial({ color: 0x78909c }));
+  legL.position.set(x - 0.6, 0.36, z); computerRow.add(legL);
+  const legR = legL.clone(); legR.position.x = x + 0.6; computerRow.add(legR);
+  // 显示器：黑框 + 发光屏（emissive 让它在室内也醒目）
+  const scr = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.05),
+    new THREE.MeshStandardMaterial({ color: 0x0a1420, emissive: 0x29b6f6, emissiveIntensity: 0.55, roughness: 0.4 }));
+  scr.position.set(x, 1.02, z - 0.12); scr.rotation.y = Math.PI; computerRow.add(scr);
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.14, 8),
+    new THREE.MeshStandardMaterial({ color: 0x37474f }));
+  stand.position.set(x, 0.83, z - 0.12); computerRow.add(stand);
+  // 小键盘
+  const kb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.18),
+    new THREE.MeshStandardMaterial({ color: 0xcfd8dc, roughness: 0.6 }));
+  kb.position.set(x, 0.78, z + 0.18); computerRow.add(kb);
+});
+scene.add(computerRow);
 // 食堂（1 层 + 平顶，可进入；大开口 x∈[-61,-49] 对应双开门）
 hollowCampusBox(CAF.cx, CAF.cz, CAF.w, CAF.d, 6, '#ffcc80', '#fff3e0', 12);
 // 食堂餐桌（4 张）
