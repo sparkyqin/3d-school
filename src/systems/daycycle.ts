@@ -47,16 +47,45 @@ export function nightFactor(hour: number): number {
 export const CLASS_SUBJECTS = ['chinese', 'math', 'english', 'chinese', 'math'];
 export const SUBJECT_LABEL = { math: '数学', chinese: '语文', english: '英语' };
 
-export function periodAt(h) {
-  if (h < 8.0)  return { name: '早读',   type: 'read',   subject: 'chinese' };
-  if (h < 9.2)  return { name: '上课·语文', type: 'class', subject: 'chinese' };
-  if (h < 9.8)  return { name: '课间',   type: 'break' };
-  if (h < 11.0) return { name: '上课·数学', type: 'class', subject: 'math' };
-  if (h < 11.5) return { name: '课间操', type: 'exercise' };
-  if (h < 12.4) return { name: '上课·英语', type: 'class', subject: 'english' };
-  if (h < 13.8) return { name: '午休',   type: 'lunch' };
-  if (h < 14.8) return { name: '上课·语文', type: 'class', subject: 'chinese' };
-  if (h < 15.8) return { name: '活动课', type: 'activity' };
-  if (h < 16.5) return { name: '放学',   type: 'after' };
-  return { name: '夜晚·自由', type: 'night' };
+// ---------------------------------------------------------------------------
+// 节点制时间表（GDD §3：每日节点切换 + 局域限时）
+//   [07:50 晨间通勤] → [08:20 晨读/晨会] → [08:40 课堂] → [09:20 大课间(限时)]
+//   → [12:00 午餐/午休] → [15:30 课后托管/活动] → [16:30 自由放学]
+// type 沿用旧时段语义（read/class/break/exercise/lunch/activity/after/night），
+// NPC 路由 / 老师作息 / 答题科目等下游逻辑无需感知节点制。
+// 大课间为"局域限时"节点：游戏时钟冻结，屏幕显示真实倒计时（BIG_BREAK_SECONDS）。
+// ---------------------------------------------------------------------------
+export interface TimeNode {
+  start: number; end: number;             // 小时（7~22）
+  key: string; name: string; type: string;
+  subject?: string;                       // class/read 节点的科目
+  timeScale?: 0;                          // 预留：时钟冻结标记
 }
+export const NODES: TimeNode[] = [
+  { start: 7.0,    end: 7.833, key: 'commute',  name: '晨间通勤', type: 'commute' },
+  { start: 7.833,  end: 8.2,   key: 'arrival',  name: '到校准备', type: 'break' },
+  { start: 8.2,    end: 8.667, key: 'morning',  name: '晨读·晨会', type: 'read',   subject: 'chinese' },
+  { start: 8.667,  end: 9.333, key: 'class1',   name: '第1节·语文', type: 'class', subject: 'chinese' },
+  { start: 9.333,  end: 9.5,   key: 'bigBreak', name: '大课间', type: 'exercise' },
+  { start: 9.5,    end: 11.0,  key: 'class2',   name: '第2节·数学', type: 'class', subject: 'math' },
+  { start: 11.0,   end: 11.5,  key: 'class3',   name: '第3节·英语', type: 'class', subject: 'english' },
+  { start: 11.5,   end: 12.0,  key: 'break2',   name: '课间', type: 'break' },
+  { start: 12.0,   end: 13.8,  key: 'lunch',    name: '午餐·午休', type: 'lunch' },
+  { start: 13.8,   end: 14.5,  key: 'class4',   name: '第4节·语文', type: 'class', subject: 'chinese' },
+  { start: 14.5,   end: 15.3,  key: 'class5',   name: '第5节·数学', type: 'class', subject: 'math' },
+  { start: 15.3,   end: 16.5,  key: 'care',     name: '课后托管', type: 'activity' },
+  { start: 16.5,   end: 18.2,  key: 'after',    name: '放学', type: 'after' },
+  { start: 18.2,   end: 22.0,  key: 'night',    name: '夜晚·自由', type: 'night' },
+];
+// 大课间真实倒计时（秒）：期间游戏时钟冻结，倒计时结束直接跳到下一节点
+export const BIG_BREAK_SECONDS = 600;
+
+// 大课间节点结束时刻（跳转用，避免 main 硬编码魔数）
+export const BIG_BREAK_END = 9.5;
+
+export function nodeAt(h): TimeNode {
+  for (const n of NODES) if (h < n.end) return n;
+  return NODES[NODES.length - 1];
+}
+// 兼容别名：旧代码 periodAt(h) 继续可用（返回节点对象，含 name/type/subject）
+export const periodAt = nodeAt;

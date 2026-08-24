@@ -46,6 +46,12 @@
     font-size: 13px; font-weight: bold; display: none; pointer-events: none;
     box-shadow: 0 2px 8px rgba(0,0,0,0.3);
   }
+  #node-timer {
+    position: fixed; left: 50%; top: 46px; transform: translateX(-50%); z-index: 21;
+    background: rgba(64,158,255,0.92); color: #fff; padding: 4px 18px; border-radius: 999px;
+    font-size: 13px; font-weight: bold; display: none; pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
   #help {
     position: fixed; left: 12px; bottom: 12px; z-index: 20;
     background: rgba(0,0,0,0.45); color: #fff; padding: 10px 14px; border-radius: 10px;
@@ -288,6 +294,7 @@
     <div id="bball">🏀 命中 <b id="bball-score">0</b></div>
   </div>
   <div id="ff-ind">⏩ 快进中 ×4</div>
+  <div id="node-timer">⏱ 大课间 <b>10:00</b></div>
 </div>
 <canvas id="app"></canvas>
 <div id="crosshair"></div>

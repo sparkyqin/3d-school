@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { buildCampus } from './world/campus';
 import { makeStudent } from './world/character';
 import { npcDefs, doorW, cafFront, cafPlaza, dormFront, breakSpots, lunchSpots, exerciseSpots } from './npc/npcData';
-import { DAY_LEN, hourNow, dayFrac, skyState, nightFactor, CLASS_SUBJECTS, SUBJECT_LABEL, periodAt } from './systems/daycycle';
+import { DAY_LEN, hourNow, dayFrac, skyState, nightFactor, CLASS_SUBJECTS, SUBJECT_LABEL, periodAt, nodeAt, BIG_BREAK_SECONDS, BIG_BREAK_END } from './systems/daycycle';
 import { playBell, speakText } from './systems/audio';
 import { createBasketball } from './systems/basketball';
 import { PATH, PCOLS, pidx, pcx, pcz, blockRect, carveRect, findPath, isOpen, nearestOpenCell } from './systems/pathfinding';
@@ -88,6 +88,9 @@ const { ground, cars, hoopPos, accessibleBuildings, swing, seesaw, flag, fountai
 ============================================================ */
 let dayTime = 0;          // 当日已过时间
 let dayCount = 1;
+// 大课间（局域限时节点）：时钟冻结，真实倒计时 BIG_BREAK_SECONDS
+let bigBreakActive = false;
+let bigBreakLeft = 0;
 
 function applySky() {
   const s = skyState(dayFrac(dayTime));
@@ -567,8 +570,18 @@ const bballEl = document.getElementById('bball');
 const bballScoreEl = document.getElementById('bball-score') as HTMLElement;
 const fadeEl = document.getElementById('fade');
 const ffIndEl = document.getElementById('ff-ind');
+const nodeTimerEl = document.getElementById('node-timer') as HTMLElement;
 function updateFFUI() {
   if (ffIndEl) ffIndEl.style.display = fastForward ? 'block' : 'none';
+}
+// 大课间倒计时（mm:ss），最后 60 秒变红提醒
+function updateNodeTimerUI() {
+  if (!nodeTimerEl || !bigBreakActive) return;
+  const s = Math.max(0, Math.ceil(bigBreakLeft));
+  const mm = String(Math.floor(s / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  nodeTimerEl.querySelector('b').textContent = mm + ':' + ss;
+  nodeTimerEl.style.background = s <= 60 ? 'rgba(239,68,68,0.95)' : 'rgba(64,158,255,0.92)';
 }
 
 function updateStateUI() {
@@ -726,6 +739,11 @@ const commute = createCommute({
   if (typeof s.bballScore === 'number') bball.score = s.bballScore;
   currentPeriod = periodAt(hourNow(dayTime));
   clampStats(); updateStatsUI(); updateStateUI(); chat.updateFriendsUI();
+  // 读档落在课间节点中间：不补倒计时，直接跳到下一节点（避免启动即冻结时钟）
+  if ((currentPeriod as any).key === 'bigBreak') {
+    dayTime = (BIG_BREAK_END - 7) / 15 * DAY_LEN;
+    currentPeriod = periodAt(hourNow(dayTime));
+  }
 })();
 
 /* ============================================================
@@ -1122,15 +1140,37 @@ let walkPhase = 0;
 let statTicker = 0;
 
 function update(dt) {
-  // 时间推进（到家后冻结时间，必须睡觉才能进入次日）
-  if (!commute.atHome) dayTime += dt * (fastForward ? 4 : 1);
-  if (dayTime >= DAY_LEN) { dayTime -= DAY_LEN; dayCount++; fastForward = false; updateFFUI(); }
+  // 大课间（局域限时节点）：时钟冻结，只走真实倒计时
+  if (bigBreakActive) {
+    bigBreakLeft -= dt;
+    updateNodeTimerUI();
+    if (bigBreakLeft <= 0) {
+      bigBreakActive = false;
+      // 倒计时结束：直接跳到下一节点开始（第2节·数学 09:30）
+      dayTime = (BIG_BREAK_END - 7) / 15 * DAY_LEN;
+      nodeTimerEl.style.display = 'none';
+      fastForward = false; updateFFUI();
+    }
+  } else {
+    // 时间推进（到家后冻结时间，必须睡觉才能进入次日）
+    if (!commute.atHome) dayTime += dt * (fastForward ? 4 : 1);
+    if (dayTime >= DAY_LEN) { dayTime -= DAY_LEN; dayCount++; fastForward = false; updateFFUI(); }
+  }
   const prevPeriodType = currentPeriod.type;
+  const prevKey = (currentPeriod as any).key;
   currentPeriod = periodAt(hourNow(dayTime));
-  if (currentPeriod.type !== prevPeriodType) {
+  const nodeKey = (currentPeriod as any).key;
+  if (currentPeriod.type !== prevPeriodType || nodeKey !== prevKey) {
     updateStateUI();
     playBell(currentPeriod.type === 'class' || currentPeriod.type === 'read');
     routeStudentAll();
+    // 进入大课间：开启真实倒计时（局域限时节点）
+    if (nodeKey === 'bigBreak' && !bigBreakActive) {
+      bigBreakActive = true;
+      bigBreakLeft = BIG_BREAK_SECONDS;
+      updateNodeTimerUI();
+      nodeTimerEl.style.display = 'block';
+    }
     // 新的一天（早读）清理昨日残留的接送家长，避免阻塞当天放学
     if (currentPeriod.type === 'read') {
       commute.removeParent();
@@ -1742,11 +1782,14 @@ updateStateUI();
 updateStatsUI();
 chat.updateFriendsUI();
 repathAll();
-// 启动即早读：老师直接在讲台就位
+// 启动：老师按当前节点就位（晨读/上课在讲台，其余在办公室）
 if (teacherNPC) {
-  teacherNPC.position.copy(teacherPodiumPos);
-  teacherNPC.visible = true;
-  teacherMode = 'podium'; teacherScheduleMode = 'podium';
+  const t = teacherTargetMode();
+  teacherScheduleMode = teacherMode = t;
+  teacherPath = [];
+  if (t === 'podium') teacherNPC.position.copy(teacherPodiumPos);
+  else if (t === 'office') teacherNPC.position.copy(teacherDeskPos);
+  teacherNPC.visible = t !== 'hidden';
 }
 animate();
 
