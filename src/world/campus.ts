@@ -684,6 +684,194 @@ const computerRow = new THREE.Group();
   kb.position.set(x, 0.78, z + 0.18); computerRow.add(kb);
 });
 scene.add(computerRow);
+
+/* ============================================================
+   生态农场（第三幕研学副本，阶段5）：西南空地 x∈[-88,-72], z∈[24,46]
+   蔬菜畦 + 小温室 + 竹竿 + 测量标尺 + 研学展板 + 周大爷的小屋
+============================================================ */
+// 农场泥土地面
+const farmSoil = new THREE.Mesh(new THREE.PlaneGeometry(20, 26),
+  new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 1 }));
+farmSoil.rotation.x = -Math.PI / 2; farmSoil.position.set(-80, 0.05, 35);
+farmSoil.receiveShadow = true; scene.add(farmSoil);
+// 白色低矮栅栏围一圈（留北面入口 z≈24）
+const fenceMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f0, roughness: 0.8 });
+function fenceSeg(x0: number, x1: number, z0: number, z1: number) {
+  const horiz = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+  const len = horiz ? x1 - x0 : z1 - z0;
+  const n = Math.max(2, Math.round(len / 2));
+  for (let i = 0; i < n; i++) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), fenceMat);
+    if (horiz) p.position.set(x0 + (i + 0.5) * (x1 - x0) / n, 0.5, (z0 + z1) / 2);
+    else p.position.set((x0 + x1) / 2, 0.5, z0 + (i + 0.5) * (z1 - z0) / n);
+    p.castShadow = true; scene.add(p);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len : 0.06, 0.07, horiz ? 0.06 : len), fenceMat);
+    rail.position.set((x0 + x1) / 2, 0.75, (z0 + z1) / 2); scene.add(rail);
+  }
+}
+fenceSeg(-88, -72, 46, 46.4);          // 南
+fenceSeg(-88, -88.4, 24, 46);          // 西
+fenceSeg(-72, -71.6, 24, 46);          // 东
+// 北面留入口 x∈[-78,-74]，两侧短栅栏
+fenceSeg(-88, -78, 24, 24.4);
+fenceSeg(-74, -72, 24, 24.4);
+addCollider(-88, -71.8, 46, 46.6);     // 南栅栏
+addCollider(-88.4, -87.8, 24, 46.4);   // 西栅栏
+addCollider(-72.2, -71.6, 24, 46.4);   // 东栅栏
+// 农场木牌（入口旁）
+const farmSign = makeBuildingSign('🌾 生态农场', 6, 1.6, '#7cb342', '#ffffff');
+farmSign.position.set(-70, 2.6, 25); farmSign.rotation.y = Math.PI / 5; scene.add(farmSign);
+// 蔬菜畦（4 条深色土垄 + 绿色作物行）
+[[-80, 42], [-80, 38], [-80, 34], [-80, 30]].forEach(([x, z]) => {
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(10, 0.3, 2.4),
+    new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 1 }));
+  bed.position.set(x, 0.15, z); bed.receiveShadow = true; scene.add(bed);
+  for (let i = -4; i <= 4; i++) {
+    const crop = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6),
+      new THREE.MeshStandardMaterial({ color: 0x66bb6a, roughness: 0.9 }));
+    crop.position.set(x + i * 1.1, 0.42, z); crop.castShadow = true; scene.add(crop);
+  }
+});
+// 小温室（拱棚：半透明拱顶）
+const greenhouse = new THREE.Group();
+const ghFrame = new THREE.Mesh(
+  new THREE.CylinderGeometry(3.2, 3.2, 8, 16, 1, false, 0, Math.PI),
+  new THREE.MeshStandardMaterial({ color: 0xd7f0ee, transparent: true, opacity: 0.45, roughness: 0.15, side: THREE.DoubleSide }));
+ghFrame.rotation.z = Math.PI / 2; ghFrame.rotation.y = Math.PI / 2;
+ghFrame.position.set(-84.5, 0, 40); greenhouse.add(ghFrame);
+for (const ez of [-4, 4]) {
+  const end = new THREE.Mesh(new THREE.CircleGeometry(3.2, 16, 0, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0xd7f0ee, transparent: true, opacity: 0.4, side: THREE.DoubleSide }));
+  end.position.set(-84.5, 0, 40 + ez); greenhouse.add(end);
+}
+// 温室里的幼苗
+[[-86.5, 39], [-85.5, 41], [-83.5, 39.2], [-82.5, 40.8]].forEach(([x, z]) => {
+  const s = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.6, 6),
+    new THREE.MeshStandardMaterial({ color: 0x9ccc65 }));
+  s.position.set(x, 0.3, z); greenhouse.add(s);
+});
+scene.add(greenhouse);
+addCollider(-87.7, -81.3, 36.8, 43.2);
+// 关卡1 道具：竹竿 + 测量标尺（农场中部空地）
+const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2, 8),
+  new THREE.MeshStandardMaterial({ color: 0xc8a165, roughness: 0.8 }));
+pole.position.set(-76, 1, 33); pole.castShadow = true; scene.add(pole);
+// 竹竿影子（深色贴地长条，影长 3 米朝南偏西）
+const poleShadow = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 3),
+  new THREE.MeshBasicMaterial({ color: 0x3e2f23, transparent: true, opacity: 0.45 }));
+poleShadow.rotation.x = -Math.PI / 2; poleShadow.rotation.z = 0.5;
+poleShadow.position.set(-75.2, 0.08, 34.2); scene.add(poleShadow);
+// 卷尺标尺（黄色小盒 + 拉出的尺带）
+const tapeBox = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.5),
+  new THREE.MeshStandardMaterial({ color: 0xfdd835, roughness: 0.5 }));
+tapeBox.position.set(-77.2, 0.15, 32.2); tapeBox.castShadow = true; scene.add(tapeBox);
+const tapeBand = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.02, 0.12),
+  new THREE.MeshStandardMaterial({ color: 0xfdd835, roughness: 0.5 }));
+tapeBand.position.set(-75.9, 0.09, 32.2); tapeBand.rotation.y = 0.5; scene.add(tapeBand);
+// 关卡3 道具：研学展板（木架 + 白板面）
+const boardStand = new THREE.Group();
+const bFrame = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.2, 0.12),
+  new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 }));
+bFrame.position.y = 1.6; bFrame.castShadow = true; boardStand.add(bFrame);
+const bFace = new THREE.Mesh(new THREE.BoxGeometry(3.3, 1.9, 0.06),
+  new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.7 }));
+bFace.position.set(0, 1.6, 0.08); boardStand.add(bFace);
+// 展板上的小色块（成果板块）
+for (const [bx, by, col] of [[-0.8, 2.1, 0x7cb342], [0.8, 2.1, 0x29b6f6], [-0.8, 1.1, 0xffca28], [0.8, 1.1, 0xef5350]] as [number, number, number][]) {
+  const chip = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.75, 0.04),
+    new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }));
+  chip.position.set(bx, by, 0.13); boardStand.add(chip);
+}
+const bLegL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.0, 1.2),
+  new THREE.MeshStandardMaterial({ color: 0x5d4037 }));
+bLegL.position.set(-1.4, 0.5, 0); boardStand.add(bLegL);
+const bLegR = bLegL.clone(); bLegR.position.x = 1.4; boardStand.add(bLegR);
+boardStand.position.set(-76, 0, 27); boardStand.rotation.y = Math.PI / 6;
+scene.add(boardStand);
+addCollider(-77.9, -74.1, 26.1, 27.9);
+// 向日葵（农场南缘一排，呼应主题曲）
+for (const sx of [-86, -83, -80, -77]) {
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.6, 6),
+    new THREE.MeshStandardMaterial({ color: 0x558b2f }));
+  stem.position.set(sx, 0.8, 44.5); stem.castShadow = true; scene.add(stem);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.3, 0.18, 12),
+    new THREE.MeshStandardMaterial({ color: 0xffca28, emissive: 0xffca28, emissiveIntensity: 0.18 }));
+  head.position.set(sx, 1.7, 44.5); head.rotation.x = 0.4; head.castShadow = true; scene.add(head);
+}
+// 周大爷的小木屋（农场西南角，装饰）
+const hutW = 5, hutD = 4, hutH = 3;
+const hutBody = new THREE.Mesh(new THREE.BoxGeometry(hutW, hutH, hutD),
+  new THREE.MeshStandardMaterial({ color: 0xa1887f, roughness: 0.9 }));
+hutBody.position.set(-84.5, hutH / 2, 26.5); hutBody.castShadow = true; hutBody.receiveShadow = true; scene.add(hutBody);
+const hutRoof = new THREE.Mesh(new THREE.ConeGeometry(4.2, 1.6, 4),
+  new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.9 }));
+hutRoof.rotation.y = Math.PI / 4; hutRoof.position.set(-84.5, hutH + 0.8, 26.5); hutRoof.castShadow = true; scene.add(hutRoof);
+addCollider(-87, -82, 24.5, 28.5);
+
+/* ============================================================
+   露天小舞台（第四幕舞台剧终局，阶段5）：西北空地，行政楼西侧草坪
+   舞台 x∈[-40,-16], z∈[88,100]；观众席草坪 + 幕布 + 投影幕 + 钢琴
+============================================================ */
+// 舞台基座（木质台面）
+const stageBase = new THREE.Mesh(new THREE.BoxGeometry(24, 1.0, 10),
+  new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.85 }));
+stageBase.position.set(-28, 0.5, 94); stageBase.castShadow = true; stageBase.receiveShadow = true;
+scene.add(stageBase);
+addCollider(-40, -16, 89, 99.5);
+// 舞台地板（浅色）
+const stageFloor = new THREE.Mesh(new THREE.BoxGeometry(23.4, 0.1, 9.4),
+  new THREE.MeshStandardMaterial({ color: 0xd7ccc8, roughness: 0.7 }));
+stageFloor.position.set(-28, 1.05, 94); stageFloor.receiveShadow = true; scene.add(stageFloor);
+// 背景投影幕（大屏，黑板报投影在演出时用；emissive 让它在傍晚也醒目）
+const projScreen = new THREE.Mesh(new THREE.BoxGeometry(16, 7, 0.3),
+  new THREE.MeshStandardMaterial({ color: 0x0e1a2e, emissive: 0x7e57c2, emissiveIntensity: 0.35, roughness: 0.4 }));
+projScreen.position.set(-28, 5.2, 98.8); scene.add(projScreen);
+// 两侧幕布（紫红大柱）
+for (const cx of [-37.5, -18.5]) {
+  const curtain = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.9, 7.5, 12),
+    new THREE.MeshStandardMaterial({ color: 0xad1457, roughness: 0.9 }));
+  curtain.position.set(cx, 4.5, 98.5); curtain.castShadow = true; scene.add(curtain);
+}
+// 顶部横幕
+const valance = new THREE.Mesh(new THREE.BoxGeometry(20, 1.4, 0.5),
+  new THREE.MeshStandardMaterial({ color: 0x880e4f, roughness: 0.9 }));
+valance.position.set(-28, 8.6, 98.5); scene.add(valance);
+// 舞台左侧：三角钢琴（苏雅伴奏位）
+const pianoBody = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.9, 1.6),
+  new THREE.MeshStandardMaterial({ color: 0x212121, roughness: 0.35, metalness: 0.2 }));
+pianoBody.position.set(-36, 1.55, 95.5); pianoBody.castShadow = true; scene.add(pianoBody);
+const pianoLid = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 1.5),
+  new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.3 }));
+pianoLid.position.set(-36, 2.05, 95.3); pianoLid.rotation.y = 0.25; scene.add(pianoLid);
+const pianoKeys = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 0.35),
+  new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.4 }));
+pianoKeys.position.set(-34.8, 1.55, 96.3); scene.add(pianoKeys);
+// 话筒架（林小天领衔位）
+const micPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 8),
+  new THREE.MeshStandardMaterial({ color: 0x9e9e9e, metalness: 0.6, roughness: 0.3 }));
+micPole.position.set(-24, 1.85, 94.5); scene.add(micPole);
+const micHead = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8),
+  new THREE.MeshStandardMaterial({ color: 0x424242, metalness: 0.5, roughness: 0.4 }));
+micHead.position.set(-24, 2.7, 94.5); scene.add(micHead);
+// 舞台灯架 + 暖色射灯（emissive）
+for (const lx of [-36, -28, -20]) {
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 6),
+    new THREE.MeshStandardMaterial({ color: 0x37474f }));
+  bar.position.set(lx, 8.2, 96); scene.add(bar);
+  const spot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 0.45, 10),
+    new THREE.MeshStandardMaterial({ color: 0xffe082, emissive: 0xffd54f, emissiveIntensity: 0.9 }));
+  spot.position.set(lx, 7.75, 96); spot.rotation.x = 0.5; scene.add(spot);
+}
+// 观众席：草坪上的小板凳两排
+for (const rz of [84, 80]) for (const rx of [-36, -30, -24, -18]) {
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.35, 0.5),
+    new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.9 }));
+  bench.position.set(rx, 0.2, rz); bench.castShadow = true; scene.add(bench);
+}
+// 舞台木牌
+const stageSign = makeBuildingSign('🎭 汇演舞台', 6, 1.6, '#7e57c2', '#ffffff');
+stageSign.position.set(-28, 3.4, 88.5); scene.add(stageSign);
+
 // 食堂（1 层 + 平顶，可进入；大开口 x∈[-61,-49] 对应双开门）
 hollowCampusBox(CAF.cx, CAF.cz, CAF.w, CAF.d, 6, '#ffcc80', '#fff3e0', 12);
 // 食堂餐桌（4 张）

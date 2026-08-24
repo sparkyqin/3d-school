@@ -27,6 +27,8 @@ import { createSuya } from './systems/suya';
 import { createJobs } from './systems/jobs';
 import { createTyping } from './systems/typing';
 import { createReading } from './systems/reading';
+import { createTrip } from './systems/trip';
+import { createFinale } from './systems/finale';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -391,6 +393,10 @@ const interactables: Interactable[] = [
   { name: '花园',   pos: new THREE.Vector3(GARDEN.x, 0, GARDEN.z + 2), radius: 4, prompt: '按 <b>E</b> <b>逛花园</b>', state: 'garden' },
   // 音乐教室（苏雅怯场支线，阶段3）：放学后可在此陪苏雅练琴/看她的微型演出
   { name: '音乐教室', pos: new THREE.Vector3(GYM.cx + 6, 0, GYM.cz + GYM.d / 2 + 3), radius: 5, prompt: '按 <b>E</b> 进<b>音乐教室</b>🎹', state: 'music' },
+  // 生态农场（第三幕研学副本，阶段5）：西南空地，北面入口 x∈[-78,-74]
+  { name: '生态农场', pos: new THREE.Vector3(-76, 0, 22), radius: 7, prompt: '按 <b>E</b> 进<b>生态农场</b>研学 🌾', state: 'farm' },
+  // 汇演舞台（第四幕舞台剧终局，阶段5）：西北草坪露天舞台
+  { name: '汇演舞台', pos: new THREE.Vector3(-28, 0, 86), radius: 8, prompt: '按 <b>E</b> 登上<b>汇演舞台</b>🎭', state: 'stage' },
   ...accessibleBuildings.map(b => ({
     name: b.name, pos: b.entry, radius: 5,
     prompt: '按 <b>E</b> 乘<b>电梯</b>上' + b.name + '（可选楼层 / 楼顶）', state: 'rooftop', building: b,
@@ -556,6 +562,19 @@ function tryInteract() {
       if (it.state === 'rooftop') { startFade(() => enterRooftop(it.building)); return; }
       // 电脑房：拼音打写小游戏（阶段4）
       if (it.state === 'computer') { typing.open(); return; }
+      // 生态农场：研学副本（阶段5，第三幕）——act3 前后都可进入（act3 是主线关卡）
+      if (it.state === 'farm') {
+        if (actOf(dayCount).id === 'act3' && !story.has('trip_done')) trip.open();
+        else if (story.has('trip_done')) trip.open();     // 完成后可回顾成果
+        else speakText('农场门口写着：研学活动下周开始，敬请期待～');
+        return;
+      }
+      // 汇演舞台：舞台剧终局（阶段5，第四幕）
+      if (it.state === 'stage') {
+        if (actOf(dayCount).id === 'act4' || story.has('finale_done')) finale.open();
+        else speakText('舞台正在搭建中，期末汇演见！');
+        return;
+      }
       if (it.state === 'readBook') {
         // 图书馆翻书（阶段4）：阅读卡牌收集（读后小问题 → 卡牌；集齐后开图鉴）
         reading.interact();
@@ -761,6 +780,32 @@ const reading = createReading({
   isTouch: () => IS_TOUCH,
 });
 
+// 生态农场研学副本（阶段5，GDD §4 第三幕）：西南空地的农场，
+// 三关卡：影长测量 → 古诗断句 → 成果展板
+const trip = createTrip({
+  fire: (f) => story.fire(f),
+  has: (f) => story.has(f),
+  getAct: () => actOf(dayCount).id,
+  addCards: (n) => { res.cards += n; updateStatsUI(); },
+  addSticker: (n) => { res.stickers += n; updateStatsUI(); },
+  addKnowledge: (n) => { stats.knowledge = Math.max(0, Math.min(100, stats.knowledge + n)); updateStatsUI(); },
+  speak: (t) => speakText(t),
+  isTouch: () => IS_TOUCH,
+});
+
+// 舞台剧终局（阶段5，GDD §4 第四幕）：西北汇演舞台。
+// 静态场景（黑板报投影 + 打写词双语字幕 + 苏雅钢琴）→ 合唱 QTE → 全家福 + 回忆绘本
+const finale = createFinale({
+  fire: (f) => story.fire(f),
+  has: (f) => story.has(f),
+  getAct: () => actOf(dayCount).id,
+  practicedWords: () => typing.practicedWords(),
+  getSuyaFri: () => friendships['苏雅'] || 0,
+  onDone() { res.flowers++; stats.mood += 10; clampStats(); updateStatsUI(); },
+  speak: (t) => speakText(t),
+  isTouch: () => IS_TOUCH,
+});
+
 const chat = createChat({
   npcs, girl, friendships, stats,
   getTeacherNPC: () => teacherNPC,
@@ -934,6 +979,8 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Escape' && suya.active) suya.close();
   if (e.code === 'Escape' && jobs.active) jobs.close();
   if (e.code === 'Escape' && typing.active) typing.close();
+  if (e.code === 'Escape' && trip.active) trip.close();
+  if (e.code === 'Escape' && finale.active) finale.close();
   if (e.code === 'Escape' && reading.active) reading.close();
   if (e.code === 'Escape' && reading.albumActive) reading.closeAlbum();
   // 打写面板打开时，字母键直接转发给小游戏（拦截移动键副作用）
@@ -1093,7 +1140,7 @@ lookZoneEl.addEventListener('touchcancel', () => { lookState.active = false; });
 const tapRay = new THREE.Raycaster();
 const tapNdc = new THREE.Vector2();
 function tapMove(cx, cy) {
-  if (stateLock || quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0 || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive) return;
+  if (stateLock || quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0 || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active) return;
   if (girl.userData.path) return;
   const rect = renderer.domElement.getBoundingClientRect();
   tapNdc.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
@@ -1302,6 +1349,23 @@ function updatePrompt() {
         ? '按 <b>E</b> 打开<b>阅读卡牌册</b>🃏（已集齐！）'
         : '按 <b>E</b> 翻阅<b>书籍</b>，答对问题收<b>阅读卡牌</b>🃏';
     }
+    // 生态农场：按进度动态换提示（阶段5 研学副本）
+    if (found.state === 'farm') {
+      t = story.has('trip_done')
+        ? '按 <b>E</b> 翻阅<b>研学成果记录</b>🌾'
+        : actOf(dayCount).id === 'act3'
+          ? '按 <b>E</b> 开始<b>研学关卡</b>🌾（' + (story.has('trip_l2') ? '关卡 3 · 成果展板'
+            : story.has('trip_l1') ? '关卡 2 · 古诗断句' : '关卡 1 · 影长测量') + '）'
+          : '研学农场还没开门，下周再来吧';
+    }
+    // 汇演舞台：按进度动态换提示（阶段5 舞台剧终局）
+    if (found.state === 'stage') {
+      t = story.has('finale_done')
+        ? '按 <b>E</b> 翻阅<b>成长回忆绘本</b>📖'
+        : actOf(dayCount).id === 'act4'
+          ? '按 <b>E</b> 指挥期末汇演<b>《闪光的夏天》</b>🎭'
+          : '舞台正在搭建中，期末汇演见';
+    }
     promptEl.innerHTML = fitPrompt(t); promptEl.style.display = 'block';
   }
   else if (firstDay.guideText()) {
@@ -1317,6 +1381,16 @@ function updatePrompt() {
   else if (actOf(dayCount).id !== 'act1' && jobs.available) {
     // 阶段4引导：班级小岗位竞选（找张老师）
     promptEl.innerHTML = fitPrompt('张老师发起了<b>班级小岗位竞选</b>，去和他聊聊选一个岗位吧 📣');
+    promptEl.style.display = 'block';
+  }
+  else if (trip.available) {
+    // 阶段5引导：第三幕生态农场研学（西南空地）
+    promptEl.innerHTML = fitPrompt('这周的<b>研学活动</b>开始啦！四人小队去西南角的<b>生态农场 🌾</b>集合');
+    promptEl.style.display = 'block';
+  }
+  else if (finale.available) {
+    // 阶段5引导：第四幕舞台剧终局（西北汇演舞台）
+    promptEl.innerHTML = fitPrompt('期末汇演的日子到了！去西北草坪的<b>汇演舞台 🎭</b>，指挥《闪光的夏天》');
     promptEl.style.display = 'block';
   }
   else if (chat.cooldown <= 0) {
@@ -1444,7 +1518,7 @@ function update(dt) {
   }
   const path = girl.userData.path;
   moving = false; running = false;
-  if (fadePhase > 0 || chat.active || commute.pickupActive || readingBook || commute.rideActive || canteen.menuActive || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive) {
+  if (fadePhase > 0 || chat.active || commute.pickupActive || readingBook || commute.rideActive || canteen.menuActive || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active) {
     // 淡入淡出 / 聊天 / 阅读 / 接送 / 乘车 / 开学日事件面板 / 黑板报编排 / 支线与小游戏面板期间禁止自由移动
     // （到家后允许走动去吃饭/写作业/玩耍/睡觉，位置由下方 HOME 边界夹住）
   } else if (commute.pickupWalkHome) {
@@ -2043,6 +2117,9 @@ if (location.hash === '#debug') {
     get dayCount() { return dayCount; },
     set dayCount(v) { dayCount = Math.max(1, Math.floor(v)); },
     get period() { return currentPeriod.name; },
+    trip, finale,
+    // 验证辅助：手动触发旗标（正/反向文案分支测试用）
+    fireFlag(f) { return story.fire(f); },
     get teacherState() { return { mode: teacherMode, schedule: teacherScheduleMode, visible: teacherNPC ? teacherNPC.visible : false, pos: teacherNPC ? [Math.round(teacherNPC.position.x * 100) / 100, Math.round(teacherNPC.position.z * 100) / 100] : null }; },
     get skyColor() { return scene.background.getHex(); },
     get carPositions() { return cars.map(c => [Math.round(c.position.x * 100) / 100, Math.round(c.position.z * 100) / 100]); },
