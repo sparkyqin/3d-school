@@ -17,7 +17,6 @@ import { PATH, PCOLS, pidx, pcx, pcz, blockRect, carveRect, findPath, isOpen, ne
 import { colliders, collidePlayer } from './world/collision';
 import { GATE_Z, MAIN, LIB, GYM, LAB, CAF, DORM, ADMIN, FIELD, COURT, PLAY, FOUNTAIN, GARDEN } from './world/config';
 import { DISHES, makeDishMesh } from './world/canteen';
-import { attachGLTFPlayer } from './world/playerModel';
 import { saveGame, loadGame, clearSave } from './systems/save';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -127,8 +126,6 @@ scene.add(girl);
 const legL = girl.userData.legL, legR = girl.userData.legR;
 const armL = girl.userData.armL, armR = girl.userData.armR;
 const ponytails = girl.userData.tails;
-// GLTF 骨骼模型异步替换程序化角色（加载失败自动兜底保留原角色）
-const playerAnim = attachGLTFPlayer(girl);
 
 /* ============================================================
    NPC 学生 + 作息调度
@@ -1145,12 +1142,29 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 // 触屏设备检测（提前声明，供 Pointer Lock 分支判断）
-// 宽容判定：平板浏览器开“桌面模式”后 ontouchstart 会消失但 maxTouchPoints 仍在，
-// 只要有触摸点就启用触屏 UI（宁可在真桌面上多点一下，也不能让 pad 完全没法操作）
-const IS_TOUCH = (navigator.maxTouchPoints > 0);
+// 主指针判定：平板/手机是 coarse（粗指针），带触摸屏的 PC 笔鼠标是 fine——
+// 后者应走 Pointer Lock 鼠标模式，而不是触屏摇杆 UI。
+// 兜底：设备被误判为鼠标模式后若真的收到触摸事件，运行时切换成触屏 UI。
+let IS_TOUCH = (
+  (navigator.maxTouchPoints > 0) &&
+  window.matchMedia && window.matchMedia('(pointer: coarse)').matches
+);
 renderer.domElement.addEventListener('mousedown', () => {
   if (!IS_TOUCH && bball.active && isLockedNow()) shootBall();
 });
+
+// 兜底：误判为鼠标模式的真平板上，用户第一次触摸时切换到触屏 UI
+if (!IS_TOUCH && navigator.maxTouchPoints > 0) {
+  window.addEventListener('touchstart', function switchToTouch() {
+    IS_TOUCH = true;
+    window.removeEventListener('touchstart', switchToTouch);
+    if (document.pointerLockElement) document.exitPointerLock();
+    document.body.classList.add('touch');
+    touchUI.classList.add('active');
+    showLockHint(false);
+    promptEl.innerHTML = fitPrompt(promptEl.innerHTML);
+  }, { passive: true });
+}
 
 // Pointer Lock + 鼠标视角（手动实现，避免第三方控件混用导致相机失控旋转）
 const lockhint = document.getElementById('lockhint');
@@ -1728,11 +1742,7 @@ function update(dt) {
     armL.rotation.x *= 0.8; armR.rotation.x *= 0.8;
   }
 
-  // GLTF 骨骼动画：按移动状态切换 idle/walk/run（模型就绪前 setMode 只记账不生效）
-  playerAnim.setMode(moving ? (running ? 'run' : 'walk') : 'idle');
-  playerAnim.update(dt);
-
-  // 马尾飘动（GLTF 模型就绪后程序化角色已隐藏，此段自然空转）
+  // 马尾飘动
   const t = performance.now() * 0.005;
   if (ponytails.length) {
     ponytails[0].tail.rotation.z = Math.sin(t) * 0.15 - 0.1;
