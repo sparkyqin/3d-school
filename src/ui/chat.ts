@@ -14,18 +14,27 @@ export interface ChatContext {
   stats: { grades: number; energy: number; mood: number; knowledge: number };
   getTeacherNPC(): any | null;
   getTeacherMode(): string;
+  getGatekeeper(): any | null;    // 周大爷（门卫）：常驻西门，不走作息调度
   onUpdate(): void;               // 属性变化后刷新 HUD
   onLockHint(): void;             // 关闭面板后恢复准星提示（main 里 = showLockHint(!isLockedNow())）
+  onChatEnd?(st: any): void;      // 关闭聊天后的钩子（苏雅怯场支线等在此触发）
 }
 
 export function createChat(ctx: ChatContext) {
   // 老师"虚拟NPC"对象：复用学生聊天UI，但不参与寻路/课间路线
   // 注意：teacherMode 会同步给 teacherChat，聊天判定按老师当前所在位置计算
+  // 阶段3：王老师 → 张老师（GDD 具名 NPC：班主任，看似严厉，储物柜里藏着辣条）
   const teacherChat = {
-    def: { name: '王老师' },
+    def: { name: '张老师' },
     isTeacher: true,
     chatPause: false,
     baseRot: undefined as number | undefined,
+  };
+  // 周大爷"虚拟NPC"：常驻西门传达室前，永不下班（门卫值班到最后一刻）
+  const gatekeeperChat = {
+    def: { name: '周大爷' },
+    isGatekeeper: true,
+    chatPause: false,
   };
 
   let chatActive = false;
@@ -45,6 +54,13 @@ export function createChat(ctx: ChatContext) {
       const dx = teacherNPC.position.x - ctx.girl.position.x;
       const dz = teacherNPC.position.z - ctx.girl.position.z;
       if (dx * dx + dz * dz < 16) return teacherChat;
+    }
+    // 周大爷：常驻西门传达室前，永远可聊（半径放宽到 12，老人耳背走两步才听见）
+    const gatekeeper = ctx.getGatekeeper && ctx.getGatekeeper();
+    if (gatekeeper && gatekeeper.visible) {
+      const dx = gatekeeper.position.x - ctx.girl.position.x;
+      const dz = gatekeeper.position.z - ctx.girl.position.z;
+      if (dx * dx + dz * dz < 12) return gatekeeperChat;
     }
     for (const st of ctx.npcs) {
       const dx = st.group.position.x - ctx.girl.position.x;
@@ -67,6 +83,19 @@ export function createChat(ctx: ChatContext) {
         teacherNPC.rotation.y = Math.atan2(dx, dz);
         const ud = teacherNPC.userData;
         ud.legL.rotation.x = -1.2; ud.legR.rotation.x = -1.2;   // 坐姿保持
+      }
+      if (document.pointerLockElement) document.exitPointerLock();
+      chatEl.style.display = 'block';
+      showChatTopic(st);
+      return;
+    }
+    if (st.isGatekeeper) {
+      // 周大爷：站在传达室前转身面向玩家，不参与寻路
+      const gatekeeper = ctx.getGatekeeper && ctx.getGatekeeper();
+      if (gatekeeper) {
+        const dx = ctx.girl.position.x - gatekeeper.position.x;
+        const dz = ctx.girl.position.z - gatekeeper.position.z;
+        gatekeeper.rotation.y = Math.atan2(dx, dz);
       }
       if (document.pointerLockElement) document.exitPointerLock();
       chatEl.style.display = 'block';
@@ -128,6 +157,7 @@ export function createChat(ctx: ChatContext) {
 
   function closeChat() {
     chatActive = false;
+    const st = chatNPC;             // 先留存对象：onChatEnd 钩子要在置空后仍可拿到
     chatNPC = null;
     chatEl.style.display = 'none';
     chatCooldown = 1.5;
@@ -138,6 +168,8 @@ export function createChat(ctx: ChatContext) {
       teacherNPC.rotation.y = teacherChat.baseRot;
       teacherChat.baseRot = undefined;
     }
+    // 支线钩子（苏雅怯场支线：好感够了自动"发现"）
+    if (ctx.onChatEnd && st) ctx.onChatEnd(st);
     // 如果好感度足够高，让NPC跟随玩家
     checkFriendFollow();
   }
@@ -162,8 +194,12 @@ export function createChat(ctx: ChatContext) {
       html += def.name + '<span class="fbar"><div style="width:' + v + '%"></div></span>' + v + '<br>';
     }
     {
-      const v = Math.round(ctx.friendships['王老师']);
-      if (v > 0) html += '王老师<span class="fbar"><div style="width:' + v + '%"></div></span>' + v + '<br>';
+      const v = Math.round(ctx.friendships['张老师']);
+      if (v > 0) html += '张老师<span class="fbar"><div style="width:' + v + '%"></div></span>' + v + '<br>';
+    }
+    {
+      const v = Math.round(ctx.friendships['周大爷']);
+      if (v > 0) html += '周大爷<span class="fbar"><div style="width:' + v + '%"></div></span>' + v + '<br>';
     }
     friendsEl.innerHTML = html;
   }
@@ -173,7 +209,7 @@ export function createChat(ctx: ChatContext) {
   }
 
   return {
-    teacherChat,
+    teacherChat, gatekeeperChat,
     openChat, closeChat, npcNearby, checkFriendFollow, updateFriendsUI, tickCooldown,
     get active() { return chatActive; },
     get npc() { return chatNPC; },

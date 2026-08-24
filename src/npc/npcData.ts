@@ -1,4 +1,7 @@
 // npc/npcData.ts —— NPC 学生定义与活动区域点（纯数据）
+// 阶段3（GDD §3 NPC 群像）：四个具名角色替换匿名学生流——
+//   林小天（社牛体能担当·四驱车）替换阿杰；苏雅（学霸钢琴手·同桌）替换小雨；
+//   张老师由原"王老师"改名（chatTopics 同步）；周大爷（门卫）常驻西门，不参与作息。
 
 import * as THREE from 'three';
 import { CAF, DORM, GYM, FIELD, COURT, PLAY, GARDEN } from '../world/config';
@@ -36,8 +39,9 @@ export const exerciseSpots = [
   new THREE.Vector3(FIELD.cx, 0, FIELD.cz - 7),
 ];
 export const npcDefs = [
-  { name: '小雨', hair: 0x3e2723, top: 0x1976d2, bottom: 0x263238, desk: 0, break: 2, shoe: 0x263238 },
-  { name: '阿杰', hair: 0x212121, top: 0x2e7d32, bottom: 0x37474f, desk: 1, break: 1, shoe: 0x1b1b1b },
+  // desk 0 是玩家课桌（0,-23）旁的同桌位 → 苏雅是玩家同桌（GDD：怯场支线的贴身互动）
+  { name: '苏雅', hair: 0x3e2723, top: 0x1976d2, bottom: 0x263238, desk: 0, break: 2, shoe: 0x263238 },
+  { name: '林小天', hair: 0x212121, top: 0x2e7d32, bottom: 0x37474f, desk: 1, break: 1, shoe: 0x1b1b1b },
   { name: '婷婷', hair: 0x5d4037, top: 0xad1457, bottom: 0x4a148c, desk: 2, break: 4, shoe: 0x880e4f },
   { name: '小磊', hair: 0x4e342e, top: 0xef6c00, bottom: 0x4e342e, desk: 3, break: 3, shoe: 0xbf360c },
   { name: '悦悦', hair: 0x6a3f1f, top: 0x7b1fa2, bottom: 0x37474f, desk: 4, break: 5, shoe: 0x4a148c },
@@ -45,3 +49,12 @@ export const npcDefs = [
   { name: '思思', hair: 0x8d4e85, top: 0xf06292, bottom: 0x4a148c, desk: 6, break: 7, shoe: 0x880e4f },
   { name: '浩然', hair: 0x212121, top: 0x5d4037, bottom: 0x3e2723, desk: 7, break: 0, shoe: 0x1b1b1b },
 ];
+
+// 周大爷（门卫老爷爷）：常驻西门传达室前，不做作息调度
+// 位置在校门内南侧（GATE_Z=105 一线，门柱 x=±12 之间为门洞，站门洞旁不挡路）
+export const GATEKEEPER_POS = new THREE.Vector3(-14, 0, 103);
+export const GATEKEEPER_DEF = {
+  name: '周大爷',
+  skin: 0xd7b899, hair: 0xcccccc, top: 0x5d4037, bottom: 0x3e2723, shoe: 0x212121,
+  scale: 0.92,   // 微驼背的老人家，比学生矮一点
+};

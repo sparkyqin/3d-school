@@ -404,6 +404,19 @@ let teacherNPC = null;
   teacherNPC.userData.idleT = 0;
   buildGroup.add(teacherNPC);
 }
+// 周大爷（门卫老爷爷，阶段3）：常驻西门传达室前，永远在岗
+let gatekeeperNPC = null;
+{
+  gatekeeperNPC = makeStudent({
+    skin: 0xd7b899, hair: 0xcccccc, top: 0x5d4037, bottom: 0x3e2723, shoe: 0x212121,
+    ponytails: false, mouth: true,
+  });
+  gatekeeperNPC.scale.setScalar(0.92);   // 微驼背的老人家，比学生矮一点
+  gatekeeperNPC.position.set(-14, 0, 103);   // 校门内南侧，门洞旁不挡路
+  gatekeeperNPC.rotation.y = Math.PI;     // 面朝校内（-z）
+  gatekeeperNPC.userData.idleT = 0;
+  buildGroup.add(gatekeeperNPC);
+}
 // 黑板上的科目提示牌（显示当前上什么课）
 let subjectBoard = null;
 {
@@ -1277,6 +1290,6 @@ const clouds = [
   }
   return { ground, cars, hoopPos, accessibleBuildings, swing, seesaw, flag, fountain: { base: fountainBase, water: fountainWater, jet: fountainJet, drops: fountainDrops },
     lampHeads, clouds,
-    npcDeskPos, teacherNPC, subjectBoard, drawSubjectBoard, morningReadings, libraryBooks,
+    npcDeskPos, teacherNPC, gatekeeperNPC, subjectBoard, drawSubjectBoard, morningReadings, libraryBooks,
     ringZ1, ringZ2, ringX1, ringX2, nextMorningReading };
 }

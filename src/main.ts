@@ -23,6 +23,7 @@ import { createCommute, HOME, homeEatPt, homeWorkPt, homePlayPt, homeSleepPt } f
 import { createFirstDay } from './systems/firstDay';
 import { createTimetable } from './systems/timetable';
 import { createBlackboard } from './systems/blackboard';
+import { createSuya } from './systems/suya';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -84,7 +85,7 @@ scene.add(sun.target);
 
 // 校园世界搭建（围墙 / 建筑 / 绿地 / 街景 / 云）
 const { ground, cars, hoopPos, accessibleBuildings, swing, seesaw, flag, fountain, lampHeads, clouds,
-  npcDeskPos, teacherNPC, subjectBoard, drawSubjectBoard, libraryBooks,
+  npcDeskPos, teacherNPC, gatekeeperNPC, subjectBoard, drawSubjectBoard, libraryBooks,
   ringZ1, ringZ2, ringX1, ringX2, nextMorningReading } = buildCampus(scene);
 
 /* ============================================================
@@ -190,7 +191,8 @@ const npcs: NPCState[] = npcDefs.map((def, i) => {
 ============================================================ */
 const friendships: Record<string, number> = {};
 npcDefs.forEach(def => { friendships[def.name] = 0; });
-friendships['王老师'] = 0;   // 老师也可聊天交友
+friendships['张老师'] = 0;   // 老师也可聊天交友（阶段3：王老师→张老师）
+friendships['周大爷'] = 0;  // 门卫周大爷（常驻西门传达室前）
 
 // 老师当前所处位置（讲台/办公室/家），用于聊天时的朝向与提示
 // （聊天 UI 已抽取到 ui/chat.ts，teacherChat 通过 chat.teacherChat 访问）
@@ -383,6 +385,8 @@ const interactables: Interactable[] = [
   { name: '长椅',   pos: new THREE.Vector3(13, 0, 44), radius: 3, prompt: '按 <b>E</b> 在<b>长椅</b>休息', state: 'rest' },
   { name: '喷泉',   pos: new THREE.Vector3(FOUNTAIN.x, 0, FOUNTAIN.z + 2), radius: 4, prompt: '按 <b>E</b> <b>赏喷泉</b>', state: 'fountain' },
   { name: '花园',   pos: new THREE.Vector3(GARDEN.x, 0, GARDEN.z + 2), radius: 4, prompt: '按 <b>E</b> <b>逛花园</b>', state: 'garden' },
+  // 音乐教室（苏雅怯场支线，阶段3）：放学后可在此陪苏雅练琴/看她的微型演出
+  { name: '音乐教室', pos: new THREE.Vector3(GYM.cx + 6, 0, GYM.cz + GYM.d / 2 + 3), radius: 5, prompt: '按 <b>E</b> 进<b>音乐教室</b>🎹', state: 'music' },
   ...accessibleBuildings.map(b => ({
     name: b.name, pos: b.entry, radius: 5,
     prompt: '按 <b>E</b> 乘<b>电梯</b>上' + b.name + '（可选楼层 / 楼顶）', state: 'rooftop', building: b,
@@ -494,6 +498,8 @@ function tryInteract() {
   if (canteen.menuActive) { canteen.closeMenu(); return; }
   // 黑板报编排中：按 E 关闭
   if (blackboard.active) { blackboard.close(); return; }
+  // 苏雅支线面板中：按 E 关闭
+  if (suya.active) { suya.close(); return; }
   // 淡入淡出中：忽略
   if (fadePhase > 0) return;
   // 在家场景：优先响应家内设施
@@ -523,6 +529,19 @@ function tryInteract() {
       // 黑板（教室后墙）：进入第二幕后可编排黑板报（GDD 第二幕核心活动）
       if (it.state === 'blackboard') {
         blackboard.open();
+        return;
+      }
+      // 音乐教室（苏雅怯场支线）：未发现/已克服 → 普通提示；阶段1/2 → 支线互动
+      if (it.state === 'music') {
+        if (suya.available && (currentPeriod.type === 'after' || currentPeriod.type === 'night')) {
+          suya.interact();
+        } else if (suya.available) {
+          speakText('放学后再来吧，苏雅白天要上课呢');
+        } else if (suya.stage() >= 3) {
+          speakText('苏雅已经能大方地弹琴了，琴声真好听');
+        } else {
+          speakText('音乐教室里安安静静，还没人弹琴');
+        }
         return;
       }
       if (it.state === 'rooftop') { startFade(() => enterRooftop(it.building)); return; }
@@ -685,12 +704,28 @@ const quiz = createQuiz({
   },
 });
 
+// 苏雅怯场支线（阶段3，GDD §3）：发现 → 陪练 → 微型演出 → 第四幕钢琴伴奏资格
+const suya = createSuya({
+  fire: (f) => story.fire(f),
+  has: (f) => story.has(f),
+  getFri: () => friendships['苏雅'] || 0,
+  addFri: (v) => { friendships['苏雅'] = Math.max(0, Math.min(100, (friendships['苏雅'] || 0) + v)); },
+  speak: (t) => speakText(t),
+  isTouch: () => IS_TOUCH,
+  awardSticker: (n) => { res.stickers += n; updateStatsUI(); },
+});
+
 const chat = createChat({
   npcs, girl, friendships, stats,
   getTeacherNPC: () => teacherNPC,
   getTeacherMode: () => teacherMode,
+  getGatekeeper: () => gatekeeperNPC,
   onUpdate: updateStatsUI,
   onLockHint: () => showLockHint(!isLockedNow()),
+  // 聊天结束钩子：与苏雅聊完且好感 ≥ 20 → 自动"发现"她的怯场秘密（支线第 1 步）
+  onChatEnd(st) {
+    if (st.def && st.def.name === '苏雅') suya.notice();
+  },
 });
 
 const elev = createElevator({
@@ -1193,6 +1228,13 @@ function updatePrompt() {
     if (IS_TOUCH && found.state === 'basket') t = '点 <b>交互</b> 打<b>篮球</b>（拖拽转视角，点<b>投篮</b>按钮投篮）';
     // 教室入口：早读时段提示改为"早读"
     if (found.state === 'class' && currentPeriod.type === 'read') t = '按 <b>E</b> 进教室<b>早读</b>📖';
+    // 音乐教室：按支线阶段动态换提示（苏雅怯场支线）
+    if (found.state === 'music') {
+      const s = suya.stage();
+      if (s === 1 && (currentPeriod.type === 'after' || currentPeriod.type === 'night')) t = '按 <b>E</b> 陪<b>苏雅</b>练琴🎹（放学后）';
+      else if (s === 2 && (currentPeriod.type === 'after' || currentPeriod.type === 'night')) t = '按 <b>E</b> 看<b>苏雅的小小汇报演出</b>🎹';
+      else if (s >= 3) t = '琴声悠扬，苏雅已经不怕上台了';
+    }
     promptEl.innerHTML = fitPrompt(t); promptEl.style.display = 'block';
   }
   else if (firstDay.guideText()) {
@@ -1576,6 +1618,7 @@ function update(dt) {
   updateNPCs(dt);
   updateFriendFollow(dt);
   updateTeacher(dt);
+  updateGatekeeper(dt);
 
   // 篮球
   if (bball.active && !girl.userData.path) {
@@ -1786,6 +1829,27 @@ function updateTeacher(dt) {
   }
 }
 
+// 周大爷：常驻西门传达室前，缓慢的老人家呼吸/张望动作（不参与作息调度）
+function updateGatekeeper(dt) {
+  if (!gatekeeperNPC) return;
+  const ud = gatekeeperNPC.userData;
+  ud.idleT += dt;
+  const t = ud.idleT;
+  // 聊天中：面向玩家（朝向由 chat.openChat 设置，这里只做轻微呼吸）
+  if (chat.active && chat.npc === chat.gatekeeperChat) {
+    ud.armL.rotation.x *= 0.85; ud.armR.rotation.x *= 0.85;
+    ud.legL.rotation.x *= 0.85; ud.legR.rotation.x *= 0.85;
+    return;
+  }
+  // 平时：面朝校内，缓慢左右张望（扫视进出校门的孩子）
+  gatekeeperNPC.rotation.y = Math.PI + Math.sin(t * 0.35) * 0.3;
+  // 老人家轻微呼吸起伏 + 双手背后的小幅摆动
+  gatekeeperNPC.position.y = Math.abs(Math.sin(t * 1.1)) * 0.02;
+  ud.armL.rotation.x = 0.25 + Math.sin(t * 1.3) * 0.06;
+  ud.armR.rotation.x = 0.25 - Math.sin(t * 1.3) * 0.06;
+  ud.legL.rotation.x *= 0.9; ud.legR.rotation.x *= 0.9;
+}
+
 function updateNPCs(dt) {
   npcs.forEach(st => {
     // 已经回家的NPC不更新
@@ -1947,8 +2011,9 @@ window.addEventListener('beforeunload', () => { doSave(); });
 // 注意：getter 必须用 Object.defineProperty 挂载——Object.assign 会立刻调用
 // getter，把求值结果快照成普通属性，之后读到的一直是启动时的旧值。
 if (location.hash === '#debug' && window.__game) {
-  Object.assign(window.__game, { saveNow, clearSave, timetable, blackboard });
+  Object.assign(window.__game, { saveNow, clearSave, timetable, blackboard, suya });
   Object.defineProperty(window.__game, 'friendshipsRaw', { get: () => friendships, enumerable: true });
   Object.defineProperty(window.__game, 'res', { get: () => ({ ...res }), enumerable: true });
   Object.defineProperty(window.__game, 'storyFlags', { get: () => story.save().flags, enumerable: true });
+  Object.defineProperty(window.__game, 'gatekeeperPos', { get: () => gatekeeperNPC ? { x: gatekeeperNPC.position.x, z: gatekeeperNPC.position.z } : null, enumerable: true });
 }
