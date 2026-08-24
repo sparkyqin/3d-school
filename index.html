@@ -39,6 +39,38 @@
     background: rgba(0,0,0,0.45); padding: 8px 14px; border-radius: 12px;
     font-size: 14px; display: none;
   }
+  /* ---- 资源经济（小红花/赞赏贴纸/成长卡牌） ---- */
+  #res {
+    background: rgba(0,0,0,0.45); padding: 8px 14px; border-radius: 12px;
+    font-size: 14px; line-height: 1.4;
+  }
+  #res span { margin: 0 8px 0 0; white-space: nowrap; }
+  #res b { color: #ffd966; font-family: monospace; font-size: 15px; }
+  /* ---- 节点课表面板（Tab 开关） ---- */
+  #timetable {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 38;
+    background: rgba(20,26,45,0.96); color: #fff; padding: 20px 24px; border-radius: 14px;
+    width: 300px; display: none; box-shadow: 0 12px 48px rgba(0,0,0,0.55);
+    border: 2px solid rgba(100,181,246,0.45); pointer-events: none;
+  }
+  #timetableHead {
+    font-size: 17px; font-weight: bold; color: #90caf9; text-align: center;
+    margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.15); padding-bottom: 8px;
+  }
+  .tt-row {
+    display: flex; align-items: center; gap: 12px; padding: 5px 10px;
+    border-radius: 8px; font-size: 14px; opacity: 0.55;
+  }
+  .tt-row .tt-time { font-family: monospace; font-size: 13px; color: #a5d6ff; width: 46px; }
+  .tt-row.past { opacity: 0.3; text-decoration: line-through; }
+  .tt-row.current {
+    opacity: 1; background: rgba(64,158,255,0.25);
+    outline: 2px solid rgba(100,181,246,0.6); font-weight: bold;
+  }
+  .tt-row.current .tt-time { color: #ffd966; }
+  #timetableFoot {
+    font-size: 12px; color: #8fa8c8; text-align: center; margin-top: 10px;
+  }
   #bball b { color: #ffd966; font-family: monospace; font-size: 18px; }
   #ff-ind {
     position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 21;
@@ -292,6 +324,7 @@
       <div class="stat"><i>知识</i><div class="bar"><div id="st-know"></div></div><em id="v-know">40</em></div>
     </div>
     <div id="bball">🏀 命中 <b id="bball-score">0</b></div>
+    <div id="res"><span title="小红花">🌸 <b id="res-flowers">0</b></span><span title="赞赏贴纸">⭐ <b id="res-stickers">0</b></span><span title="成长卡牌">🃏 <b id="res-cards">0</b></span></div>
   </div>
   <div id="ff-ind">⏩ 快进中 ×4</div>
   <div id="node-timer">⏱ 大课间 <b>10:00</b></div>
@@ -303,8 +336,8 @@
 <div id="help">
   <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动　<kbd>Shift</kbd> 跑　鼠标转视角<br>
   <kbd>E</kbd> 交互 / 聊天 / 结束当前状态　<kbd>Space</kbd> 跳跃（投篮时出手）<br>
-  <kbd>Q</kbd> 时间快进(×4)　<kbd>R</kbd> 重置位置　校门朝南可出校园<br>
-  靠近同学可<b>聊天交友</b>　出校门可上城市<b>楼顶</b>
+  <kbd>Q</kbd> 时间快进(×4)　<kbd>R</kbd> 重置位置　<kbd>Tab</kbd> 节点课表<br>
+  靠近同学可<b>聊天交友</b>　出校门可上城市<b>楼顶</b>　🌸 集小红花换奖励
 </div>
 <div id="friends"></div>
 <div id="chat">
@@ -353,6 +386,11 @@
   <div id="menuOpts"></div>
   <div id="menuHint">选择后自动入座用餐 · 按 ESC 稍后再点</div>
 </div>
+<div id="timetable">
+  <div id="timetableHead">📅 今日节点课表</div>
+  <div id="timetableList"></div>
+  <div id="timetableFoot">Tab 键开关节点课表</div>
+</div>
 <div id="fade"></div>
 
 <!-- 触屏控制（Pad/手机） -->
@@ -368,6 +406,7 @@
     <button id="tBtnInteract" class="tbtn tbtn-primary" type="button">👋<br>交互</button>
     <button id="tBtnJump" class="tbtn tbtn-primary" type="button">🏀<br>跳/投</button>
     <button id="tBtnFF" class="tbtn tbtn-secondary" type="button">⏩<br>快进</button>
+    <button id="tBtnTT" class="tbtn tbtn-secondary" type="button">📅<br>课表</button>
     <button id="tBtnReset" class="tbtn tbtn-secondary" type="button">🔄<br>重置</button>
   </div>
 </div>

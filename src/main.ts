@@ -21,6 +21,8 @@ import { createElevator } from './systems/elevator';
 import { createCanteen } from './systems/canteenMenu';
 import { createCommute, HOME, homeEatPt, homeWorkPt, homePlayPt, homeSleepPt } from './systems/commute';
 import { createFirstDay } from './systems/firstDay';
+import { createTimetable } from './systems/timetable';
+import { createBlackboard } from './systems/blackboard';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -361,6 +363,8 @@ interface Interactable {
 }
 const interactables: Interactable[] = [
   { name: '教室',   pos: new THREE.Vector3(0, 0, -15),  radius: 7, prompt: '按 <b>E</b> 进教室<b>听课</b>', state: 'class' },
+  // 黑板报：教室后墙黑板前（state 特判，不走 enterState 状态机）
+  { name: '黑板报', pos: new THREE.Vector3(MAIN.cx, 0, MAIN.cz - MAIN.d / 2 - 1.5), radius: 3.5, prompt: '按 <b>E</b> 编排<b>黑板报</b> 🖍', state: 'blackboard' },
   // 早读时教室入口的提示会由 updatePrompt 动态替换为"早读"
   { name: '图书馆', pos: new THREE.Vector3(LIB.cx, 0, LIB.cz + LIB.d / 2 + 2), radius: 6, prompt: '按 <b>E</b> 进图书馆<b>阅读</b>', state: 'library' },
   { name: '图书', pos: new THREE.Vector3(-58, 0, -40), radius: 2, prompt: '按 <b>E</b> 翻阅<b>书籍</b>', state: 'readBook' },
@@ -488,6 +492,8 @@ function tryInteract() {
   if (commute.pickupActive) { commute.closePickupUI(); return; }
   // 点菜面板中：按 E 关闭
   if (canteen.menuActive) { canteen.closeMenu(); return; }
+  // 黑板报编排中：按 E 关闭
+  if (blackboard.active) { blackboard.close(); return; }
   // 淡入淡出中：忽略
   if (fadePhase > 0) return;
   // 在家场景：优先响应家内设施
@@ -514,6 +520,11 @@ function tryInteract() {
   for (const it of interactables) {
     const r = IS_TOUCH ? it.radius * 1.5 : it.radius;
     if (girl.position.distanceTo(it.pos) < r) {
+      // 黑板（教室后墙）：进入第二幕后可编排黑板报（GDD 第二幕核心活动）
+      if (it.state === 'blackboard') {
+        blackboard.open();
+        return;
+      }
       if (it.state === 'rooftop') { startFade(() => enterRooftop(it.building)); return; }
       if (it.state === 'readBook') {
         const book = libraryBooks[Math.floor(Math.random() * libraryBooks.length)];
@@ -576,6 +587,9 @@ const vMood = document.getElementById('v-mood') as HTMLElement;
 const vKnow = document.getElementById('v-know') as HTMLElement;
 const bballEl = document.getElementById('bball');
 const bballScoreEl = document.getElementById('bball-score') as HTMLElement;
+const resFlowersEl = document.getElementById('res-flowers') as HTMLElement;
+const resStickersEl = document.getElementById('res-stickers') as HTMLElement;
+const resCardsEl = document.getElementById('res-cards') as HTMLElement;
 const fadeEl = document.getElementById('fade');
 const ffIndEl = document.getElementById('ff-ind');
 const nodeTimerEl = document.getElementById('node-timer') as HTMLElement;
@@ -612,6 +626,12 @@ function updateStatsUI() {
   vEnergy.textContent = String(Math.round(stats.energy));
   vMood.textContent = String(Math.round(stats.mood));
   vKnow.textContent = String(Math.round(stats.knowledge));
+  // 资源经济 HUD（GDD：小红花/赞赏贴纸/成长卡牌）
+  if (resFlowersEl) {
+    resFlowersEl.textContent = String(res.flowers);
+    resStickersEl.textContent = String(res.stickers);
+    resCardsEl.textContent = String(res.cards);
+  }
 }
 function updateBballHUD() {
   bballEl.style.display = bball.active ? 'block' : 'none';
@@ -657,6 +677,12 @@ const quiz = createQuiz({
   isTouch: () => IS_TOUCH,
   onUpdate: updateStatsUI,
   onClose: () => showLockHint(!isLockedNow()),
+  // 一轮答题全对：课堂表现 → 小红花（GDD 资源经济）
+  onPerfect(subject) {
+    res.flowers++;
+    speakText('全对！获得一朵小红花');
+    if (subject && SUBJECT_LABEL[subject]) stats.mood += 3;
+  },
 });
 
 const chat = createChat({
@@ -779,6 +805,26 @@ const firstDay = createFirstDay({
 });
 
 /* ============================================================
+   节点课表面板（Tab / 触屏按钮开关）与黑板报解谜（第二幕）
+============================================================ */
+const timetable = createTimetable({
+  getHour: () => hourNow(dayTime),
+});
+
+const blackboard = createBlackboard({
+  fire: (f) => story.fire(f),
+  has: (f) => story.has(f),
+  getFlowers: () => res.flowers,
+  onReward(kind) {
+    if (kind === 'flower') { res.flowers++; stats.mood += 8; }
+    else stats.mood += 3;
+    clampStats(); updateStatsUI();
+  },
+  speak: (t) => speakText(t),
+  isTouch: () => IS_TOUCH,
+});
+
+/* ============================================================
    输入控制
 ============================================================ */
 const keys = {};
@@ -787,12 +833,15 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyE') tryInteract();
   if (e.code === 'KeyQ') { fastForward = !fastForward; updateFFUI(); }
   if (e.code === 'KeyR') resetGirl();
+  // Tab 开关节点课表（阻止焦点跳到地址栏/按钮）
+  if (e.code === 'Tab') { e.preventDefault(); timetable.toggle(); }
   if (e.code === 'Escape' && chat.active) chat.closeChat();
   if (e.code === 'Escape' && readingBook) closeBookUI();
   if (e.code === 'Escape' && elev.active) elev.close();
   if (e.code === 'Escape' && commute.pickupActive) commute.closePickupUI();
   if (e.code === 'Escape' && canteen.menuActive) canteen.closeMenu();
   if (e.code === 'Escape' && firstDay.uiActive) firstDay.closePanel();
+  if (e.code === 'Escape' && blackboard.active) blackboard.close();
   if (e.code === 'Escape' && quiz.state.active) quiz.handleInteract();
   if (e.code === 'Space' && bball.active) shootBall();
 });
@@ -948,7 +997,7 @@ lookZoneEl.addEventListener('touchcancel', () => { lookState.active = false; });
 const tapRay = new THREE.Raycaster();
 const tapNdc = new THREE.Vector2();
 function tapMove(cx, cy) {
-  if (stateLock || quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0 || firstDay.uiActive) return;
+  if (stateLock || quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0 || firstDay.uiActive || blackboard.active) return;
   if (girl.userData.path) return;
   const rect = renderer.domElement.getBoundingClientRect();
   tapNdc.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
@@ -984,6 +1033,9 @@ tBtnJump.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropaga
 tBtnJump.addEventListener('click', e => { e.preventDefault(); if (bball.active) shootBall(); else if (onGround) { yVel = 9; onGround = false; } });
 tBtnFF.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); fastForward = !fastForward; updateFFUI(); }, { passive: false });
 tBtnFF.addEventListener('click', e => { e.preventDefault(); fastForward = !fastForward; updateFFUI(); });
+const tBtnTT = document.getElementById('tBtnTT');
+tBtnTT.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); timetable.toggle(); }, { passive: false });
+tBtnTT.addEventListener('click', e => { e.preventDefault(); timetable.toggle(); });
 tBtnReset.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); resetGirl(); }, { passive: false });
 tBtnReset.addEventListener('click', e => { e.preventDefault(); resetGirl(); });
 
@@ -1067,6 +1119,7 @@ const promptEl = document.getElementById('prompt');
 function updatePrompt() {
   if (quiz.state.active) { promptEl.style.display = 'none'; return; }
   if (firstDay.uiActive) { promptEl.style.display = 'none'; return; }
+  if (blackboard.active) { promptEl.style.display = 'none'; return; }
   if (chat.active) { promptEl.style.display = 'none'; return; }
   if (commute.pickupActive) { promptEl.style.display = 'none'; return; }
   if (readingBook) { promptEl.style.display = 'none'; return; }
@@ -1145,6 +1198,11 @@ function updatePrompt() {
   else if (firstDay.guideText()) {
     // 第一幕开学日事件链引导（无其他可交互目标时显示）
     promptEl.innerHTML = fitPrompt(firstDay.guideText()!);
+    promptEl.style.display = 'block';
+  }
+  else if (actOf(dayCount).id === 'act2' && blackboard.available) {
+    // 第二幕引导：黑板报编排（去教室后墙找黑板）
+    promptEl.innerHTML = fitPrompt('这周的<b>黑板报</b>还没出刊，去教室后墙的<b>黑板</b>编排一下吧 🖨');
     promptEl.style.display = 'block';
   }
   else if (chat.cooldown <= 0) {
@@ -1228,7 +1286,7 @@ function update(dt) {
   }
 
   // 状态计时（答题中不自动退出，由答题流程结束状态；点菜面板打开时暂停计时）
-  if (!canteen.menuActive && !firstDay.uiActive) stateTimer += dt;
+  if (!canteen.menuActive && !firstDay.uiActive && !blackboard.active) stateTimer += dt;
   const def = currentState ? stateDefs[currentState] : null;
   if (stateLock && def && def.time > 0 && stateTimer > def.time && !quiz.state.active) {
     exitState();
@@ -1251,6 +1309,7 @@ function update(dt) {
   canteen.updateDishEating(dt);
   commute.tick(dt);
   firstDay.tick(dt);
+  timetable.tick();
 
   // 体力缓慢消耗（跑动更费体力）
   stats.energy -= (keys['ShiftLeft'] || keys['ShiftRight'] ? 0.3 : 0.1) * dt;
@@ -1271,8 +1330,8 @@ function update(dt) {
   }
   const path = girl.userData.path;
   moving = false; running = false;
-  if (fadePhase > 0 || chat.active || commute.pickupActive || readingBook || commute.rideActive || canteen.menuActive || firstDay.uiActive) {
-    // 淡入淡出 / 聊天 / 阅读 / 接送 / 乘车 / 开学日事件面板期间禁止自由移动
+  if (fadePhase > 0 || chat.active || commute.pickupActive || readingBook || commute.rideActive || canteen.menuActive || firstDay.uiActive || blackboard.active) {
+    // 淡入淡出 / 聊天 / 阅读 / 接送 / 乘车 / 开学日事件面板 / 黑板报编排期间禁止自由移动
     // （到家后允许走动去吃饭/写作业/玩耍/睡觉，位置由下方 HOME 边界夹住）
   } else if (commute.pickupWalkHome) {
     // 和爸爸一起走向校门（自动跟随，不响应操作）
@@ -1884,10 +1943,12 @@ window.addEventListener('resize', () => {
 // 关闭/刷新页面前抢救一次存档
 window.addEventListener('beforeunload', () => { doSave(); });
 
-// 调试钩子扩展：手动存/读/清档，供自动化验证
+// 调试钩子扩展：手动存/读/清档，供自动化验证。
+// 注意：getter 必须用 Object.defineProperty 挂载——Object.assign 会立刻调用
+// getter，把求值结果快照成普通属性，之后读到的一直是启动时的旧值。
 if (location.hash === '#debug' && window.__game) {
-  Object.assign(window.__game, {
-    saveNow, clearSave,
-    get friendshipsRaw() { return friendships; },
-  });
+  Object.assign(window.__game, { saveNow, clearSave, timetable, blackboard });
+  Object.defineProperty(window.__game, 'friendshipsRaw', { get: () => friendships, enumerable: true });
+  Object.defineProperty(window.__game, 'res', { get: () => ({ ...res }), enumerable: true });
+  Object.defineProperty(window.__game, 'storyFlags', { get: () => story.save().flags, enumerable: true });
 }

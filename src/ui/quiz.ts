@@ -23,6 +23,7 @@ export interface QuizContext {
   isTouch(): boolean;
   onUpdate(): void;                          // 属性变化后刷新 HUD
   onClose(): void;                           // 面板关闭后恢复准星提示
+  onPerfect?: (subject: string) => void;     // 一轮 3 题全对（小红花奖励钩子）
 }
 
 export function createQuiz(ctx: QuizContext) {
@@ -128,6 +129,8 @@ export function createQuiz(ctx: QuizContext) {
 
   function finish() {
     const right = state.right, total = state.list.length;
+    // 一轮全对：GDD 资源经济「课堂表现 → 小红花」，由 main 决定奖励与播报
+    if (right === total && total > 0 && ctx.onPerfect) ctx.onPerfect(state.cat || '');
     quizTitleEl.textContent = '答对 ' + right + ' / ' + total + ' 题';
     quizProgressEl.textContent = '';
     quizQuestionEl.textContent =
