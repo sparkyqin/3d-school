@@ -20,6 +20,7 @@ import { createChat } from './ui/chat';
 import { createElevator } from './systems/elevator';
 import { createCanteen } from './systems/canteenMenu';
 import { createCommute, HOME, homeEatPt, homeWorkPt, homePlayPt, homeSleepPt } from './systems/commute';
+import { createFirstDay } from './systems/firstDay';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -473,6 +474,8 @@ function clampStats() {
   stats.knowledge = Math.max(0, Math.min(100, stats.knowledge));
 }
 function tryInteract() {
+  // 开学日事件面板打开：按 E 关闭面板
+  if (firstDay.uiActive) { firstDay.closePanel(); return; }
   // 答题中：按 E 结束/退出
   if (quiz.state.active) { quiz.handleInteract(); return; }
   // 聊天中：按 E 关闭
@@ -758,6 +761,24 @@ const commute = createCommute({
 })();
 
 /* ============================================================
+   第一幕开学日事件链（签名卡 → 家长告别 → 剥虾QTE → 储物柜）
+============================================================ */
+const firstDay = createFirstDay({
+  scene, girl, stats,
+  has: (f) => story.has(f),
+  fire: (f) => story.fire(f),
+  getDay: () => dayCount,
+  isAct1: () => actOf(dayCount).id === 'act1',
+  isSeatedEating: () => currentState === 'canteen' && !!girl.userData.sitting && !girl.userData.path,
+  speak: (t) => speakText(t),
+  // 四个事件全部完成：开学日结课，发一朵小红花（GDD 资源经济：课堂表现 → 小红花）
+  onAllDone() {
+    res.flowers++;
+    speakText('开学第一天任务全部完成，获得一朵小红花');
+  },
+});
+
+/* ============================================================
    输入控制
 ============================================================ */
 const keys = {};
@@ -771,6 +792,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Escape' && elev.active) elev.close();
   if (e.code === 'Escape' && commute.pickupActive) commute.closePickupUI();
   if (e.code === 'Escape' && canteen.menuActive) canteen.closeMenu();
+  if (e.code === 'Escape' && firstDay.uiActive) firstDay.closePanel();
   if (e.code === 'Escape' && quiz.state.active) quiz.handleInteract();
   if (e.code === 'Space' && bball.active) shootBall();
 });
@@ -926,7 +948,7 @@ lookZoneEl.addEventListener('touchcancel', () => { lookState.active = false; });
 const tapRay = new THREE.Raycaster();
 const tapNdc = new THREE.Vector2();
 function tapMove(cx, cy) {
-  if (stateLock || quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0) return;
+  if (stateLock || quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0 || firstDay.uiActive) return;
   if (girl.userData.path) return;
   const rect = renderer.domElement.getBoundingClientRect();
   tapNdc.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
@@ -1044,6 +1066,7 @@ function updateCamera() {
 const promptEl = document.getElementById('prompt');
 function updatePrompt() {
   if (quiz.state.active) { promptEl.style.display = 'none'; return; }
+  if (firstDay.uiActive) { promptEl.style.display = 'none'; return; }
   if (chat.active) { promptEl.style.display = 'none'; return; }
   if (commute.pickupActive) { promptEl.style.display = 'none'; return; }
   if (readingBook) { promptEl.style.display = 'none'; return; }
@@ -1118,6 +1141,11 @@ function updatePrompt() {
     // 教室入口：早读时段提示改为"早读"
     if (found.state === 'class' && currentPeriod.type === 'read') t = '按 <b>E</b> 进教室<b>早读</b>📖';
     promptEl.innerHTML = fitPrompt(t); promptEl.style.display = 'block';
+  }
+  else if (firstDay.guideText()) {
+    // 第一幕开学日事件链引导（无其他可交互目标时显示）
+    promptEl.innerHTML = fitPrompt(firstDay.guideText()!);
+    promptEl.style.display = 'block';
   }
   else if (chat.cooldown <= 0) {
     const st = chat.npcNearby();
@@ -1200,7 +1228,7 @@ function update(dt) {
   }
 
   // 状态计时（答题中不自动退出，由答题流程结束状态；点菜面板打开时暂停计时）
-  if (!canteen.menuActive) stateTimer += dt;
+  if (!canteen.menuActive && !firstDay.uiActive) stateTimer += dt;
   const def = currentState ? stateDefs[currentState] : null;
   if (stateLock && def && def.time > 0 && stateTimer > def.time && !quiz.state.active) {
     exitState();
@@ -1222,6 +1250,7 @@ function update(dt) {
   chat.tickCooldown(dt);
   canteen.updateDishEating(dt);
   commute.tick(dt);
+  firstDay.tick(dt);
 
   // 体力缓慢消耗（跑动更费体力）
   stats.energy -= (keys['ShiftLeft'] || keys['ShiftRight'] ? 0.3 : 0.1) * dt;
@@ -1242,8 +1271,8 @@ function update(dt) {
   }
   const path = girl.userData.path;
   moving = false; running = false;
-  if (fadePhase > 0 || chat.active || commute.pickupActive || readingBook || commute.rideActive || canteen.menuActive) {
-    // 淡入淡出 / 聊天 / 阅读 / 接送 / 乘车期间禁止自由移动
+  if (fadePhase > 0 || chat.active || commute.pickupActive || readingBook || commute.rideActive || canteen.menuActive || firstDay.uiActive) {
+    // 淡入淡出 / 聊天 / 阅读 / 接送 / 乘车 / 开学日事件面板期间禁止自由移动
     // （到家后允许走动去吃饭/写作业/玩耍/睡觉，位置由下方 HOME 边界夹住）
   } else if (commute.pickupWalkHome) {
     // 和爸爸一起走向校门（自动跟随，不响应操作）
