@@ -38,10 +38,36 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
    渲染器 / 场景 / 相机
 ============================================================ */
 const canvas = document.getElementById('app');
+/* 性能分档（localStorage 记忆，?perf=high|mid|low 可强制指定）：
+   high = 原画质；mid = 分辨率 0.75x + 1024 阴影 + 关泛光；low = 0.6x + 关阴影 + 关泛光
+   首次进入自动按设备 GPU/移动端猜测，之后以用户选择为准 */
+type PerfLevel = 'high' | 'mid' | 'low';
+function guessPerfLevel(): PerfLevel {
+  const force = new URLSearchParams(location.search).get('perf') as PerfLevel | null;
+  if (force === 'high' || force === 'mid' || force === 'low') {
+    localStorage.setItem('perf', force);
+    return force;
+  }
+  const saved = localStorage.getItem('perf') as PerfLevel | null;
+  if (saved === 'high' || saved === 'mid' || saved === 'low') return saved;
+  // 移动端 / 无独立 WebGL 信息 → low；集显常见型号字符串 → mid
+  if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return 'low';
+  const gl = document.createElement('canvas').getContext('webgl2') as WebGL2RenderingContext | null;
+  const rendererName = gl ? (gl.getParameter(gl.RENDERER) || '').toLowerCase() : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  if (/intel|uhd|iris|mali|adreno|apple gpu/.test(rendererName)) return 'mid';
+  return 'high';
+}
+const PERF: PerfLevel = guessPerfLevel();
+const PERF_CFG = {
+  high: { resScale: 1, shadow: 2048, bloom: true },
+  mid:  { resScale: 0.75, shadow: 1024, bloom: false },
+  low:  { resScale: 0.6, shadow: 0, bloom: false },
+}[PERF];
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * PERF_CFG.resScale);
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = PERF_CFG.shadow > 0;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // ACES 电影级色调映射：高光不过曝、色彩过渡更柔和（业界 3A/开放世界标配）
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -69,6 +95,8 @@ const bloomPass = new UnrealBloomPass(
 );
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
+// 低/中档：跳过泛光（UnrealBloom 是全屏 5 次降采样+模糊，低端 GPU 的大头）
+if (!PERF_CFG.bloom) bloomPass.enabled = false;
 
 /* ============================================================
    光照（昼夜会动态调整）
@@ -76,14 +104,14 @@ composer.addPass(new OutputPass());
 const hemi = new THREE.HemisphereLight(0xcfeaff, 0x6b8f3a, 0.85);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d6, 1.15);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.castShadow = PERF_CFG.shadow > 0;
+sun.shadow.mapSize.set(PERF_CFG.shadow || 512, PERF_CFG.shadow || 512);
 sun.shadow.camera.near = 10;
-sun.shadow.camera.far = 560;
-sun.shadow.camera.left = -160;
-sun.shadow.camera.right = 160;
-sun.shadow.camera.top = 160;
-sun.shadow.camera.bottom = -160;
+sun.shadow.camera.far = 420;
+sun.shadow.camera.left = -90;
+sun.shadow.camera.right = 90;
+sun.shadow.camera.top = 90;
+sun.shadow.camera.bottom = -90;
 sun.shadow.bias = -0.0004;
 scene.add(sun);
 scene.add(sun.target);
@@ -2084,7 +2112,62 @@ function animate() {
   const dt = Math.min(loopClock.getDelta(), 0.05);
   update(dt);
   composer.render();
+  trackPerf(dt);
 }
+
+/* ------------------------------------------------------------
+   运行时性能监控：连续 5 秒平均帧率 < 30 则自动降一档（仅降不升，
+   避免抖动；用户按 F9 循环手动切换并记忆到 localStorage）
+------------------------------------------------------------ */
+let perfFrames = 0, perfTime = 0, perfDropped = false;
+function perfApply(level: PerfLevel) {
+  const cfg = { high: 1, mid: 0.75, low: 0.6 }[level];
+  PERF_CFG.resScale = cfg;
+  PERF_CFG.shadow = level === 'high' ? 2048 : level === 'mid' ? 1024 : 0;
+  PERF_CFG.bloom = level === 'high';
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * cfg);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = PERF_CFG.shadow > 0;
+  if (sun) {
+    sun.castShadow = PERF_CFG.shadow > 0;
+    if (sun.shadow.map) { sun.shadow.map.dispose(); (sun.shadow as any).map = null; }  // 强制按新尺寸重建
+    sun.shadow.mapSize.set(PERF_CFG.shadow || 512, PERF_CFG.shadow || 512);
+  }
+  if (bloomPass) bloomPass.enabled = PERF_CFG.bloom;
+  localStorage.setItem('perf', level);
+}
+function trackPerf(dt: number) {
+  if (perfDropped) return;
+  perfFrames++; perfTime += dt;
+  if (perfTime >= 5) {
+    const fps = perfFrames / perfTime;
+    perfFrames = 0; perfTime = 0;
+    if (fps < 30 && PERF !== 'low') {
+      perfDropped = true;   // 一次会话只自动降一次，反复降会让画面突变
+      perfApply(PERF === 'high' ? 'mid' : 'low');
+      showPerfToast(`检测到帧率偏低（${fps.toFixed(0)} fps），已自动切换到${PERF === 'high' ? '中' : '低'}画质（F9 可切换）`);
+    }
+  }
+}
+let perfToastTimer = 0;
+const perfToastEl = document.createElement('div');
+perfToastEl.style.cssText = 'position:fixed;top:12%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.75);color:#fff;padding:8px 18px;border-radius:18px;font-size:14px;z-index:999;display:none;pointer-events:none;transition:opacity 0.4s';
+document.body.appendChild(perfToastEl);
+function showPerfToast(txt: string) {
+  perfToastEl.textContent = txt;
+  perfToastEl.style.display = 'block';
+  perfToastEl.style.opacity = '1';
+  clearTimeout(perfToastTimer);
+  perfToastTimer = window.setTimeout(() => { perfToastEl.style.opacity = '0'; }, 2600);
+}
+addEventListener('keydown', e => {
+  if (e.code === 'F9') {
+    e.preventDefault();
+    (PERF as PerfLevel) = PERF === 'high' ? 'mid' : PERF === 'mid' ? 'low' : 'high';
+    perfApply(PERF);
+    showPerfToast(`画质：${PERF === 'high' ? '高' : PERF === 'mid' ? '中' : '低（流畅优先）'}（已记住）`);
+  }
+});
 
 // 启动：状态 UI + 属性 UI + NPC 初始路由
 updateStateUI();
@@ -2151,6 +2234,7 @@ if (location.hash === '#debug') {
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * PERF_CFG.resScale);
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
 });
