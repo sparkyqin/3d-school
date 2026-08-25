@@ -58,7 +58,8 @@ function guessPerfLevel(): PerfLevel {
   if (/intel|uhd|iris|mali|adreno|apple gpu/.test(rendererName)) return 'mid';
   return 'high';
 }
-const PERF: PerfLevel = guessPerfLevel();
+// let 而非 const：F9 手动切换 / FPS 自动降档会重新赋值
+let PERF: PerfLevel = guessPerfLevel();
 const PERF_CFG = {
   high: { resScale: 1, shadow: 2048, bloom: true },
   mid:  { resScale: 0.75, shadow: 1024, bloom: false },
@@ -1037,6 +1038,7 @@ if (!IS_TOUCH && navigator.maxTouchPoints > 0) {
     if (document.pointerLockElement) document.exitPointerLock();
     document.body.classList.add('touch');
     touchUI.classList.add('active');
+    startPortraitHint();
     showLockHint(false);
     promptEl.innerHTML = fitPrompt(promptEl.innerHTML);
   }, { passive: true });
@@ -1078,6 +1080,31 @@ if (IS_TOUCH) {
   document.body.classList.add('touch');
   touchUI.classList.add('active');
 }
+// 竖屏提示：触屏 + 竖屏 + 窄屏时显示“建议横屏”遮罩，可关闭后本次会话不再弹
+// （宽幅平板竖屏 / PC 竖屏窗口不受影响；阈值与 560px 媒体查询保持一致）
+const rotateHintEl = document.getElementById('rotateHint');
+const rotateDismissEl = document.getElementById('rotateDismiss');
+let rotateHintDismissed = false;
+let rotateHintStarted = false;
+function updatePortraitHint() {
+  const narrowPortrait = window.innerHeight > window.innerWidth && Math.min(window.innerWidth, window.innerHeight) <= 560;
+  const show = IS_TOUCH && narrowPortrait && !rotateHintDismissed;
+  document.body.classList.toggle('portrait-narrow', show);
+  rotateHintEl.style.display = show ? 'flex' : 'none';
+}
+function startPortraitHint() {
+  if (rotateHintStarted) return;
+  rotateHintStarted = true;
+  updatePortraitHint();
+  window.addEventListener('resize', updatePortraitHint);
+  window.addEventListener('orientationchange', updatePortraitHint);
+  rotateDismissEl.addEventListener('click', () => {
+    rotateHintDismissed = true;
+    updatePortraitHint();
+  });
+}
+if (IS_TOUCH) startPortraitHint();
+
 // 触屏提示文案：把“按 E”替换成“点 交互”
 const ACT_HINT = IS_TOUCH ? '点 <b>交互</b>' : '按 <b>E</b>';
 // split/join 代替 replaceAll：旧版 Safari（<13.1，老 iPad / 部分内置浏览器常见）没有 replaceAll
@@ -2144,8 +2171,10 @@ function trackPerf(dt: number) {
     perfFrames = 0; perfTime = 0;
     if (fps < 30 && PERF !== 'low') {
       perfDropped = true;   // 一次会话只自动降一次，反复降会让画面突变
-      perfApply(PERF === 'high' ? 'mid' : 'low');
-      showPerfToast(`检测到帧率偏低（${fps.toFixed(0)} fps），已自动切换到${PERF === 'high' ? '中' : '低'}画质（F9 可切换）`);
+      const next: PerfLevel = PERF === 'high' ? 'mid' : 'low';
+      PERF = next;
+      perfApply(next);
+      showPerfToast(`检测到帧率偏低（${fps.toFixed(0)} fps），已自动切换到${next === 'mid' ? '中' : '低'}画质（F9 可切换）`);
     }
   }
 }
@@ -2163,7 +2192,7 @@ function showPerfToast(txt: string) {
 addEventListener('keydown', e => {
   if (e.code === 'F9') {
     e.preventDefault();
-    (PERF as PerfLevel) = PERF === 'high' ? 'mid' : PERF === 'mid' ? 'low' : 'high';
+    PERF = PERF === 'high' ? 'mid' : PERF === 'mid' ? 'low' : 'high';
     perfApply(PERF);
     showPerfToast(`画质：${PERF === 'high' ? '高' : PERF === 'mid' ? '中' : '低（流畅优先）'}（已记住）`);
   }

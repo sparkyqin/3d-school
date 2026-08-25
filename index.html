@@ -6,13 +6,17 @@
 <title>校园自由活动</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #9fd6ff; font-family: "Microsoft YaHei", sans-serif; }
-  #app { width: 100vw; height: 100vh; display: block; }
+  /* 100dvh：随 iOS/Android 动态地址栏收缩，避免底部按钮被裁切（旧浏览器回退 100vh） */
+  #app { width: 100vw; height: 100vh; height: 100dvh; display: block; }
   #ui {
     position: fixed; left: 0; top: 0; right: 0; z-index: 20;
     pointer-events: none; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    box-sizing: border-box;
   }
   #topbar {
     display: flex; justify-content: space-between; align-items: flex-start;
+    flex-wrap: wrap; gap: 6px;
     padding: 10px 16px; font-size: 14px;
   }
   #info { background: rgba(0,0,0,0.45); padding: 8px 16px; border-radius: 12px; line-height: 1.6; }
@@ -309,6 +313,86 @@
   body.touch #lockhint, body.touch #help { display: none !important; }
   /* 触屏：提示放大、交互半径更大（配合 JS ×1.5） */
   body.touch #prompt { font-size: 19px; padding: 14px 30px; bottom: 96px; }
+
+  /* ---- 小屏适配（手机竖屏 / 窄屏 pad）---- */
+  /* 顶栏收纳：info 与 stats 分两行，属性条 2x2 网格，资源栏随行 */
+  @media (max-width: 560px) {
+    #topbar { padding: 6px 8px; font-size: 12px; gap: 4px; }
+    #info { padding: 4px 10px; border-radius: 10px; line-height: 1.4; }
+    #info #period { font-size: 13px; }
+    #info #clock { font-size: 13px; margin: 0 4px; }
+    #info #day { font-size: 11px; }
+    #stats {
+      flex: 1 1 100%; order: 3; gap: 6px 10px; padding: 6px 10px;
+      border-radius: 10px; line-height: 1.2;
+      display: grid; grid-template-columns: 1fr 1fr;
+    }
+    .stat { font-size: 11px; gap: 4px; }
+    .stat i { width: 20px; }
+    .stat .bar { flex: 1; width: auto; height: 7px; }
+    .stat em { font-size: 11px; min-width: 18px; }
+    #bball { padding: 4px 10px; border-radius: 10px; font-size: 12px; }
+    #res { padding: 4px 10px; border-radius: 10px; font-size: 12px; line-height: 1.3; }
+    #res b { font-size: 13px; }
+    /* 提示气泡更靠下、不超宽 */
+    #prompt { font-size: 13px; padding: 8px 14px; bottom: 150px; max-width: 92vw; box-sizing: border-box; }
+    body.touch #prompt { font-size: 16px; bottom: 170px; }
+    /* 触屏按钮与摇杆：缩小并避开底部安全区 */
+    #joyBase { left: max(14px, env(safe-area-inset-left)); bottom: calc(64px + env(safe-area-inset-bottom)); width: 108px; height: 108px; }
+    #joyKnob { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
+    #joyLabel { left: max(14px, env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom)); }
+    #touchBtns { right: calc(12px + env(safe-area-inset-right)); bottom: calc(110px + env(safe-area-inset-bottom)); gap: 8px; }
+    .tbtn { width: 52px; height: 52px; font-size: 11px; }
+    .tbtn span { font-size: 9px; }
+    .tbtn-primary { width: 66px; height: 66px; font-size: 14px; }
+    .tbtn-secondary { width: 48px; height: 48px; font-size: 11px; }
+    /* 面板小屏收窄内边距 */
+    #quiz { padding: 14px 14px; }
+    #quizQuestion { font-size: 21px; min-height: 54px; }
+    #quizOpts button { font-size: 19px; padding: 12px 10px; min-height: 52px; }
+    #chat { width: auto; left: 8px; right: 8px; transform: none; }
+    #bookUI { width: auto; left: 8px; right: 8px; transform: none; padding: 16px 14px; }
+    #menu, #elevator, #pickup { width: auto; left: 8px; right: 8px; transform: none; max-width: none; }
+    #timetable { width: auto; left: 8px; right: 8px; transform: none; }
+    /* 好友面板与提示不与摇杆重叠 */
+    #friends { right: 8px; bottom: auto; top: auto; font-size: 11px; max-width: 44vw; }
+    #help { max-width: 70vw; font-size: 11px; }
+  }
+  /* 手机横屏（短边小）：HUD 单行贴顶、更紧凑 */
+  @media (orientation: landscape) and (max-height: 500px) {
+    #topbar { padding: 4px 10px; }
+    #stats { flex-wrap: nowrap; gap: 8px; padding: 4px 10px; }
+    .stat .bar { width: 56px; }
+    .stat i { width: 18px; }
+    #prompt { bottom: 96px; }
+    body.touch #prompt { bottom: 110px; }
+    #touchBtns { bottom: calc(18px + env(safe-area-inset-bottom)); flex-direction: row; right: calc(14px + env(safe-area-inset-right)); }
+    #joyBase { bottom: calc(24px + env(safe-area-inset-bottom)); width: 100px; height: 100px; }
+    #joyLabel { display: none; }
+    #lookLabel { top: calc(8px + env(safe-area-inset-top)); }
+  }
+
+  /* ---- 竖屏提示（3D 游戏视野太窄，建议横屏；不强制暂停） ---- */
+  #rotateHint {
+    position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 90;
+    background: rgba(12,16,30,0.88); color: #fff; display: none;
+    flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    text-align: center; font-size: 17px; line-height: 1.7;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    box-sizing: border-box;
+  }
+  #rotateHint .rotateIcon { font-size: 56px; animation: rotateShake 2s ease-in-out infinite; }
+  @keyframes rotateShake {
+    0%, 40% { transform: rotate(0deg); }
+    60%, 80% { transform: rotate(90deg); }
+    100% { transform: rotate(90deg); }
+  }
+  #rotateHint button {
+    background: #ffd966; color: #333; border: none; border-radius: 999px;
+    padding: 10px 34px; font-size: 16px; font-weight: bold; cursor: pointer;
+  }
+  /* 仅触屏 + 竖屏 + 窄屏时显示（PC 竖屏窗口不受影响） */
+  body.touch.portrait-narrow #rotateHint { display: flex; }
 </style>
 </head>
 <body>
@@ -413,5 +497,11 @@
 
 
 <script type="module" src="/src/main.ts"></script>
-</body>
+<!-- 竖屏提示（触屏窄竖屏时显示，可关闭继续游玩） -->
+<div id="rotateHint">
+  <div class="rotateIcon">📱</div>
+  <div><b>建议横屏游玩</b><br>横屏视野更开阔，操作也更顺手</div>
+  <button id="rotateDismiss" type="button">继续竖屏玩</button>
+</div>
+
 </html>
