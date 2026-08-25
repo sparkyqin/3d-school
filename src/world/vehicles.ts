@@ -59,9 +59,11 @@ export function makeSubwayCar() {
     const w = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 3.05), winMat);
     w.position.set(-3 + i * 1.5, 2.3, 0); g.add(w);
   }
-  // 车厢顶部灯光条
-  const lightMat = new THREE.MeshStandardMaterial({ color: 0xfff8e1, emissive: 0xfff8e1, emissiveIntensity: 0.9 });
+  // 车厢顶部灯光条 + 车厢内实际点光源（否则隧道里车厢内外一片黑）
+  const lightMat = new THREE.MeshStandardMaterial({ color: 0xfff8e1, emissive: 0xfff8e1, emissiveIntensity: 1.6 });
   const lightBar = new THREE.Mesh(new THREE.BoxGeometry(8, 0.12, 1.2), lightMat);
   lightBar.position.set(0, 3.25, 0); g.add(lightBar);
+  const innerLight = new THREE.PointLight(0xfff4d6, 30, 14, 1.8);
+  innerLight.position.set(0, 3.0, 0); g.add(innerLight);
   return g;
 }

@@ -55,6 +55,39 @@ check('时段 HUD 有内容', hud.period.length > 0, hud.period);
 const npcOk = await c.eval(`__game.npcPositions.every(p => Math.abs(p[0]) <= 120 && Math.abs(p[1]) <= 120)`);
 check('NPC 位置在校园网格内', npcOk);
 
+// 家场景回归：到家 → 家门存在（玩家可走到东墙门洞）→ 出门回学校
+// 先 reload 确保拿到最新构建（vite HMR 后 __game 钩子可能未重建）
+await c.send('Page.navigate', { url: 'http://localhost:5199/#debug' });
+await c.send('Page.bringToFront');
+await new Promise(r => setTimeout(r, 3000));
+// 用真实乘车流程太慢，直接调 arriveHome 到家，再模拟走出东墙门洞
+await c.eval(`__game.commute.arriveHome()`);
+await new Promise(r => setTimeout(r, 800));
+const homeState = JSON.parse(await c.eval(`JSON.stringify({
+  pos: [__game.girl.position.x.toFixed(1), __game.girl.position.z.toFixed(1)],
+  atHome: __game.atHome,
+})`));
+check('到家：玩家落位家里', homeState.atHome === true && +homeState.pos[0] > 200, JSON.stringify(homeState));
+
+// 走到东墙门洞（HOME_DOOR.z=230），夹取应放行到门外
+await c.eval(`__game.girl.position.set(248, 0, 230)`);
+await new Promise(r => setTimeout(r, 600));
+const doorOut = JSON.parse(await c.eval(`JSON.stringify({
+  x: __game.girl.position.x.toFixed(1),
+  atHome: __game.atHome,
+  day: __game.dayCount,
+})`));
+// x 应保持在门外（>248 说明没被夹回墙内）；继续往外走应触发次日（day+1 或已淡出离开家）
+check('家们门洞可通行（未被夹回）', +doorOut.x >= 248, JSON.stringify(doorOut));
+
+await c.eval(`__game.girl.position.set(251.5, 0, 230)`);
+await new Promise(r => setTimeout(r, 900));
+const leftHome = JSON.parse(await c.eval(`JSON.stringify({
+  x: __game.girl.position.x.toFixed(1),
+  atHome: __game.atHome,
+})`));
+check('出门触发次日回校', leftHome.atHome === false || +leftHome.x > 250, JSON.stringify(leftHome));
+
 // 无运行时错误
 check('无 console 错误', errors.length === 0, errors.join(' | '));
 

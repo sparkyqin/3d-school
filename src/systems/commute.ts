@@ -10,6 +10,8 @@ import { GATE_Z } from '../world/config';
 
 // 家场景坐标（远离校园，在雾外，校园内看不到）
 export const HOME = { cx: 240, cz: 230, w: 22, d: 18 };
+// 家门：东墙中央，门洞半宽（可通行宽度 = half*2）
+export const HOME_DOOR = { half: 1.1, z: HOME.cz };
 export const homeEatPt   = new THREE.Vector3(HOME.cx - 4, 0, HOME.cz + 1);
 export const homeWorkPt  = new THREE.Vector3(HOME.cx + 4, 0, HOME.cz - 1);
 export const homePlayPt  = new THREE.Vector3(HOME.cx + 5, 0, HOME.cz + 5);
@@ -247,7 +249,7 @@ export function createCommute(ctx: CommuteContext) {
       ceiling.position.set(startX, 5.4, startZ);
       ctx.scene.add(ceiling); rideLights.push(ceiling);
       // 隧道灯：在车厢一侧前方延伸，随车前移循环
-      const lm = new THREE.MeshStandardMaterial({ color: 0xffe082, emissive: 0xffe082, emissiveIntensity: 1.0 });
+      const lm = new THREE.MeshStandardMaterial({ color: 0xffe082, emissive: 0xffe082, emissiveIntensity: 3.0 });
       for (let i = 0; i < 16; i++) {
         const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), lm);
         lamp.position.set(startX - 12 + i * 3, 3.2, startZ - 2.9);
@@ -326,6 +328,29 @@ export function createCommute(ctx: CommuteContext) {
     floor.position.set(HOME.cx, 0.2, HOME.cz); floor.receiveShadow = true; homeGroup.add(floor);
     // 四面墙：每面留 2 扇大窗（半透明玻璃 + 木框），白天透光、夜里能看到屋内暖光
     const WH = 5; // 墙高
+    // 家门（东墙门洞处）：门板 + 门框 + 门槛；门板半开向外，可通行
+    function makeHomeDoor(x) {
+      const doorMat = new THREE.MeshStandardMaterial({ color: 0x795548, roughness: 0.75 });
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.5, HOME_DOOR.half * 2 - 0.2), doorMat);
+      door.position.set(x + 0.05, 1.25, HOME_DOOR.z);
+      door.castShadow = true;
+      homeGroup!.add(door);
+      // 门框
+      const fL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.7, 0.2), frameMat);
+      fL.position.set(x, 1.35, HOME_DOOR.z - HOME_DOOR.half - 0.1); homeGroup!.add(fL);
+      const fR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.7, 0.2), frameMat);
+      fR.position.set(x, 1.35, HOME_DOOR.z + HOME_DOOR.half + 0.1); homeGroup!.add(fR);
+      const fT = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.2, HOME_DOOR.half * 2 + 0.4), frameMat);
+      fT.position.set(x, 2.7, HOME_DOOR.z); homeGroup!.add(fT);
+      // 门把手
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6),
+        new THREE.MeshStandardMaterial({ color: 0xd7ccc8, metalness: 0.6, roughness: 0.3 }));
+      knob.position.set(x + 0.12, 1.2, HOME_DOOR.z + HOME_DOOR.half - 0.35); homeGroup!.add(knob);
+      // 门外一小块地垫 + 门牌（提示这是出口）
+      const mat2 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 1.0),
+        new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.95 }));
+      mat2.position.set(x + 1.2, 0.03, HOME_DOOR.z); homeGroup!.add(mat2);
+    }
     function wallX(z, withWindows) {          // 沿 x 方向的墙（南/北）
       const x0 = HOME.cx - HOME.w / 2;
       function seg(cx, w) {
@@ -362,7 +387,19 @@ export function createCommute(ctx: CommuteContext) {
         const m = new THREE.Mesh(new THREE.BoxGeometry(0.4, WH, d), wallMat);
         m.position.set(x, 2.7, cz); m.castShadow = true; m.receiveShadow = true; homeGroup!.add(m);
       }
-      if (!withWindows) { seg(HOME.cz, HOME.d); return; }
+      if (!withWindows) {
+        // 东墙：中央开门洞（DOOR_HALF），两侧墙段 + 门楣
+        if (x > HOME.cx) {
+          seg(HOME.cz - HOME.d / 2, HOME.d / 2 - HOME_DOOR.half);
+          seg(HOME.cz + HOME.d / 2, HOME.d / 2 - HOME_DOOR.half);
+          const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.4, WH - 2.6, HOME_DOOR.half * 2), wallMat);
+          lintel.position.set(x, (2.6 + WH) / 2, HOME.cz); homeGroup!.add(lintel);
+          makeHomeDoor(x);
+        } else {
+          seg(HOME.cz, HOME.d);
+        }
+        return;
+      }
       const winD = 3.2;
       const c1 = z0 + HOME.d * 0.3, c2 = z0 + HOME.d * 0.7;
       seg((z0 + c1 - winD / 2) / 2, c1 - winD / 2 - z0);
@@ -386,7 +423,7 @@ export function createCommute(ctx: CommuteContext) {
     wallX(HOME.cz - HOME.d / 2, true);   // 北墙（窗朝街道）
     wallX(HOME.cz + HOME.d / 2, true);   // 南墙
     wallZ(HOME.cx - HOME.w / 2, true);   // 西墙
-    wallZ(HOME.cx + HOME.w / 2, true);   // 东墙
+    wallZ(HOME.cx + HOME.w / 2, false);  // 东墙：不留窗（下方开门洞）
     // 天花板 + 吸顶灯（暖光光源，解决到家一片黑）
     const ceilMat = new THREE.MeshStandardMaterial({ color: 0xfaf3e6, roughness: 0.9 });
     const ceiling = new THREE.Mesh(new THREE.BoxGeometry(HOME.w, 0.3, HOME.d), ceilMat);
@@ -594,6 +631,14 @@ export function createCommute(ctx: CommuteContext) {
     });
   }
 
+  // 玩家是否正站在家门洞（东墙）——main 用于"出门回学校"判定
+  function isAtHomeDoor(): boolean {
+    if (!atHome) return false;
+    const ex = HOME.cx + HOME.w / 2;
+    return ctx.girl.position.x > ex - 0.9 &&
+      Math.abs(ctx.girl.position.z - HOME_DOOR.z) < HOME_DOOR.half;
+  }
+
   // resetGirl 时清理乘车 / 到家 / 接送状态
   function reset() {
     if (rideActive) cleanupRide();
@@ -615,7 +660,7 @@ export function createCommute(ctx: CommuteContext) {
   const ui = {
     spawnParent, removeParent, closePickupUI, finishPickupWalkHome,
     startRideHome, cleanupRide, arriveHome, leaveHomeToNextDay, reset, tick,
-    parentLabel,
+    parentLabel, isAtHomeDoor,
     get parentNPC() { return parentNPC; },
     get parentState() { return parentState; },
     get atHome() { return atHome; },

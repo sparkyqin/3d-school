@@ -19,7 +19,7 @@ import { createQuiz } from './ui/quiz';
 import { createChat } from './ui/chat';
 import { createElevator } from './systems/elevator';
 import { createCanteen } from './systems/canteenMenu';
-import { createCommute, HOME, homeEatPt, homeWorkPt, homePlayPt, homeSleepPt } from './systems/commute';
+import { createCommute, HOME, HOME_DOOR, homeEatPt, homeWorkPt, homePlayPt, homeSleepPt } from './systems/commute';
 import { createFirstDay } from './systems/firstDay';
 import { createTimetable } from './systems/timetable';
 import { createBlackboard } from './systems/blackboard';
@@ -159,12 +159,12 @@ function applySky() {
   const n = nightFactor(hourNow(dayTime));
   // 路灯灯头已合并为 InstancedMesh 共享材质（campus.lampHeads[0] 即材质本体）
   lampHeads.forEach(h => { h.emissiveIntensity = 0.5 + 3.2 * n; });
-  // 地铁乘车：压暗环境模拟隧道
+  // 地铁乘车：压暗环境模拟隧道（留一点深蓝层次，配合车厢内灯光不再纯黑）
   if (commute.rideActive && commute.rideMode === 'subway') {
-    scene.background.copy(new THREE.Color(0x05080e));
-    scene.fog.color.copy(new THREE.Color(0x05080e));
+    scene.background.copy(new THREE.Color(0x0b1220));
+    scene.fog.color.copy(new THREE.Color(0x0b1220));
     sun.intensity = 0.05;
-    hemi.intensity = 0.12;
+    hemi.intensity = 0.15;
   }
 }
 let gy = 0;
@@ -1018,7 +1018,11 @@ function updatePrompt() {
     for (const it of homeInteractables) {
       if (girl.position.distanceTo(it.pos) < it.radius * touchR) { found = it; break; }
     }
-    if (found) { promptEl.innerHTML = fitPrompt(found.prompt); promptEl.style.display = 'block'; }
+    // 家门附近：提示可出门回学校（走出东墙门洞即触发）
+    const nearDoor = girl.position.x > HOME.cx + HOME.w / 2 - 3 &&
+      Math.abs(girl.position.z - HOME_DOOR.z) < HOME_DOOR.half + 1.2;
+    if (found && !nearDoor) { promptEl.innerHTML = fitPrompt(found.prompt); promptEl.style.display = 'block'; }
+    else if (nearDoor) { promptEl.innerHTML = fitPrompt('往前走<b>出门</b>，回学校（次日清晨）🚪'); promptEl.style.display = 'block'; }
     else { promptEl.innerHTML = '在家：吃饭 / 写作业 / 玩耍 / 睡觉'; promptEl.style.display = 'block'; }
     return;
   }
@@ -1177,9 +1181,13 @@ function update(dt) {
       fastForward = false; updateFFUI();
     }
   } else {
-    // 时间推进（到家后冻结时间，必须睡觉才能进入次日）
-    if (!commute.atHome) dayTime += dt * (fastForward ? 4 : 1);
-    if (dayTime >= DAY_LEN) { dayTime -= DAY_LEN; dayCount++; fastForward = false; updateFFUI(); }
+    // 时间推进（在家也走时间，但封顶 22:00 不跨天——出门/睡觉才进入次日）
+    if (!commute.atHome) {
+      dayTime += dt * (fastForward ? 4 : 1);
+      if (dayTime >= DAY_LEN) { dayTime -= DAY_LEN; dayCount++; fastForward = false; updateFFUI(); }
+    } else if (dayTime < DAY_LEN) {
+      dayTime = Math.min(DAY_LEN, dayTime + dt);
+    }
   }
   const prevPeriodType = currentPeriod.type;
   const prevKey = (currentPeriod as any).key;
@@ -1358,9 +1366,16 @@ function update(dt) {
     girl.position.z = Math.max(b.z - b.d / 2 + m, Math.min(b.z + b.d / 2 - m, girl.position.z));
   } else if (commute.atHome) {
     // 在家：家的墙体未注册为碰撞体，直接把玩家夹在房间内（留 0.8m 墙厚余量）
+    // 东墙中央是家门洞：在门洞 z 范围内允许穿出到门外（走出即触发"出门回学校"）
     const m = 0.8;
-    girl.position.x = Math.max(HOME.cx - HOME.w / 2 + m, Math.min(HOME.cx + HOME.w / 2 - m, girl.position.x));
+    const inDoorGap = Math.abs(girl.position.z - HOME_DOOR.z) < HOME_DOOR.half - 0.2;
+    const maxX = inDoorGap ? HOME.cx + HOME.w / 2 + 1.6 : HOME.cx + HOME.w / 2 - m;
+    girl.position.x = Math.max(HOME.cx - HOME.w / 2 + m, Math.min(maxX, girl.position.x));
     girl.position.z = Math.max(HOME.cz - HOME.d / 2 + m, Math.min(HOME.cz + HOME.d / 2 - m, girl.position.z));
+    // 已走出家门（在门外）→ 淡出回学校（次日清晨）
+    if (girl.position.x > HOME.cx + HOME.w / 2 + 1.2 && !fadePhase) {
+      commute.leaveHomeToNextDay();
+    }
   } else if (slidePhase < 0) {
     collidePlayer(girl.position);
   }
@@ -1680,6 +1695,8 @@ if (location.hash === '#debug') {
     scene, camera, renderer, girl, colliders, cars, npcs, bball, stats, sun, hemi,
     hoopPos, hourNow, collidePlayer, enterState, exitState, tryInteract, removeBall,
     findPath, updateNPCs, friendships, accessibleBuildings,
+    commute: { arriveHome: () => commute.arriveHome(), leaveHomeToNextDay: () => commute.leaveHomeToNextDay() },
+    get atHome() { return commute.atHome; },
     get floorY() { return floorLevel; },
     get onRooftop() { return currentRooftop ? currentRooftop.name : null; },
     get camYaw() { return camYaw; },

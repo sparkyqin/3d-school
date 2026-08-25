@@ -3,7 +3,7 @@
 // 避免"位置→朝向→位置"正反馈导致绕角色旋转。
 
 import * as THREE from 'three';
-import { HOME } from '../systems/commute';
+import { HOME, HOME_DOOR } from '../systems/commute';
 import { MAIN, LIB, CAF, GYM, DORM, LAB, ADMIN } from '../world/config';
 
 export interface CameraContext {
@@ -49,10 +49,12 @@ export function createCameraCtl(ctx: CameraContext) {
     _camPos.copy(ctx.girl.position).addScaledVector(_back, CAM_DIST);
     _camPos.y += CAM_HEIGHT;
 
-    // 在家场景：相机限制在房间内（不穿墙）
+    // 在家场景：相机限制在房间内（不穿墙）；东墙中央门洞处放宽（玩家出门时相机跟随）
     if (ctx.atHome() && HOME) {
       const m = 1.5;
-      _camPos.x = Math.max(HOME.cx - HOME.w / 2 + m, Math.min(HOME.cx + HOME.w / 2 - m, _camPos.x));
+      const inDoorGap = Math.abs(_camPos.z - HOME_DOOR.z) < HOME_DOOR.half + 0.5;
+      const maxX = inDoorGap ? HOME.cx + HOME.w / 2 + 2.4 : HOME.cx + HOME.w / 2 - m;
+      _camPos.x = Math.max(HOME.cx - HOME.w / 2 + m, Math.min(maxX, _camPos.x));
       _camPos.z = Math.max(HOME.cz - HOME.d / 2 + m, Math.min(HOME.cz + HOME.d / 2 - m, _camPos.z));
       _camPos.y = Math.min(_camPos.y, 4.6);
     }
