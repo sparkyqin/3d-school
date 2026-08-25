@@ -533,6 +533,8 @@ function hollowCampusBox(cx, cz, w, d, h, color, win, doorW) {
   const roofMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, side: THREE.DoubleSide });
   const floorMat = new THREE.MeshStandardMaterial({ color: 0xbdbdbd, roughness: 0.9 });
   const th = 0.4, hw = doorW / 2;
+  // 窗带高度（高楼开两排窗，矮房开一排）
+  const winBands = h >= 10 ? [[2, 5], [6.4, 9.4]] : [[2, Math.min(5, h - 1)]];
   const xL = cx - w / 2, xR = cx + w / 2;
   const zS = cz - d / 2, zN = cz + d / 2;
   function seg(x0, x1, z0, z1, y0, y1, m) {
@@ -543,14 +545,65 @@ function hollowCampusBox(cx, cz, w, d, h, color, win, doorW) {
   // 地板
   const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), floorMat);
   floor.position.set(cx, 0.15, cz); floor.receiveShadow = true; scene.add(floor);
-  // 北墙（留门洞）+ 南/西/东墙 + 屋顶
-  seg(xL, cx - hw, zN - th, zN, 0, h, mat);
-  seg(cx + hw, xR, zN - th, zN, 0, h, mat);
+  // 北墙（留门洞，两侧墙段同样开窗带）+ 南/西/东墙 + 屋顶
+  {
+    let ny = 0;
+    for (const [y0, y1] of winBands) {
+      if (y0 > ny) { seg(xL, cx - hw, zN - th, zN, ny, y0, mat); seg(cx + hw, xR, zN - th, zN, ny, y0, mat); }
+      bandX(xL, cx - hw, zN - th, zN, y0, y1);
+      bandX(cx + hw, xR, zN - th, zN, y0, y1);
+      ny = y1;
+    }
+    seg(xL, cx - hw, zN - th, zN, ny, h, mat);
+    seg(cx + hw, xR, zN - th, zN, ny, h, mat);
+  }
   // 门洞上方墙（门楣）：补上大门上方的空白
   seg(cx - hw, cx + hw, zN - th, zN, 4.5, h, mat);
-  seg(xL, xR, zS, zS + th, 0, h, mat);
-  seg(xL, xL + th, zS, zN, 0, h, mat);
-  seg(xR - th, xR, zS, zN, 0, h, mat);
+  // 南/西/东墙：实墙改为「窗间墙+玻璃窗带」，缓解室内四面实墙的压抑感
+  // x 向墙体（南墙）在 [y0,y1] 生成窗间墙 + 玻璃
+  function bandX(x0, x1, z0, z1, y0, y1) {
+    const nWin = Math.max(2, Math.floor((x1 - x0) / 6));
+    const wwu = (x1 - x0) / nWin;
+    for (let i = 0; i < nWin; i++) {
+      const wx0 = x0 + i * wwu, wx1 = wx0 + wwu, gxm = (wx0 + wx1) / 2;
+      const gw = wwu * 0.6;
+      seg(wx0, gxm - gw / 2, z0, z1, y0, y1, mat);
+      seg(gxm + gw / 2, wx1, z0, z1, y0, y1, mat);
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(gw, y1 - y0, th * 0.5), glassMat);
+      pane.position.set(gxm, (y0 + y1) / 2, (z0 + z1) / 2);
+      scene.add(pane);
+    }
+  }
+  // z 向墙体（西/东墙）在 [y0,y1] 生成窗间墙 + 玻璃
+  function bandZ(z0, z1, x0, x1, y0, y1) {
+    const nWin = Math.max(2, Math.floor((z1 - z0) / 6));
+    const wwu = (z1 - z0) / nWin;
+    for (let i = 0; i < nWin; i++) {
+      const wz0 = z0 + i * wwu, wz1 = wz0 + wwu, gzm = (wz0 + wz1) / 2;
+      const gw = wwu * 0.6;
+      seg(x0, x1, wz0, gzm - gw / 2, y0, y1, mat);
+      seg(x0, x1, gzm + gw / 2, wz1, y0, y1, mat);
+      const pane = new THREE.Mesh(new THREE.BoxGeometry((x1 - x0) * 0.5, y1 - y0, gw), glassMat);
+      pane.position.set((x0 + x1) / 2, (y0 + y1) / 2, gzm);
+      scene.add(pane);
+    }
+  }
+  // 南墙（多层窗带，高楼开两排窗）
+  let wy = 0;
+  for (const [y0, y1] of winBands) {
+    if (y0 > wy) seg(xL, xR, zS, zS + th, wy, y0, mat);
+    bandX(xL, xR, zS, zS + th, y0, y1);
+    wy = y1;
+  }
+  if (h > wy) seg(xL, xR, zS, zS + th, wy, h, mat);
+  // 西/东墙（单排窗带）
+  const [sy0, sy1] = winBands[0];
+  seg(xL, xL + th, zS, zN, 0, sy0, mat);
+  bandZ(zS, zN, xL, xL + th, sy0, sy1);
+  seg(xL, xL + th, zS, zN, sy1, h, mat);
+  seg(xR - th, xR, zS, zN, 0, sy0, mat);
+  bandZ(zS, zN, xR - th, xR, sy0, sy1);
+  seg(xR - th, xR, zS, zN, sy1, h, mat);
   seg(xL, xR, zS, zN, h, h + 0.5, roofMat);
   // 墙体碰撞（北面留门洞）
   addCollider(xL, cx - hw, zN - 0.9, zN);

@@ -85,9 +85,13 @@ const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerH
    后处理链：RenderPass → UnrealBloomPass → OutputPass
    - Bloom 让夜景路灯/霓虹/喷泉水花有真实泛光（白天阈值高不干扰画面）
    - OutputPass 统一做色调映射(ACES)与 sRGB 输出
-   - 抗锯齿交给 renderer 的 MSAA（antialias:true 时 composer 会走 WebGLRenderTarget 的 samples）
+   - 抗锯齿：走 composer 后 renderer 的 antialias 不再生效（场景被渲染进
+     samples=0 的 WebGLRenderTarget），必须给 composer 的渲染目标显式开 MSAA
 ------------------------------------------------------------ */
-const composer = new EffectComposer(renderer);
+const rtSamples = PERF === 'high' ? 4 : PERF === 'mid' ? 2 : 0;
+const composer = new EffectComposer(renderer,
+  new THREE.WebGLRenderTarget(1, 1, { samples: rtSamples, type: THREE.HalfFloatType }));
+composer.setSize(window.innerWidth, window.innerHeight);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
@@ -897,6 +901,7 @@ const commute = createCommute({
   scene, girl, stats,
   promptEl: document.getElementById('prompt') as HTMLElement,
   isQuizActive: () => quiz.state.active,
+  currentHomeState: () => (commute.atHome && currentState && currentState.startsWith('home') ? currentState : null),
   startFade,
   // 到家：落位 + 清理状态面板，回到可自由活动
   onArriveHome() {

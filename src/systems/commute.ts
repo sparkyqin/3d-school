@@ -21,6 +21,8 @@ export interface CommuteContext {
   promptEl: HTMLElement;
   stats: { grades: number; energy: number; mood: number; knowledge: number };
   isQuizActive(): boolean;
+  /** 玩家当前在家的活动状态（homeEat/homeWork/homePlay/homeSleep/null），妈妈台词按情境切换 */
+  currentHomeState(): string | null;
   startFade(action: () => void): void;
   /** 到家：main 关闭点菜/答题/书本面板并重置活动状态、把时间推进到晚上、重路由 NPC */
   onArriveHome(): void;
@@ -214,8 +216,10 @@ export function createCommute(ctx: CommuteContext) {
     if (parentNPC) { ctx.scene.remove(parentNPC); parentNPC = null; parentState = 'none'; }
     ctx.girl.userData.sitting = true;
 
-    // 把玩家放到远离校园的路面上（车辆沿 +x 方向行驶，相机在车后跟随）
-    const startX = 0, startZ = GATE_Z + 40;
+    // 把玩家放到远离校园的真实马路上（车辆沿 +x 方向行驶，相机在车后跟随）
+    // 外南环路 z=170（路宽 18），东行车道取 z≈174；7 秒车程约 140m，
+    // 从 x=-90 出发终点约 x=50，全程压在路面内，不再穿楼
+    const startX = -90, startZ = 174;
     if (rideMode === 'car') {
       rideVehicle = makeCar(0xe53935);
       ctx.scene.add(rideVehicle);
@@ -311,19 +315,90 @@ export function createCommute(ctx: CommuteContext) {
     if (homeGroup) return;
     homeGroup = new THREE.Group();
     const wallMat = new THREE.MeshStandardMaterial({ color: 0xf5e6d3, roughness: 0.9 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0xbfe3ff, roughness: 0.1, metalness: 0.2,
+      transparent: true, opacity: 0.28, side: THREE.DoubleSide,
+    });
     const floorMat = new THREE.MeshStandardMaterial({ color: 0xbfa07a, roughness: 0.95 });
     // 地板
     const floor = new THREE.Mesh(new THREE.BoxGeometry(HOME.w, 0.4, HOME.d), floorMat);
     floor.position.set(HOME.cx, 0.2, HOME.cz); floor.receiveShadow = true; homeGroup.add(floor);
-    // 四面墙
-    function wall(w, d, x, z) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 5, d), wallMat);
-      m.position.set(x, 2.7, z); m.castShadow = true; m.receiveShadow = true; homeGroup!.add(m);
+    // 四面墙：每面留 2 扇大窗（半透明玻璃 + 木框），白天透光、夜里能看到屋内暖光
+    const WH = 5; // 墙高
+    function wallX(z, withWindows) {          // 沿 x 方向的墙（南/北）
+      const x0 = HOME.cx - HOME.w / 2;
+      function seg(cx, w) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, WH, 0.4), wallMat);
+        m.position.set(cx, 2.7, z); m.castShadow = true; m.receiveShadow = true; homeGroup!.add(m);
+      }
+      if (!withWindows) { seg(HOME.cx, HOME.w); return; }
+      // 布局：墙段 | 窗 | 中段 | 窗 | 墙段（窗宽 3.4、玻璃在 y=2.8 高 2.2）
+      const winW = 3.4;
+      const c1 = x0 + HOME.w * 0.22, c2 = x0 + HOME.w * 0.78;
+      seg((x0 + c1 - winW / 2) / 2, c1 - winW / 2 - x0);
+      seg((c1 + winW / 2 + c2 - winW / 2) / 2, c2 - c1 - winW);
+      seg((c2 + winW / 2 + x0 + HOME.w) / 2, x0 + HOME.w - c2 - winW / 2);
+      // 窗下矮墙（0→1.7）+ 窗上沿（3.9→5）
+      for (const c of [c1, c2]) {
+        const low = new THREE.Mesh(new THREE.BoxGeometry(winW, 1.7, 0.4), wallMat);
+        low.position.set(c, 0.85, z); homeGroup!.add(low);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(winW, WH - 3.9, 0.4), wallMat);
+        top.position.set(c, (3.9 + WH) / 2, z); homeGroup!.add(top);
+        // 玻璃 + 木框
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(winW - 0.3, 2.2, 0.1), glassMat);
+        glass.position.set(c, 2.8, z); homeGroup!.add(glass);
+        const fT = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.2, 0.55), frameMat);
+        fT.position.set(c, 3.95, z); homeGroup!.add(fT);
+        const fB = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.2, 0.55), frameMat);
+        fB.position.set(c, 1.65, z); homeGroup!.add(fB);
+        const fM = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.2, 0.55), frameMat);
+        fM.position.set(c, 2.8, z); homeGroup!.add(fM);
+      }
     }
-    wall(HOME.w, 0.4, HOME.cx, HOME.cz - HOME.d / 2);
-    wall(HOME.w, 0.4, HOME.cx, HOME.cz + HOME.d / 2);
-    wall(0.4, HOME.d, HOME.cx - HOME.w / 2, HOME.cz);
-    wall(0.4, HOME.d, HOME.cx + HOME.w / 2, HOME.cz);
+    function wallZ(x, withWindows) {          // 沿 z 方向的墙（西/东）
+      const z0 = HOME.cz - HOME.d / 2;
+      function seg(cz, d) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.4, WH, d), wallMat);
+        m.position.set(x, 2.7, cz); m.castShadow = true; m.receiveShadow = true; homeGroup!.add(m);
+      }
+      if (!withWindows) { seg(HOME.cz, HOME.d); return; }
+      const winD = 3.2;
+      const c1 = z0 + HOME.d * 0.3, c2 = z0 + HOME.d * 0.7;
+      seg((z0 + c1 - winD / 2) / 2, c1 - winD / 2 - z0);
+      seg((c1 + winD / 2 + c2 - winD / 2) / 2, c2 - c1 - winD);
+      seg((c2 + winD / 2 + z0 + HOME.d) / 2, z0 + HOME.d - c2 - winD / 2);
+      for (const c of [c1, c2]) {
+        const low = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.7, winD), wallMat);
+        low.position.set(x, 0.85, c); homeGroup!.add(low);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(0.4, WH - 3.9, winD), wallMat);
+        top.position.set(x, (3.9 + WH) / 2, c); homeGroup!.add(top);
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.2, winD - 0.3), glassMat);
+        glass.position.set(x, 2.8, c); homeGroup!.add(glass);
+        const fT = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.2, winD), frameMat);
+        fT.position.set(x, 3.95, c); homeGroup!.add(fT);
+        const fB = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.2, winD), frameMat);
+        fB.position.set(x, 1.65, c); homeGroup!.add(fB);
+        const fM = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.2, 0.2), frameMat);
+        fM.position.set(x, 2.8, c); homeGroup!.add(fM);
+      }
+    }
+    wallX(HOME.cz - HOME.d / 2, true);   // 北墙（窗朝街道）
+    wallX(HOME.cz + HOME.d / 2, true);   // 南墙
+    wallZ(HOME.cx - HOME.w / 2, true);   // 西墙
+    wallZ(HOME.cx + HOME.w / 2, true);   // 东墙
+    // 天花板 + 吸顶灯（暖光光源，解决到家一片黑）
+    const ceilMat = new THREE.MeshStandardMaterial({ color: 0xfaf3e6, roughness: 0.9 });
+    const ceiling = new THREE.Mesh(new THREE.BoxGeometry(HOME.w, 0.3, HOME.d), ceilMat);
+    ceiling.position.set(HOME.cx, WH + 0.15, HOME.cz); homeGroup.add(ceiling);
+    const lampFixMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffe0a0, emissiveIntensity: 1.2 });
+    const lampFix = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.35, 16), lampFixMat);
+    lampFix.position.set(HOME.cx, WH - 0.15, HOME.cz); homeGroup.add(lampFix);
+    const homeLight = new THREE.PointLight(0xffd9a0, 60, 40, 1.6);
+    homeLight.position.set(HOME.cx, WH - 0.8, HOME.cz); homeGroup.add(homeLight);
+    // 床头暖光小灯（夜里氛围）
+    const bedLight = new THREE.PointLight(0xffc890, 18, 18, 1.8);
+    bedLight.position.set(HOME.cx - 6, 2.6, HOME.cz - 4); homeGroup.add(bedLight);
     // 餐桌 + 椅子
     const tableMat = new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.8 });
     const dinnerTable = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.15, 2), tableMat);
@@ -379,13 +454,112 @@ export function createCommute(ctx: CommuteContext) {
     rideParentSeat.position.set(homeEatPt.x + 1.2, 0, homeEatPt.z);
     rideParentSeat.rotation.y = -Math.PI / 2;
     rideParentSeat.userData.sitting = true;
+    rideParentSeat.userData.idleT = 0;
     homeGroup.add(rideParentSeat);
+    // 妈妈头顶对话气泡（Canvas 纹理，同 npc/alive 的做法）
+    momBubble = makeMomBubble();
+    homeGroup.add(momBubble.sprite);
+    momSayTimer = 4;   // 到家几秒后第一句话
+    momLastLine = '';  // 新的一天重置：第一句重新从"到家问候"里挑
 
     ctx.scene.add(homeGroup);
   }
 
+  // 家长在家里的台词（按情境轮换）
+  const MOM_LINES_ARRIVE = ['回来啦？快洗手吃饭～', '今天在学校开心吗？', '作业多不多呀？', '饿了吧，饭马上好！'];
+  const MOM_LINES_IDLE = ['妈妈给你削了苹果～', '写完作业再看电视哦', '明天想吃什么？', '慢点吃，别噎着～', '书桌收拾一下嘛'];
+  const MOM_LINES_EAT = ['多吃点，正长身体呢！', '学校饭菜合口味吗？'];
+  const MOM_LINES_WORK = ['写作业坐直一点～', '不会的题问妈妈呀'];
+  const MOM_LINES_PLAY = ['玩会儿就洗澡睡觉哦', '玩具玩完记得收好呀'];
+  const MOM_LINES_SLEEP = ['晚安，做个好梦～', '被子盖好别着凉'];
+  let momBubble: { sprite: THREE.Sprite; canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; text: string } | null = null;
+  let momSayTimer = 0;
+  let momLastLine = '';
+
+  function makeMomBubble() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256; canvas.height = 96;
+    const tex = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(4.2, 1.6, 1);
+    sprite.position.set(homeEatPt.x + 1.2, 5.2, homeEatPt.z);
+    sprite.visible = false;
+    sprite.renderOrder = 999;
+    return { sprite, canvas, tex, text: '' };
+  }
+
+  function momSay(text: string, seconds = 4) {
+    if (!momBubble) return;
+    if (text !== momBubble.text) {
+      const x = momBubble.canvas.getContext('2d')!;
+      x.clearRect(0, 0, 256, 96);
+      x.fillStyle = 'rgba(255,255,255,0.95)';
+      // 圆角气泡底 + 小尾巴
+      x.beginPath();
+      x.moveTo(20, 14); x.arcTo(250, 14, 250, 62, 12); x.arcTo(250, 62, 6, 62, 12);
+      x.arcTo(6, 62, 6, 14, 12); x.arcTo(6, 14, 250, 14, 12); x.closePath(); x.fill();
+      x.beginPath(); x.moveTo(120, 62); x.lineTo(136, 62); x.lineTo(128, 80); x.closePath(); x.fill();
+      x.fillStyle = '#c2185b';
+      x.font = 'bold 20px "Microsoft YaHei", sans-serif';
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(text, 128, 38);
+      momBubble.tex.needsUpdate = true;
+      momBubble.text = text;
+    }
+    momBubble.sprite.visible = true;
+    momBubble.sprite.userData.left = seconds;
+  }
+
+  function pickLine(pool: string[]): string {
+    const opts = pool.filter(l => l !== momLastLine);
+    const line = opts[Math.floor(Math.random() * opts.length)];
+    momLastLine = line;
+    return line;
+  }
+
+  // 家长在家：待机小动作（吃饭/张望/呼吸起伏）+ 定时说话
+  function updateHomeParent(dt: number) {
+    if (!rideParentSeat) return;
+    const ud = rideParentSeat.userData;
+    ud.idleT = (ud.idleT || 0) + dt;
+    // 坐姿小动作：手臂轻抬（像拿筷子/翻书），身体轻微起伏
+    const t = ud.idleT;
+    ud.armR.rotation.x = -0.6 + Math.sin(t * 2.2) * 0.18;   // 拿筷子节奏
+    ud.armL.rotation.x = -0.6 + Math.sin(t * 2.2 + 0.7) * 0.12;
+    ud.armR.rotation.z = 0.15 + Math.sin(t * 1.5) * 0.06;
+    rideParentSeat.position.y = Math.sin(t * 1.1) * 0.02;   // 呼吸起伏
+    // 偶尔转向玩家（张望）
+    const dx = ctx.girl.position.x - rideParentSeat.position.x;
+    const dz = ctx.girl.position.z - rideParentSeat.position.z;
+    const lookAtGirl = Math.hypot(dx, dz) < 6;
+    const targetRot = lookAtGirl ? Math.atan2(dx, dz) : -Math.PI / 2;
+    rideParentSeat.rotation.y += (targetRot - rideParentSeat.rotation.y) * Math.min(1, dt * 3);
+    // 气泡计时
+    if (momBubble) {
+      if (momBubble.sprite.visible) {
+        momBubble.sprite.userData.left -= dt;
+        if (momBubble.sprite.userData.left <= 0) momBubble.sprite.visible = false;
+      } else {
+        momSayTimer -= dt;
+        if (momSayTimer <= 0) {
+          momSayTimer = 9 + Math.random() * 6;   // 每 9~15 秒一句
+          const st = ctx.currentHomeState();
+          let pool = MOM_LINES_IDLE;
+          if (st === 'homeEat') pool = MOM_LINES_EAT;
+          else if (st === 'homeWork') pool = MOM_LINES_WORK;
+          else if (st === 'homePlay') pool = MOM_LINES_PLAY;
+          else if (st === 'homeSleep') pool = MOM_LINES_SLEEP;
+          else if (momLastLine === '') pool = MOM_LINES_ARRIVE;
+          momSay(pickLine(pool));
+        }
+      }
+    }
+  }
+
   function disposeHome() {
     if (rideParentSeat) { if (homeGroup) homeGroup.remove(rideParentSeat); rideParentSeat = null; }
+    if (momBubble) { momBubble.tex.dispose(); (momBubble.sprite.material as THREE.SpriteMaterial).dispose(); momBubble = null; }
     if (homeGroup) { ctx.scene.remove(homeGroup); disposeObj(homeGroup); homeGroup = null; }
   }
 
@@ -399,6 +573,9 @@ export function createCommute(ctx: CommuteContext) {
     ctx.onArriveHome();
     ctx.promptEl.innerHTML = '到家啦！吃饭 / 写作业 / 玩耍，累了就上床<b>睡觉</b>';
     ctx.promptEl.style.display = 'block';
+    // 妈妈第一句话
+    momLastLine = '';
+    momSayTimer = 2;
   }
 
   // 睡觉后：推进到次日清晨，回到学校
@@ -432,6 +609,7 @@ export function createCommute(ctx: CommuteContext) {
     if (pickupCooldown > 0) pickupCooldown = Math.max(0, pickupCooldown - dt);
     updateParent(dt);
     updateRide(dt);
+    updateHomeParent(dt);
   }
 
   const ui = {
