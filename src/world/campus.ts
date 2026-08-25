@@ -8,10 +8,33 @@ import {
 import { makeGroundTexture, makeWallTexture, makeCityWindowTexture, makeRoadTexture } from './textures';
 import { addCollider } from './collision';
 import { stdMat } from './matCache';
+
+/** buildCampus 返回的场景句柄（main.ts 装配层消费） */
+export interface CampusHandles {
+  ground: THREE.Mesh;
+  cars: THREE.Group[];
+  hoopPos: THREE.Vector3;
+  accessibleBuildings: any[];
+  swing: THREE.Object3D;
+  seesaw: THREE.Object3D;
+  flag: THREE.Mesh;
+  fountain: { base: THREE.Object3D; water: THREE.Mesh; jet: THREE.Mesh; drops: THREE.Points };
+  lampHeads: any[];                 // 现为共享材质数组（[headMat]）
+  clouds: THREE.Group[];
+  npcDeskPos: [number, number][];
+  teacherNPC: THREE.Object3D | null;
+  gatekeeperNPC: THREE.Object3D | null;
+  subjectBoard: THREE.Mesh | null;
+  drawSubjectBoard(label: string): void;
+  morningReadings: any[];
+  libraryBooks: any[];
+  ringZ1: number; ringZ2: number; ringX1: number; ringX2: number;
+  nextMorningReading(): any;
+}
 import { makeStudent } from './character';
 import { makeCar } from './vehicles';
 
-export function buildCampus(scene) {
+export function buildCampus(scene: THREE.Scene): CampusHandles {
 // 围墙（南面留大门缺口）
 addCollider(-90, 90, -110.5, -109.6);          // 北墙
 addCollider(-90, -12, 109.6, 110.5);           // 南墙-西门侧
@@ -404,7 +427,7 @@ function makeDesk(x, z) {
   return g;
 }
 const playerDesk = makeDesk(0, -23); buildGroup.add(playerDesk);
-const npcDeskPos = [
+const npcDeskPos: [number, number][] = [
   [-5, -24], [5, -24], [-9, -27], [9, -27],
   [-5, -28], [5, -28], [-9, -31], [9, -31],
 ];

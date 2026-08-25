@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 
 export const DAY_LEN = 600;      // 一天实际时长（秒）≈10分钟/天，避免时间过飞
-export function hourNow(dayTime) { return 7 + (dayTime / DAY_LEN) * 15; } // 7:00 → 22:00
-export function dayFrac(dayTime) { return dayTime / DAY_LEN; }
+export function hourNow(dayTime: number): number { return 7 + (dayTime / DAY_LEN) * 15; } // 7:00 → 22:00
+export function dayFrac(dayTime: number): number { return dayTime / DAY_LEN; }
 
 // 天空关键帧（插值）
 export const SKY = [
@@ -20,7 +20,7 @@ export const SKY = [
 export function v3lerp(a: number[], b: number[], t: number): number[] {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
-export function skyState(frac) {
+export function skyState(frac: number) {
   let a = SKY[0], b = SKY[SKY.length - 1];
   for (let i = 0; i < SKY.length - 1; i++) {
     if (frac >= SKY[i].f && frac <= SKY[i + 1].f) { a = SKY[i]; b = SKY[i + 1]; break; }
@@ -83,7 +83,7 @@ export const BIG_BREAK_SECONDS = 600;
 // 大课间节点结束时刻（跳转用，避免 main 硬编码魔数）
 export const BIG_BREAK_END = 9.5;
 
-export function nodeAt(h): TimeNode {
+export function nodeAt(h: number): TimeNode {
   for (const n of NODES) if (h < n.end) return n;
   return NODES[NODES.length - 1];
 }
