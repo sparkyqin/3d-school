@@ -124,11 +124,7 @@ function applySky() {
   sun.target.position.set(gx, 0, gz);
   sun.target.updateMatrixWorld();
   const n = nightFactor(hourNow(dayTime));
-  // 路灯亮灯：lampHeads 可能是独立 mesh（旧）或共享材质（实例化后）
-  lampHeads.forEach(h => {
-    const mat = (h as THREE.Mesh).material ?? (h as THREE.MeshStandardMaterial);
-    mat.emissiveIntensity = 0.5 + 3.2 * n;
-  });
+  lampHeads.forEach(h => { h.material.emissiveIntensity = 0.5 + 3.2 * n; });
   // 天空穹顶：地平线色取雾色（与远景融合），天顶色由昼→夜加深
   const topColor = s.sky.clone().multiplyScalar(n > 0 ? 1 - n * 0.35 : 1)
     .lerp(new THREE.Color(0x0a1428), n * 0.8);
