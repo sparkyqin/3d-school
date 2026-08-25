@@ -10,6 +10,7 @@ import { addCollider } from './collision';
 import { makeStudent } from './character';
 import { makeCar } from './vehicles';
 import { plantTrees, scatterGrass, windTimeUniform } from './vegetation';
+import { placeProps } from './props';
 import * as _pathfinding from '../systems/pathfinding';
 
 export function buildCampus(scene) {
@@ -1285,6 +1286,44 @@ makeBench(13, 44, -0.5);
 makeBench(70, -14, 1.5);
 makeBench(-60, 35, 0.6);
 
+// 叙事道具：让校园有"被使用过"的痕迹（垃圾桶/歪自行车/窗台花盆/散落书本/晾衣绳/街头告示）
+placeProps(scene, {
+  bins: [
+    [MAIN.cx - 8, MAIN.cz + MAIN.d / 2 + 1.5],   // 教学楼门口
+    [CAF.cx + 8, CAF.cz - CAF.d / 2 - 1],        // 食堂后门
+    [COURT.cx - COURT.w / 2 - 2, COURT.cz + 4],  // 篮球场边
+    [PLAY.cx + 6, PLAY.cz + 5],                  // 游乐区边
+  ],
+  bikes: [
+    [MAIN.cx + 14, MAIN.cz + MAIN.d / 2 + 3.5, 0.4],  // 教学楼东山墙
+    [MAIN.cx + 15.5, MAIN.cz + MAIN.d / 2 + 3.2, -0.3],
+    [MAIN.cx + 13, MAIN.cz + MAIN.d / 2 + 4.8, 1.8],  // 一辆倒向另一侧
+  ],
+  windowBoxes: [
+    [LIB.cx - 6, 3.2, LIB.cz + LIB.d / 2 + 0.25],     // 图书馆窗台
+    [LIB.cx - 2, 3.2, LIB.cz + LIB.d / 2 + 0.25],
+    [LAB.cx + 4, 3.0, LAB.cz + LAB.d / 2 + 0.25],     // 实验楼窗台
+    [ADMIN.cx - 4, 3.0, ADMIN.cz + ADMIN.d / 2 + 0.25],
+  ],
+  balls: [
+    [COURT.cx - COURT.w / 2 - 1.5, COURT.cz - 6],     // 滚出球场线的篮球
+    [FIELD.cx - FIELD.r - 2, FIELD.cz + 6],           // 操场边足球（借用球几何）
+  ],
+  clotheslines: [
+    [DORM.cx + DORM.w / 2 + 5, DORM.cz - 3, 0.2],     // 宿舍后院晾衣绳
+  ],
+  books: [
+    [13, 45.5],                                         // 长椅旁散落的书
+    [MAIN.cx + 4, MAIN.cz + MAIN.d / 2 + 2.5],          // 教学楼门口掉的作业本
+    [FOUNTAIN.x - 6, FOUNTAIN.z + 2],                   // 喷泉边
+  ],
+  notices: [
+    [GATE_HALF + 2, CAMPUS_HALF_Z + 3, Math.PI],        // 校门内宣传栏
+    [-8, 92, 0],                                        // 主路旁
+    [8, 20, Math.PI],                                   // 主楼前
+  ],
+});
+
 /* ============================================================
    树木 + 路灯（树已升级：分层叶团 + InstancedMesh + 风摆，见 vegetation.ts）
 ============================================================ */
@@ -1318,19 +1357,27 @@ plantTrees(scene, treeSpots);
 }
 
 const lampHeads = [];
-function makeLamp(x, z) {
-  const g = new THREE.Group();
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 5, 8),
-    new THREE.MeshStandardMaterial({ color: 0x555555, metalness: 0.7, roughness: 0.4 }));
-  post.position.y = 2.5; post.castShadow = true; g.add(post);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 10),
-    new THREE.MeshStandardMaterial({ color: 0xfff59d, emissive: 0xffe082, emissiveIntensity: 0.6 }));
-  head.position.y = 5; g.add(head);
-  g.position.set(x, 0, z); scene.add(g);
-  lampHeads.push(head);
+{
+  // 路灯实例化：所有灯杆一根 InstancedMesh、所有灯头一根（灯头共享同一材质，
+  // 昼夜 emissiveIntensity 只需改一次材质而非每盏灯）
+  const lampSpots: [number, number][] = [];
+  [24, 40, 56, 72, 90].forEach(z => { lampSpots.push([-6, z], [6, z]); });
+  [-70, -20, 30, 70].forEach(x => lampSpots.push([x, 10]));
+  const postGeo = new THREE.CylinderGeometry(0.12, 0.16, 5, 8);
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x555555, metalness: 0.7, roughness: 0.4 });
+  const posts = new THREE.InstancedMesh(postGeo, postMat, lampSpots.length);
+  posts.castShadow = true;
+  const headGeo = new THREE.SphereGeometry(0.4, 12, 10);
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xfff59d, emissive: 0xffe082, emissiveIntensity: 0.6 });
+  const heads = new THREE.InstancedMesh(headGeo, headMat, lampSpots.length);
+  const m = new THREE.Matrix4();
+  lampSpots.forEach(([x, z], i) => {
+    m.makeTranslation(x, 2.5, z); posts.setMatrixAt(i, m);
+    m.makeTranslation(x, 5, z); heads.setMatrixAt(i, m);
+  });
+  scene.add(posts, heads);
+  lampHeads.push(headMat);   // 约定：此处推材质而非 mesh（下方 emissive 调整兼容两者）
 }
-[24, 40, 56, 72, 90].forEach(z => { makeLamp(-6, z); makeLamp(6, z); });
-[-70, -20, 30, 70].forEach(x => makeLamp(x, 10));
 
 // 停车场（宿舍东侧空地）：混凝土停车坪 + 车位白线 + 静态车辆
 {
