@@ -238,61 +238,82 @@ for (let z = -CAMPUS_HALF_Z + 22; z < CAMPUS_HALF_Z; z += 22) {
   wallGroup.add(post(CAMPUS_HALF_X, z), post(-CAMPUS_HALF_X, z));
 }
 
-// 校门（南门）牌坊 + 双开铁艺大门（z=105）
+// 校门（南门）：两座陶板面砖门柱 + 柱顶灯 + 横匾式校名 + 内开 40° 的深灰铁艺推拉门
+// 真实小学大门的样子——比人高的方柱、金属大门、柱顶一盏小灯，没有夸张的牌坊横梁。
 const gateGroup = new THREE.Group(); scene.add(gateGroup);
-const pillarMat = stdMat({ color: 0xb71c1c, roughness: 0.7 });
-const beamMat = stdMat({ color: 0x880e4f, roughness: 0.7 });
-const plinthMat = stdMat({ color: 0x9e9e9e, roughness: 0.9 });
+const gatePostMat = stdMat({ color: 0xb0a99f, roughness: 0.8 });            // 浅暖灰陶板面砖
+const gatePostTrimMat = stdMat({ color: 0x37474f, roughness: 0.6 });        // 深灰压顶/线条
+const gateLeafMat = stdMat({ color: 0x4a5459, metalness: 0.6, roughness: 0.45 }); // 深灰静电喷粉金属门扇
+
+// 门柱本体：主体段 + 深灰压顶 + 混凝土基座 + 柱身凹槽线条 + 侧壁夜灯
 function gatePillar(x) {
   const g = new THREE.Group();
-  const p = new THREE.Mesh(new THREE.BoxGeometry(3.2, 11, 3.2), pillarMat);
-  p.position.set(x, 5.5, GATE_Z); p.castShadow = true; p.receiveShadow = true; g.add(p);
-  // 混凝土底座（柱脚收头）
-  const base = new THREE.Mesh(new THREE.BoxGeometry(3.9, 1.1, 3.9), plinthMat);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 7.2, 3.2), gatePostMat);
+  body.position.set(x, 0.55 + 7.2 / 2, GATE_Z); body.castShadow = true; body.receiveShadow = true; g.add(body);
+  // 混凝土基座（比柱身宽出一圈，落地收头）
+  const base = new THREE.Mesh(new THREE.BoxGeometry(3.9, 1.1, 3.9),
+    stdMat({ color: 0x8d8d8d, roughness: 0.9 }));
   base.position.set(x, 0.55, GATE_Z); base.castShadow = true; base.receiveShadow = true; g.add(base);
+  // 深灰压顶盖板（挑出柱面）
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.32, 3.7), gatePostTrimMat);
+  cap.position.set(x, 8.05, GATE_Z); cap.castShadow = true; g.add(cap);
+  // 柱身水平凹槽线条（两道深色薄带，面砖柱的常见分缝）
+  [2.6, 5.2].forEach(h => {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.14, 3.3), gatePostTrimMat);
+    band.position.set(x, 0.55 + h, GATE_Z); g.add(band);
+  });
+  // 柱顶小圆灯（乳白灯罩发光）
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12),
+    stdMat({ color: 0xfff3d6, emissive: 0xffdf9e, emissiveIntensity: 0.8, roughness: 0.4 }));
+  lamp.position.set(x, 8.5, GATE_Z); lamp.castShadow = true; g.add(lamp);
   return g;
 }
 gateGroup.add(gatePillar(-10.4), gatePillar(10.4));   // 柱外缘 x=±12，正好接上围墙
-const gateBeam = new THREE.Mesh(new THREE.BoxGeometry(25, 2.6, 2.6), beamMat);
-gateBeam.position.set(0, 12, GATE_Z); gateBeam.castShadow = true; gateGroup.add(gateBeam);
-[-10.4, 10.4].forEach(x => {
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(1.4, 24, 16),
-    stdMat({ color: 0xffd54f, metalness: 0.4, roughness: 0.3 }));
-  ball.position.set(x, 13.8, GATE_Z); ball.castShadow = true; gateGroup.add(ball);
-});
+
+// 横匾式校名：金属边框吊装在门柱内侧、门洞正上方
+const gateSignTex = (() => {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = '#f7f3ea'; x.fillRect(0, 0, 512, 128);
+  x.strokeStyle = '#37474f'; x.lineWidth = 10; x.strokeRect(8, 8, 496, 112);
+  x.fillStyle = '#1a3a5c'; x.font = 'bold 64px "Microsoft YaHei", sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('阳光小学', 256, 68);
+  const t = new THREE.CanvasTexture(c);
+  return t;
+})();
+const gateSign = new THREE.Mesh(new THREE.BoxGeometry(15, 2.2, 0.5), gatePostTrimMat);
+gateSign.position.set(0, 8.0, GATE_Z); gateSign.castShadow = true; gateGroup.add(gateSign);
+const gateSignFace = new THREE.Mesh(new THREE.PlaneGeometry(14.4, 1.7),
+  new THREE.MeshStandardMaterial({ map: gateSignTex }));
+gateSignFace.position.set(0, 8.0, GATE_Z - 0.26); gateGroup.add(gateSignFace);
+
 // 双开铁艺大门：门扇从门柱向中间延伸，向内（校内）打开约 40°，中门洞可通行
-const gateLeafMat = stdMat({ color: 0x3e5034, metalness: 0.5, roughness: 0.5 });
 function gateLeaf(hingeX, dir) {   // dir: -1 西侧门扇 / +1 东侧门扇
   const leaf = new THREE.Group();
   leaf.position.set(hingeX, 0, GATE_Z);
-  const W = 8.4, H = 2.4;
-  // 上下横梁 + 中横梁（把竖杆连成完整门扇，不再是孤零零的杆子）
-  [H - 0.12, H * 0.55, 0.4].forEach(ry => {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(W, 0.16, 0.12), gateLeafMat);
+  const W = 8.4, H = 6.6;
+  // 上下横梁 + 中横梁（把竖杆连成完整门扇）
+  [H - 0.1, H * 0.62, H * 0.3, 0.1].forEach(ry => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(W, 0.14, 0.12), gateLeafMat);
     rail.position.set(-dir * W / 2, ry, 0); rail.castShadow = true; leaf.add(rail);
   });
+  // 竖杆：外端（靠门柱）用粗方管作边框立柱，其余细圆钢
   for (let i = 0; i <= 6; i++) {
-    const picket = new THREE.Mesh(new THREE.BoxGeometry(i === 0 || i === 6 ? 0.16 : 0.1, H, 0.1), gateLeafMat);
+    const edge = i === 0 || i === 6;
+    const picket = new THREE.Mesh(
+      edge ? new THREE.BoxGeometry(0.18, H, 0.14)
+           : new THREE.CylinderGeometry(0.05, 0.05, H, 8),
+      gateLeafMat);
     picket.position.set(-dir * i * W / 6, H / 2, 0); picket.castShadow = true; leaf.add(picket);
   }
+  // 门扇内端竖向拉手杆（推门的位置）
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.6, 8), gateLeafMat);
+  handle.position.set(-dir * (W - 0.35), H * 0.55, 0.16); handle.castShadow = true; leaf.add(handle);
   leaf.rotation.y = -dir * 0.7;   // 门洞端向内（-z）摆
   gateGroup.add(leaf);
 }
 gateLeaf(-8.8, -1);
 gateLeaf(8.8, 1);
-// 校名
-const signTex = (() => {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 96;
-  const x = c.getContext('2d');
-  x.fillStyle = '#880e4f'; x.fillRect(0, 0, 512, 96);
-  x.fillStyle = '#ffd966'; x.font = 'bold 56px "Microsoft YaHei", sans-serif';
-  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('阳光小学', 256, 52);
-  const t = new THREE.CanvasTexture(c);
-  return t;
-})();
-const sign = new THREE.Mesh(new THREE.PlaneGeometry(18, 3.4),
-  new THREE.MeshStandardMaterial({ map: signTex, side: THREE.DoubleSide }));
-sign.position.set(0, 13.6, GATE_Z - 0.1); sign.rotation.x = 0.18; gateGroup.add(sign);
 
 // 建筑标识牌（Canvas 文字，挂在各建筑大门上方，面向玩家来路）
 function makeBuildingSign(text, w, h, bg, fg) {
