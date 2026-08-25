@@ -12,7 +12,7 @@ import { playBell, speakText } from './systems/audio';
 import { createBasketball } from './systems/basketball';
 import { PATH, PCOLS, pidx, pcx, pcz, blockRect, carveRect, findPath, isOpen, nearestOpenCell } from './systems/pathfinding';
 import { colliders, collidePlayer } from './world/collision';
-import { GATE_Z, MAIN, LIB, GYM, LAB, CAF, DORM, ADMIN, FIELD, COURT, PLAY, FOUNTAIN, GARDEN } from './world/config';
+import { WEST_GATE, MAIN, LIB, GYM, LAB, CAF, DORM, ADMIN, FIELD, COURT, PLAY, FOUNTAIN, GARDEN } from './world/config';
 import { saveGame, loadGame, clearSave } from './systems/save';
 import { createStory, actOf, weekOf } from './systems/story';
 import { createQuiz } from './ui/quiz';
@@ -290,6 +290,7 @@ const slideSpot = new THREE.Vector3(PLAY.cx - 2, 0, PLAY.cz);
 const swingSpot = new THREE.Vector3(PLAY.cx + 3, 0, PLAY.cz + 6);
 const seesawSpot = new THREE.Vector3(PLAY.cx + 1, 0, PLAY.cz + 3);
 const basketSpot = new THREE.Vector3(COURT.cx, 0, COURT.cz + 2);
+const catSpot = new THREE.Vector3(84, 0, 95);   // 猫窝（操场东南角围墙内）
 // 可进入的体育馆/宿舍/实验楼/行政楼（门点 + 室内座位）
 const gymDoorPt   = new THREE.Vector3(GYM.cx, 0, GYM.cz + GYM.d / 2 + 2);
 const gymSeat     = new THREE.Vector3(GYM.cx, 0, GYM.cz - 6);
@@ -315,6 +316,7 @@ const stateDefs = {
   rest:    { name: '休息中',   sit: true,  time: 22,  rot: -0.5,    path: [benchSeat],           fx: () => { stats.energy += 15; stats.mood += 3; } },
   fountain:{ name: '赏喷泉',   sit: false, time: 18,  rot: Math.PI, path: [fountainSpot],        fx: () => { stats.mood += 8; } },
   garden:  { name: '逛花园',   sit: false, time: 18,  rot: Math.PI, path: [gardenSpot],          fx: () => { stats.mood += 7; } },
+  cat:     { name: '撸猫中',   sit: false, time: 14,  rot: 2.36,    path: [catSpot],            fx: () => { stats.mood += 9; } },
   sport:   { name: '操场锻炼', sit: false, time: 22,  rot: 0,       path: [fieldSpot],           fx: () => { stats.energy -= 8; stats.mood += 10; } },
   play:    { name: '玩滑梯',   sit: false, time: 22,  rot: Math.PI, path: [slideSpot],           fx: () => { stats.mood += 10; } },
   swing:   { name: '荡秋千',   sit: true,  time: 26, rot: Math.PI, path: [swingSpot],           fx: () => { stats.mood += 12; } },
@@ -343,6 +345,8 @@ const interactables: Interactable[] = [
   // 早读时教室入口的提示会由 updatePrompt 动态替换为"早读"
   { name: '图书馆', pos: new THREE.Vector3(LIB.cx, 0, LIB.cz + LIB.d / 2 + 2), radius: 6, prompt: '按 <b>E</b> 进图书馆<b>阅读</b>', state: 'library' },
   { name: '图书', pos: new THREE.Vector3(-58, 0, -40), radius: 2, prompt: '按 <b>E</b> 翻阅<b>书籍</b>', state: 'readBook' },
+  // 班级图书角（教室西南角）：复用 readBook 翻书面板
+  { name: '图书角', pos: new THREE.Vector3(-15.5, 0, -40), radius: 3, prompt: '按 <b>E</b> 在<b>图书角</b>看绘本📖', state: 'readBook' },
   { name: '食堂',   pos: new THREE.Vector3(CAF.cx, 0, CAF.cz + CAF.d / 2 + 2), radius: 6, prompt: '按 <b>E</b> 进食堂<b>点菜吃饭</b>', state: 'canteen' },
   { name: '女厕所', pos: new THREE.Vector3(-6.5, 0, -42), radius: 4, prompt: '按 <b>E</b> 去<b>上厕所</b>', state: 'toilet', seat: toiletSeatF },
   { name: '男厕所', pos: new THREE.Vector3(-15.5, 0, -42), radius: 4, prompt: '按 <b>E</b> 去<b>上厕所</b>', state: 'toilet', seat: toiletSeatM },
@@ -359,6 +363,8 @@ const interactables: Interactable[] = [
   { name: '长椅',   pos: new THREE.Vector3(13, 0, 44), radius: 3, prompt: '按 <b>E</b> 在<b>长椅</b>休息', state: 'rest' },
   { name: '喷泉',   pos: new THREE.Vector3(FOUNTAIN.x, 0, FOUNTAIN.z + 2), radius: 4, prompt: '按 <b>E</b> <b>赏喷泉</b>', state: 'fountain' },
   { name: '花园',   pos: new THREE.Vector3(GARDEN.x, 0, GARDEN.z + 2), radius: 4, prompt: '按 <b>E</b> <b>逛花园</b>', state: 'garden' },
+  // 猫窝（操场东南角）：撸猫心情 +
+  { name: '猫窝',   pos: new THREE.Vector3(84, 0, 97), radius: 4, prompt: '按 <b>E</b> <b>撸猫</b>🐱', state: 'cat' },
   // 音乐教室（苏雅怯场支线，阶段3）：放学后可在此陪苏雅练琴/看她的微型演出
   { name: '音乐教室', pos: new THREE.Vector3(GYM.cx + 6, 0, GYM.cz + GYM.d / 2 + 3), radius: 5, prompt: '按 <b>E</b> 进<b>音乐教室</b>🎹', state: 'music' },
   // 生态农场（第三幕研学副本，阶段5）：西南空地，北面入口 x∈[-78,-74]
@@ -1007,7 +1013,7 @@ function updatePrompt() {
   if (commute.pickupActive) { promptEl.style.display = 'none'; return; }
   if (readingBook) { promptEl.style.display = 'none'; return; }
   if (commute.pickupWalkHome) {
-    promptEl.innerHTML = '和' + commute.parentLabel() + '一起走到校门…';
+    promptEl.innerHTML = '和' + commute.parentLabel() + '一起走到西门…';
     promptEl.style.display = 'block';
     return;
   }
@@ -1032,7 +1038,7 @@ function updatePrompt() {
     const d = girl.position.distanceTo(commute.parentNPC.position);
     promptEl.innerHTML = d < 6
       ? fitPrompt('和<b>' + commute.parentLabel() + '</b>回家？按 <b>E</b> 选择交通方式')
-      : '👨‍👧 <b>' + commute.parentLabel() + '</b>在校门口等你，快去找他一起回家';
+      : '👨‍👧 <b>' + commute.parentLabel() + '</b>在西门口等你，快去找他一起回家';
     promptEl.style.display = 'block';
     return;
   }
@@ -1265,8 +1271,8 @@ function update(dt) {
     // 淡入淡出 / 聊天 / 阅读 / 接送 / 乘车 / 开学日事件面板 / 黑板报编排 / 支线与小游戏面板期间禁止自由移动
     // （到家后允许走动去吃饭/写作业/玩耍/睡觉，位置由下方 HOME 边界夹住）
   } else if (commute.pickupWalkHome) {
-    // 和爸爸一起走向校门（自动跟随，不响应操作）
-    const tx = 0, tz = GATE_Z + 8;
+    // 和爸爸/妈妈一起走出西门（自动跟随，不响应操作）
+    const tx = WEST_GATE.x - 7, tz = WEST_GATE.z;
     const dir = _v1.set(tx - girl.position.x, 0, tz - girl.position.z);
     const dist = dir.length();
     if (dist > 1) {

@@ -5,7 +5,7 @@
 // 依赖注入：npcs / girl / chat / commute 等运行时状态通过 ctx getter 提供。
 
 import * as THREE from 'three';
-import { GATE_Z, MAIN, ADMIN, FIELD } from '../world/config';
+import { MAIN, ADMIN, FIELD } from '../world/config';
 import { SIT_Y } from '../world/sitConst';
 
 export interface SchedulerContext {
@@ -61,8 +61,8 @@ export function createScheduler(ctx: SchedulerContext) {
     else if (type === 'exercise') { target = ctx.exerciseSpots[st.idx % ctx.exerciseSpots.length]; arrive = 'idle'; }
     else if (type === 'after') { target = st.break; arrive = 'idle'; }
     else if (type === 'night') {
-      // 晚上回家：走到校门然后消失
-      target = new THREE.Vector3(0, 0, GATE_Z - 5);
+      // 晚上回家：走到西门（行人门）然后消失
+      target = new THREE.Vector3(-86, 0, 78);
       arrive = 'goHome';
     }
     else { target = st.break; arrive = 'idle'; }
@@ -386,8 +386,8 @@ export function createScheduler(ctx: SchedulerContext) {
       } else if (want === 'office') {
         routeTeacher(teacherDeskPos, 'office');
       } else if (want === 'hidden') {
-        // 夜晚/离校：走到校门外消失
-        routeTeacher(new THREE.Vector3(0, 0, GATE_Z + 8), 'gone');
+        // 夜晚/离校：走出西门（西环路）消失
+        routeTeacher(new THREE.Vector3(-95, 0, 78), 'gone');
       }
       // 离开讲台时立即收起科目牌（老师已不站在讲台）
       if (want !== 'podium' && ctx.subjectBoard) ctx.subjectBoard.visible = false;
@@ -488,8 +488,8 @@ export function createScheduler(ctx: SchedulerContext) {
       ud.legL.rotation.x *= 0.85; ud.legR.rotation.x *= 0.85;
       return;
     }
-    // 平时：面朝校内，缓慢左右张望（扫视进出校门的孩子）
-    npc.rotation.y = Math.PI + Math.sin(t * 0.35) * 0.3;
+    // 平时：面朝校内（+x），缓慢左右张望（扫视进出西门的孩子）
+    npc.rotation.y = Math.PI / 2 + Math.sin(t * 0.35) * 0.3;
     // 老人家轻微呼吸起伏 + 双手背后的小幅摆动
     npc.position.y = Math.abs(Math.sin(t * 1.1)) * 0.02;
     ud.armL.rotation.x = 0.25 + Math.sin(t * 1.3) * 0.06;

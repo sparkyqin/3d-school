@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { makeStudent } from '../world/character';
 import { makeCar, makeBus, makeSubwayCar } from '../world/vehicles';
-import { GATE_Z } from '../world/config';
+import { WEST_GATE } from '../world/config';
 
 // 家场景坐标（远离校园，在雾外，校园内看不到）
 export const HOME = { cx: 240, cz: 230, w: 22, d: 18 };
@@ -45,7 +45,7 @@ export function createCommute(ctx: CommuteContext) {
   let pickupWalkHome = false;  // 选完交通工具后，和爸爸/妈妈一起走向校门
   let pickupWalkMode = 'walk'; // 选择的回家方式
   let pickupActive = false;    // 接送选择面板是否打开
-  const PARENT_MEET = new THREE.Vector3(0, 0, GATE_Z - 8); // 校门内侧广场：家长固定在这里等
+  const PARENT_MEET = new THREE.Vector3(-84, 0, 78); // 西门内广场：家长固定在这里等（行人门接送）
   const pickupEl = document.getElementById('pickup');
   const pickupHeadEl = document.getElementById('pickupHead');
 
@@ -67,11 +67,11 @@ export function createCommute(ctx: CommuteContext) {
       });
     }
     parentNPC.scale.setScalar(1.15);
-    parentNPC.position.set(0, 0, GATE_Z + 12);   // 从校门外走进来
+    parentNPC.position.set(-97, 0, 78);   // 从西门外（西环路）走进来
     parentNPC.userData.walkPhase = 0;
     ctx.scene.add(parentNPC);
     parentState = 'approaching';
-    ctx.promptEl.innerHTML = '👨‍👧 ' + parentLabel() + '来接你啦，正在校门口等你…';
+    ctx.promptEl.innerHTML = '👨‍👧 ' + parentLabel() + '来接你啦，正在西门口等你…';
     ctx.promptEl.style.display = 'block';
   }
 
@@ -136,7 +136,7 @@ export function createCommute(ctx: CommuteContext) {
         openPickupUI();
       }
     } else if (parentState === 'leaving') {
-      const tx = 0, tz = GATE_Z + 15;
+      const tx = -97, tz = 78;               // 走出西门（西环路）
       const dx = tx - parentNPC.position.x;
       const dz = tz - parentNPC.position.z;
       const dist = Math.hypot(dx, dz);
@@ -174,7 +174,7 @@ export function createCommute(ctx: CommuteContext) {
     if (parentNPC) parentState = 'leaving';
     // 结束当前活动（如篮球、秋千），专心跟家长走
     ctx.onExitState();
-    ctx.promptEl.innerHTML = '和' + parentLabel() + '一起走到校门…';
+    ctx.promptEl.innerHTML = '和' + parentLabel() + '一起走到西门…';
     ctx.promptEl.style.display = 'block';
   }
 

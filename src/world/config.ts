@@ -2,7 +2,8 @@
    常量：校园 / 建筑布局
 ============================================================ */
 export const CAMPUS_HALF_X = 90, CAMPUS_HALF_Z = 110;
-export const GATE_HALF = 12, GATE_Z = 105;
+export const GATE_HALF = 12, GATE_Z = 105;          // 南门（机动车门）
+export const WEST_GATE = { x: -90, z: 78, half: 7 }; // 西门（行人/电动车门）：门洞 z∈[71,85]，对齐寻路格中心 74/78/82
 export const WORLD_MIN = -295, WORLD_MAX = 295;
 
 // 主教学楼（地面层含室内教室）

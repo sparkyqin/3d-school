@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {
   CAMPUS_HALF_X, CAMPUS_HALF_Z, GATE_HALF, GATE_Z, WORLD_MIN, WORLD_MAX,
   MAIN, LIB, GYM, LAB, CAF, DORM, ADMIN, FIELD, COURT, PLAY, FOUNTAIN, GARDEN, FLAG,
+  WEST_GATE,
 } from './config';
 import { makeGroundTexture, makeWallTexture, makeCityWindowTexture, makeRoadTexture } from './textures';
 import { addCollider } from './collision';
@@ -39,7 +40,8 @@ export function buildCampus(scene: THREE.Scene): CampusHandles {
 addCollider(-90, 90, -110.5, -109.6);          // 北墙
 addCollider(-90, -12, 109.6, 110.5);           // 南墙-西门侧
 addCollider(12, 90, 109.6, 110.5);             // 南墙-东门侧
-addCollider(-90.5, -89.6, -110, 110);          // 西墙
+addCollider(-90.5, -89.6, -110, 71);           // 西墙-北段（南段下方留西门洞 z∈[71,85]）
+addCollider(-90.5, -89.6, 85, 110);            // 西墙-南段
 addCollider(89.6, 90.5, -110, 110);            // 东墙
 
 // 主教学楼墙体（南面留门洞 |x|<3）
@@ -220,7 +222,14 @@ function wallCap(w, d, x, z) {
 }
 const wallGroup = new THREE.Group(); scene.add(wallGroup);
 wallGroup.add(wallSeg(0.9, CAMPUS_HALF_Z * 2, CAMPUS_HALF_X, 0), wallCap(0.9, CAMPUS_HALF_Z * 2, CAMPUS_HALF_X, 0));
-wallGroup.add(wallSeg(0.9, CAMPUS_HALF_Z * 2, -CAMPUS_HALF_X, 0), wallCap(0.9, CAMPUS_HALF_Z * 2, -CAMPUS_HALF_X, 0));
+// 西墙拆两段留西门洞（z∈[71,85]，见 WEST_GATE）
+{
+  const wLenN = 71 - (-CAMPUS_HALF_Z);            // 北段长
+  const wLenS = CAMPUS_HALF_Z - 85;               // 南段长
+  const zN = -CAMPUS_HALF_Z + wLenN / 2, zS = 85 + wLenS / 2;
+  wallGroup.add(wallSeg(0.9, wLenN, -CAMPUS_HALF_X, zN), wallCap(0.9, wLenN, -CAMPUS_HALF_X, zN));
+  wallGroup.add(wallSeg(0.9, wLenS, -CAMPUS_HALF_X, zS), wallCap(0.9, wLenS, -CAMPUS_HALF_X, zS));
+}
 wallGroup.add(wallSeg(CAMPUS_HALF_X * 2, 0.9, 0, -CAMPUS_HALF_Z), wallCap(CAMPUS_HALF_X * 2, 0.9, 0, -CAMPUS_HALF_Z));
 const sLen = CAMPUS_HALF_X - GATE_HALF;
 wallGroup.add(wallSeg(sLen, 0.9, -(GATE_HALF + sLen / 2), CAMPUS_HALF_Z), wallCap(sLen, 0.9, -(GATE_HALF + sLen / 2), CAMPUS_HALF_Z));
@@ -235,6 +244,7 @@ for (let x = -CAMPUS_HALF_X + 20; x < CAMPUS_HALF_X; x += 20) {
   wallGroup.add(post(x, CAMPUS_HALF_Z), post(x, -CAMPUS_HALF_Z));
 }
 for (let z = -CAMPUS_HALF_Z + 22; z < CAMPUS_HALF_Z; z += 22) {
+  if (Math.abs(z - WEST_GATE.z) < 10) continue;   // 西墙跳过西门洞
   wallGroup.add(post(CAMPUS_HALF_X, z), post(-CAMPUS_HALF_X, z));
 }
 
@@ -314,6 +324,98 @@ function gateLeaf(hingeX, dir) {   // dir: -1 西侧门扇 / +1 东侧门扇
 }
 gateLeaf(-8.8, -1);
 gateLeaf(8.8, 1);
+
+/* ------------------------------------------------------------
+   西门（行人/电动车门，WEST_GATE）：铺砖广场 + 矮砖柱 + 电动伸缩门 + 闸机
+   全部纯装饰不加 collider（沿用南门惯例），门洞 z∈[71,85] 对齐寻路格中心 74/78/82
+------------------------------------------------------------ */
+const westGateGroup = new THREE.Group(); scene.add(westGateGroup);
+{
+  const gz = WEST_GATE.z, gh = WEST_GATE.half;   // 门洞 z∈[gz-gh, gz+gh]
+  // 矮砖柱（比南门门柱矮小，行人门尺度）
+  const wgPillarMat = stdMat({ color: 0xcfa582, roughness: 0.9 });
+  for (const pz of [gz - gh - 0.5, gz + gh + 0.5]) {
+    const pg = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.6, 1.4), wgPillarMat);
+    body.position.y = 1.3; body.castShadow = true; pg.add(body);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.3, 1.7),
+      stdMat({ color: 0x5d4037, roughness: 0.85 }));
+    cap.position.y = 2.75; cap.castShadow = true; pg.add(cap);
+    pg.position.set(WEST_GATE.x, 0, pz);
+    westGateGroup.add(pg);
+  }
+  // 电动伸缩门（折叠栅格）：门洞大半收拢在南半侧，北半侧敞开走人；黄色彩钢
+  const extMat = stdMat({ color: 0xf9a825, metalness: 0.4, roughness: 0.5 });
+  const extGroup = new THREE.Group();
+  extGroup.position.set(WEST_GATE.x, 0, gz + 4.5);   // 收拢段占 z∈[81,86] 一带
+  for (let i = 0; i < 5; i++) {
+    const f = new THREE.Group();                     // 一节菱形栅格
+    const zoff = -i * 1.1;
+    for (const hy of [0.15, 1.15, 2.15]) {
+      const rod = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.35), extMat);
+      // 斜杆：绕 x 轴摆成菱形栅格
+      rod.rotation.x = (hy === 1.15 ? 0.78 : -0.78);
+      rod.position.set(0, hy, zoff - 0.3);
+      f.add(rod);
+    }
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.4, 0.16), extMat);
+    post.position.set(0, 1.2, zoff - 0.55); post.castShadow = true; f.add(post);
+    extGroup.add(f);
+  }
+  westGateGroup.add(extGroup);
+  // 人行闸机 ×3（门洞内，矮闸门式翼闸）
+  const tgMat = stdMat({ color: 0x546e7a, metalness: 0.5, roughness: 0.4 });
+  for (const tz of [gz - 3, gz, gz + 3]) {
+    const tg = new THREE.Group();
+    const post1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.1, 0.5), tgMat);
+    post1.position.set(WEST_GATE.x - 1.2, 0.55, 0); post1.castShadow = true; tg.add(post1);
+    const post2 = post1.clone(); post2.position.x = WEST_GATE.x + 1.2; tg.add(post2);
+    // 闸翼（绿色摆闸片，默认开着一半）
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 1.1),
+      stdMat({ color: 0x66bb6a, roughness: 0.5, transparent: true, opacity: 0.85 }));
+    wing.position.set(WEST_GATE.x - 1.0, 0.55, 0.5); wing.rotation.y = 0.5; tg.add(wing);
+    tg.position.set(0, 0, tz);
+    westGateGroup.add(tg);
+  }
+  // 黄色隔离护栏（门外引导排队 + 门内分流）：低栏 + 竖管
+  const railMat = stdMat({ color: 0xfbc02d, metalness: 0.3, roughness: 0.5 });
+  function wgRail(x, z0, z1) {
+    const len = z1 - z0;
+    const r = new THREE.Group();
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, len), railMat);
+    bar.position.set(0, 0.75, len / 2); r.add(bar);
+    const n = Math.max(2, Math.round(len / 2));
+    for (let i = 0; i <= n; i++) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.75, 0.1), railMat);
+      leg.position.set(0, 0.375, (len * i) / n); r.add(leg);
+    }
+    r.position.set(x, 0, z0);
+    westGateGroup.add(r);
+  }
+  wgRail(WEST_GATE.x - 3, gz - 6, gz + 1);          // 门外西侧（西环路缘）
+  wgRail(WEST_GATE.x + 3, gz + 1, gz + 8);          // 门内东侧（引导进广场）
+  // 门牌
+  const wgSign = makeBuildingSign('行人通道 · 西门', 7, 1.8, '#ffffff', '#1f3a5f');
+  wgSign.position.set(WEST_GATE.x, 3.2, gz);
+  wgSign.rotation.y = Math.PI / 2;                   // 面朝东西两侧
+  westGateGroup.add(wgSign);
+}
+
+// 西门内铺砖广场 + 到主路的步道（仿校门内广场铺装）
+{
+  const plazaTex2 = makeGroundTexture('#b7a99a', g => `rgb(${g+50},${g+40},${g+30})`);
+  const plaza2 = new THREE.Mesh(new THREE.PlaneGeometry(24, 24),
+    new THREE.MeshStandardMaterial({ map: plazaTex2, roughness: 0.9 }));
+  plaza2.rotation.x = -Math.PI / 2; plaza2.position.set(-80, 0.02, WEST_GATE.z);
+  plaza2.receiveShadow = true; scene.add(plaza2);
+  const walkTex = makeGroundTexture('#c4b9ab', g => `rgb(${g+60},${g+50},${g+40})`);
+  const walk = new THREE.Mesh(new THREE.PlaneGeometry(66, 6),
+    new THREE.MeshStandardMaterial({ map: walkTex, roughness: 0.9 }));
+  walk.rotation.x = -Math.PI / 2; walk.position.set(-47, 0.02, WEST_GATE.z);
+  walk.receiveShadow = true; scene.add(walk);
+  // 广场花圃（呼应"西门的月季"台词）
+  flowerBed(-86, WEST_GATE.z - 4);
+}
 
 // 建筑标识牌（Canvas 文字，挂在各建筑大门上方，面向玩家来路）
 function makeBuildingSign(text, w, h, bg, fg) {
@@ -454,6 +556,178 @@ const npcDeskPos: [number, number][] = [
 ];
 npcDeskPos.forEach(([x, z]) => buildGroup.add(makeDesk(x, z)));
 
+/* ------------------------------------------------------------
+   教室细节（儿童视角主基地）：图书角 / 储物柜 / 小红花评价表 / 墙面装饰 / 软包墙裙
+   全部无 collider（与课桌/讲台惯例一致）
+------------------------------------------------------------ */
+{
+  // ---- 班级图书角（西南角）：三层阶梯书架（马卡龙色）+ 绘本 + 圆地毯 + 软垫 ----
+  const cornerX = -15.5, cornerZ = -40;
+  const shelf = new THREE.Group();
+  const macarons = [0xffb3ba, 0xffdfba, 0xbaffc9];    // 粉/杏/绿三层
+  const bookColors = [0xe53935, 0x8e24aa, 0x3949ab, 0x00897b, 0xfdd835, 0xfb8c00, 0xd81b60, 0x43a047];
+  for (let lv = 0; lv < 3; lv++) {
+    const w = 3.2 - lv * 0.9;                          // 阶梯式逐层收窄
+    const board = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.9),
+      stdMat({ color: macarons[lv], roughness: 0.7 }));
+    board.position.set(0, 0.25 + lv * 0.42, 0); board.castShadow = true; shelf.add(board);
+    // 每层摆几本彩色绘本书脊
+    const n = 4 + lv;
+    for (let b = 0; b < n; b++) {
+      const bk = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34 - lv * 0.02, 0.6 - lv * 0.06),
+        stdMat({ color: bookColors[(lv * 3 + b) % bookColors.length], roughness: 0.8 }));
+      bk.position.set(-w / 2 + 0.3 + b * ((w - 0.6) / Math.max(1, n - 1)), 0.25 + lv * 0.42 + 0.18, 0);
+      bk.rotation.z = (b % 3 === 0) ? 0.12 : 0;        // 偶尔一本斜靠
+      bk.castShadow = true; shelf.add(bk);
+    }
+  }
+  // 侧板
+  for (const sx of [-1.65, 1.65]) {
+    const side = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.2, 0.9),
+      stdMat({ color: 0xffffff, roughness: 0.7 }));
+    side.position.set(sx, 0.6, 0); side.castShadow = true; shelf.add(side);
+  }
+  shelf.position.set(cornerX, 0, cornerZ);
+  shelf.rotation.y = Math.PI / 2;                      // 书架面朝东（教室中央）
+  buildGroup.add(shelf);
+  // 圆形卡通地毯（贴地圆盘）+ 两个彩色软垫
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.8, 24),
+    stdMat({ color: 0xffcc80, roughness: 0.95 }));
+  rug.rotation.x = -Math.PI / 2; rug.position.set(cornerX + 2.6, 0.53, cornerZ); rug.receiveShadow = true;
+  buildGroup.add(rug);
+  const rugRing = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.8, 24),
+    stdMat({ color: 0xf06292, roughness: 0.95 }));
+  rugRing.rotation.x = -Math.PI / 2; rugRing.position.set(cornerX + 2.6, 0.54, cornerZ);
+  buildGroup.add(rugRing);
+  for (const [cx2, cz2, cc] of [[cornerX + 2.1, cornerZ - 0.6, 0x4dd0e1], [cornerX + 3.1, cornerZ + 0.5, 0xaed581]]) {
+    const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.14, 12),
+      stdMat({ color: cc, roughness: 0.9 }));
+    cushion.position.set(cx2, 0.6, cz2); cushion.castShadow = true; buildGroup.add(cushion);
+  }
+
+  // ---- 个人储物柜一排（后墙，避开 firstDay 储物柜交互点 x=10）----
+  const lockerRow = new THREE.Group();
+  const lockerW = 1.5;
+  for (let i = 0; i < 10; i++) {
+    const lx = -14 + i * lockerW;                       // x∈[-14, -0.5]
+    const door2 = new THREE.Mesh(new THREE.BoxGeometry(lockerW - 0.08, 1.15, 0.06),
+      stdMat({ color: i % 2 ? 0x90caf9 : 0xffb74d, roughness: 0.6 }));
+    door2.position.set(lx, 0.6, 0.1); door2.castShadow = true; lockerRow.add(door2);
+    // 每格一个把手
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6),
+      stdMat({ color: 0x546e7a, metalness: 0.5, roughness: 0.4 }));
+    knob.position.set(lx + lockerW / 2 - 0.18, 0.6, 0.16); lockerRow.add(knob);
+    // 名字标签小色块（某几格微张，露出玩具一角）
+    const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.18),
+      stdMat({ color: 0xffffff, roughness: 0.9 }));
+    tag.position.set(lx, 1.0, 0.17); lockerRow.add(tag);
+  }
+  lockerRow.position.set(0, 0, MAIN.cz - MAIN.d / 2 + 0.35);
+  buildGroup.add(lockerRow);
+  // 微张柜门 + 露出的四驱车盒子（装饰：第 3 格）
+  const openDoor = new THREE.Mesh(new THREE.BoxGeometry(lockerW - 0.1, 1.15, 0.05),
+    stdMat({ color: 0xffb74d, roughness: 0.6 }));
+  openDoor.position.set(-14 + 2 * lockerW, 0.6, MAIN.cz - MAIN.d / 2 + 0.75);
+  openDoor.rotation.y = -0.6; openDoor.castShadow = true; buildGroup.add(openDoor);
+  const toyBox = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.4, 0.4),
+    stdMat({ color: 0xe53935, roughness: 0.6 }));
+  toyBox.position.set(-14 + 2 * lockerW - 0.2, 0.24, MAIN.cz - MAIN.d / 2 + 0.4);
+  toyBox.castShadow = true; buildGroup.add(toyBox);
+
+  // ---- 小红花评价表（黑板右侧磁性板，Canvas 静态）----
+  {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 170;
+    const x2 = cv.getContext('2d');
+    x2.fillStyle = '#fff8e1'; x2.fillRect(0, 0, 256, 170);
+    x2.strokeStyle = '#e6a817'; x2.lineWidth = 6; x2.strokeRect(3, 3, 250, 164);
+    x2.fillStyle = '#3a3a3a'; x2.font = 'bold 30px "Microsoft YaHei", sans-serif';
+    x2.textAlign = 'center'; x2.textBaseline = 'middle';
+    x2.fillText('小红花评价表', 128, 26);
+    const names = ['苏雅', '林小天', '我', '陈默', '朵朵'];
+    const flowers = [3, 2, 2, 1, 2];
+    x2.font = '24px "Microsoft YaHei", sans-serif'; x2.textAlign = 'left';
+    names.forEach((nm, i) => {
+      const y = 60 + i * 22;
+      x2.fillStyle = '#3a3a3a'; x2.fillText(nm, 22, y);
+      x2.fillStyle = '#e91e63';
+      x2.fillText('🌸'.repeat(flowers[i]), 90, y);
+    });
+    const tex = new THREE.CanvasTexture(cv);
+    const board2 = new THREE.Mesh(new THREE.PlaneGeometry(3, 2),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
+    board2.position.set(9, 3.1, MAIN.cz - MAIN.d / 2 + 0.22);
+    buildGroup.add(board2);
+  }
+
+  // ---- 墙面装饰：西墙学生自画像 ×4 + 东墙"好人好事榜" ----
+  {
+    const drawPortrait = (idx: number) => {
+      const cv = document.createElement('canvas'); cv.width = 128; cv.height = 160;
+      const x2 = cv.getContext('2d');
+      const bg = ['#fff3e0', '#e1f5fe', '#f3e5f5', '#e8f5e9'][idx];
+      x2.fillStyle = bg; x2.fillRect(0, 0, 128, 160);
+      // 蜡笔风自画像：圆脸 + 五官 + 头发
+      const skin = ['#f8d0b0', '#f5cba0', '#e8c39e', '#f8d0b0'][idx];
+      x2.fillStyle = skin;
+      x2.beginPath(); x2.arc(64, 78, 38, 0, Math.PI * 2); x2.fill();
+      x2.fillStyle = ['#3e2723', '#212121', '#8d4e85', '#5d4037'][idx];
+      x2.beginPath(); x2.arc(64, 58, 36, Math.PI, Math.PI * 2); x2.fill();   // 刘海
+      x2.fillStyle = '#212121';
+      x2.beginPath(); x2.arc(52, 76, 3.5, 0, Math.PI * 2); x2.arc(76, 76, 3.5, 0, Math.PI * 2); x2.fill();  // 眼
+      x2.strokeStyle = '#212121'; x2.lineWidth = 2;
+      x2.beginPath(); x2.arc(64, 88, 8, 0.2, Math.PI - 0.2); x2.stroke();    // 笑
+      x2.fillStyle = '#ef5350';
+      x2.fillRect(58, 94, 12, 3);                                             // 红领巾
+      x2.fillStyle = '#3a3a3a'; x2.font = '16px "Microsoft YaHei", sans-serif';
+      x2.textAlign = 'center'; x2.fillText('我的自画像', 64, 148);
+      return new THREE.CanvasTexture(cv);
+    };
+    for (let i = 0; i < 4; i++) {
+      const art = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.35),
+        new THREE.MeshStandardMaterial({ map: drawPortrait(i), roughness: 0.9 }));
+      art.position.set(MAIN.cx - MAIN.w / 2 + 0.22, 2.6 + (i % 2) * 1.7, -28 + Math.floor(i / 2) * 6);
+      art.rotation.y = Math.PI / 2;                        // 面朝东（室内）
+      buildGroup.add(art);
+    }
+    // 东墙：好人好事榜
+    const cv2 = document.createElement('canvas'); cv2.width = 256; cv2.height = 170;
+    const x3 = cv2.getContext('2d');
+    x3.fillStyle = '#e8f5e9'; x3.fillRect(0, 0, 256, 170);
+    x3.strokeStyle = '#43a047'; x3.lineWidth = 6; x3.strokeRect(3, 3, 250, 164);
+    x3.fillStyle = '#2e7d32'; x3.font = 'bold 30px "Microsoft YaHei", sans-serif';
+    x3.textAlign = 'center'; x3.textBaseline = 'middle';
+    x3.fillText('好人好事英雄榜', 128, 28);
+    x3.font = '20px "Microsoft YaHei", sans-serif'; x3.fillStyle = '#3a3a3a';
+    ['帮助同学捡橡皮 +1', '扶摔倒的小朋友 +1', '给花坛浇水 +1'].forEach((s, i) => {
+      x3.fillText('⭐ ' + s, 128, 68 + i * 30);
+    });
+    const tex2 = new THREE.CanvasTexture(cv2);
+    const board3 = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.2),
+      new THREE.MeshStandardMaterial({ map: tex2, roughness: 0.85 }));
+    board3.position.set(MAIN.cx + MAIN.w / 2 - 0.22, 3.0, -27);
+    board3.rotation.y = -Math.PI / 2;                       // 面朝西（室内）
+    buildGroup.add(board3);
+  }
+
+  // ---- 软包墙裙（教室下半墙 1.2m 防磕碰色带）----
+  const wainscotMat = stdMat({ color: 0xaed581, roughness: 0.95 });
+  const wx0 = MAIN.cx - MAIN.w / 2 + 0.25, wx1 = MAIN.cx + MAIN.w / 2 - 0.25;
+  const wz0 = MAIN.cz - MAIN.d / 2 + 0.25, wz1 = MAIN.cz + MAIN.d / 2 - 0.25;
+  // 背墙（北）
+  const wcN = new THREE.Mesh(new THREE.BoxGeometry(wx1 - wx0, 1.2, 0.06), wainscotMat);
+  wcN.position.set(MAIN.cx, 0.6 + 0.5, wz0); buildGroup.add(wcN);
+  // 侧墙（西/东）
+  for (const sx of [wx0, wx1]) {
+    const wc = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.2, wz1 - wz0), wainscotMat);
+    wc.position.set(sx, 0.6 + 0.5, MAIN.cz); buildGroup.add(wc);
+  }
+  // 前墙（南）拆三段避开 |x|<3 门洞
+  for (const [x0, x1] of [[-16, -3.2], [3.2, 16]] as [number, number][]) {
+    const wc = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 1.2, 0.06), wainscotMat);
+    wc.position.set((x0 + x1) / 2, 0.6 + 0.5, wz1); buildGroup.add(wc);
+  }
+}
+
 // 老师（讲台旁，上课/早读时出现）
 let teacherNPC = null;
 {
@@ -468,7 +742,7 @@ let teacherNPC = null;
   teacherNPC.userData.idleT = 0;
   buildGroup.add(teacherNPC);
 }
-// 周大爷（门卫老爷爷，阶段3）：常驻校门传达室前，永远在岗
+// 周大爷（门卫老爷爷，阶段3）：常驻西门传达室前，永远在岗
 let gatekeeperNPC = null;
 {
   gatekeeperNPC = makeStudent({
@@ -487,14 +761,14 @@ let gatekeeperNPC = null;
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.05, 16),
     stdMat({ color: 0x14283f, roughness: 0.7 }));
   brim.position.set(0, 2.9, 0.06); brim.scale.z = 1.15; brim.castShadow = true; inner.add(brim);
-  gatekeeperNPC.position.set(-17, 0, 101.5);  // 传达室门前，不挡门洞
-  gatekeeperNPC.rotation.y = Math.PI;     // 面朝校内（-z）
+  gatekeeperNPC.position.set(-84, 0, 87);  // 西门传达室门前（广场北侧），不挡门洞
+  gatekeeperNPC.rotation.y = Math.PI / 2; // 面朝校内（+x）
   gatekeeperNPC.userData.idleT = 0;
   buildGroup.add(gatekeeperNPC);
 }
-// 传达室（门卫小屋，校门内西侧）：砖房 + 坡顶 + 朝门洞的窗，周大爷的岗位
+// 传达室（门卫小屋，西门内北侧）：砖房 + 坡顶 + 朝西面门洞的窗，周大爷的岗位
 {
-  const bx = -19.5, bz = 104, bw = 4.4, bd = 3.6, bh = 3;
+  const bx = -85, bz = 89, bw = 4.4, bd = 3.6, bh = 3;
   const booth = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd),
     stdMat({ color: 0xcfa582, roughness: 0.9 }));
@@ -502,19 +776,35 @@ let gatekeeperNPC = null;
   const roof = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.6, 0.35, bd + 0.6),
     stdMat({ color: 0x5d4037, roughness: 0.9 }));
   roof.position.y = bh + 0.17; roof.castShadow = true; booth.add(roof);
-  // 朝东（门洞方向）的大窗 + 窗框，夜里传达室的灯
+  // 朝西（门洞方向）的大窗 + 窗框，夜里传达室的灯
   const win = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.3),
     new THREE.MeshStandardMaterial({ color: 0xb3e5fc, emissive: 0x8aacc8, emissiveIntensity: 0.25, roughness: 0.2 }));
-  win.rotation.y = Math.PI / 2; win.position.set(bw / 2 + 0.01, 1.8, 0); booth.add(win);
+  win.rotation.y = -Math.PI / 2; win.position.set(-bw / 2 - 0.01, 1.8, 0); booth.add(win);
   const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.5, 2.4),
     stdMat({ color: 0x5d4037, roughness: 0.8 }));
-  winFrame.position.set(bw / 2, 1.8, 0); booth.add(winFrame);
-  // 木门（朝南，正对围墙内侧小道）
+  winFrame.position.set(-bw / 2, 1.8, 0); booth.add(winFrame);
+  // 木门（朝南，正对广场）
   const door = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 2.1),
     new THREE.MeshStandardMaterial({ color: 0x4e342e, side: THREE.DoubleSide, roughness: 0.8 }));
   door.position.set(0.8, 1.05, bd / 2 + 0.01); booth.add(door);
   booth.position.set(bx, 0, bz); scene.add(booth);
   addCollider(bx - bw / 2 - 0.2, bx + bw / 2 + 0.2, bz - bd / 2 - 0.2, bz + bd / 2 + 0.2);
+}
+
+// 西门遮阳伞（传达室旁）：伞柱 + 锥面 + 小圆桌，入学签名卡领取台就设在伞下
+{
+  const umb = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8),
+    stdMat({ color: 0x5d4037, roughness: 0.7 }));
+  pole.position.y = 1.3; pole.castShadow = true; umb.add(pole);
+  const canopy = new THREE.Mesh(new THREE.ConeGeometry(2.2, 0.8, 10),
+    stdMat({ color: 0xef5350, roughness: 0.8 }));
+  canopy.position.y = 2.6; canopy.castShadow = true; umb.add(canopy);
+  const table = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 12),
+    stdMat({ color: 0xffffff, roughness: 0.6 }));
+  table.position.y = 0.75; table.castShadow = true; umb.add(table);
+  umb.position.set(-85, 0, 85.5);
+  scene.add(umb);
 }
 // 黑板上的科目提示牌（显示当前上什么课）
 let subjectBoard = null;
@@ -1067,6 +1357,129 @@ function makeTable(x, z) {
     }
   }
 });
+
+/* ------------------------------------------------------------
+   食堂细节：保温分餐台 / 少数民族错峰通道 / 洗手池 / 虾壳小盘
+------------------------------------------------------------ */
+{
+  const steelMat = stdMat({ color: 0xcfd8dc, metalness: 0.7, roughness: 0.3 });
+
+  // ---- 保温分餐台（南墙内侧，大开口对面）：不锈钢台 + 玻璃防飞溅罩 + 五格餐盘 ----
+  const servery = new THREE.Group();
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(14, 0.95, 1.6), steelMat);
+  counter.position.y = 0.475; counter.castShadow = true; counter.receiveShadow = true; servery.add(counter);
+  // 玻璃防飞溅罩（斜面 + 支架）
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.06, 1.2),
+    new THREE.MeshStandardMaterial({ color: 0xe1f5fe, transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0.1 }));
+  glass.position.set(0, 1.75, -0.15); glass.rotation.x = 0.25; servery.add(glass);
+  for (const gx of [-6.5, 0, 6.5]) {
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 6), steelMat);
+    strut.position.set(gx, 1.35, 0.45); servery.add(strut);
+  }
+  // 五格不锈钢餐盘样品（打菜窗口一排 ×3，格内食物色块取 DISHES 五色）
+  const dishColors = [0x8d3b2e, 0xc62828, 0xe65100, 0xd4a017, 0x2e7d32];
+  for (let t = 0; t < 3; t++) {
+    const tray = new THREE.Group();
+    const trayBase = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.9), steelMat);
+    trayBase.position.y = 0.03; tray.add(trayBase);
+    // 五格：一大四小（中间大格米饭，四角菜格）
+    const cells = [[-0.5, -0.28, 0.34, 0.34], [0, -0.28, 0.34, 0.34], [0.5, -0.28, 0.34, 0.34], [-0.5, 0.28, 0.34, 0.34], [0.5, 0.28, 0.34, 0.34]];
+    cells.forEach(([cx2, cz2, cw, cd], ci) => {
+      const food = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.06, 0.1, cd - 0.06),
+        stdMat({ color: dishColors[ci], roughness: 0.85 }));
+      food.position.set(cx2, 0.1, cz2); tray.add(food);
+    });
+    tray.position.set(-4.5 + t * 4.5, 0.98, 0);
+    servery.add(tray);
+  }
+  servery.position.set(CAF.cx, 0, CAF.cz - CAF.d / 2 + 1.4);   // 南墙内侧 z=46.5
+  scene.add(servery);
+  addCollider(CAF.cx - 7.2, CAF.cx + 7.2, CAF.cz - CAF.d / 2 + 0.5, CAF.cz - CAF.d / 2 + 2.3);
+
+  // ---- 少数民族错峰专用分餐通道（分餐台东端）：立柱 + 链条 + 提示牌 ----
+  const laneEnd = CAF.cx + 7.5;
+  for (const cz2 of [CAF.cz - CAF.d / 2 + 1.2, CAF.cz - CAF.d / 2 + 3.2]) {
+    const post2 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 8),
+      stdMat({ color: 0xf9a825, roughness: 0.5 }));
+    post2.position.set(laneEnd, 0.5, cz2); post2.castShadow = true; scene.add(post2);
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.0, 6),
+      stdMat({ color: 0x37474f, metalness: 0.5, roughness: 0.4 }));
+    chain.rotation.x = Math.PI / 2; chain.position.set(laneEnd, 0.85, CAF.cz - CAF.d / 2 + 2.2);
+    scene.add(chain);
+  }
+  {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+    const x2 = cv.getContext('2d');
+    x2.fillStyle = '#fffde7'; x2.fillRect(0, 0, 256, 128);
+    x2.strokeStyle = '#f9a825'; x2.lineWidth = 8; x2.strokeRect(4, 4, 248, 120);
+    x2.fillStyle = '#3a3a3a'; x2.textAlign = 'center'; x2.textBaseline = 'middle';
+    x2.font = 'bold 34px "Microsoft YaHei", sans-serif';
+    x2.fillText('专用分餐通道', 128, 42);
+    x2.font = '24px "Microsoft YaHei", sans-serif';
+    x2.fillText('错峰取餐 · 温馨提示', 128, 88);
+    const tex = new THREE.CanvasTexture(cv);
+    const sign2 = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.2),
+      new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.8 }));
+    sign2.position.set(laneEnd, 1.9, CAF.cz - CAF.d / 2 + 2.2);
+    scene.add(sign2);
+  }
+
+  // ---- 洗手池 ×2（北开口两侧，一年级身高低矮款）+ 七步洗手法图 ----
+  for (const [sx, side] of [[CAF.cx - 8, -1], [CAF.cx + 8, 1]] as [number, number][]) {
+    const sink = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.75, 0.9), steelMat);
+    base.position.y = 0.375; base.castShadow = true; base.receiveShadow = true; sink.add(base);
+    // 内凹盆
+    const basin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 0.55),
+      stdMat({ color: 0xb0bec5, metalness: 0.6, roughness: 0.3 }));
+    basin.position.y = 0.78; sink.add(basin);
+    // 感应龙头
+    const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.35, 8),
+      stdMat({ color: 0x90a4ae, metalness: 0.7, roughness: 0.3 }));
+    faucet.position.set(0, 0.95, -0.3); sink.add(faucet);
+    const spout = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.2),
+      stdMat({ color: 0x90a4ae, metalness: 0.7, roughness: 0.3 }));
+    spout.position.set(0, 1.12, -0.2); sink.add(spout);
+    // 泡泡洗手液机
+    const soap = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.3, 0.14),
+      stdMat({ color: 0x81c784, roughness: 0.5 }));
+    soap.position.set(0.8, 1.0, 0); sink.add(soap);
+    sink.position.set(sx, 0, CAF.cz + CAF.d / 2 - 1.2);      // 北开口两侧 z=63.8
+    scene.add(sink);
+    addCollider(sx - 1.2, sx + 1.2, CAF.cz + CAF.d / 2 - 1.7, CAF.cz + CAF.d / 2 - 0.7);
+    // 七步洗手法卡通步骤图（贴墙，在洗手池上方）
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96;
+    const x2 = cv.getContext('2d');
+    x2.fillStyle = '#e1f5fe'; x2.fillRect(0, 0, 256, 96);
+    x2.strokeStyle = '#0288d1'; x2.lineWidth = 4; x2.strokeRect(2, 2, 252, 92);
+    x2.fillStyle = '#01579b'; x2.font = 'bold 22px "Microsoft YaHei", sans-serif';
+    x2.textAlign = 'center'; x2.textBaseline = 'middle';
+    x2.fillText('七步洗手法', 128, 20);
+    x2.font = '18px "Microsoft YaHei", sans-serif'; x2.fillStyle = '#3a3a3a';
+    x2.fillText('🖐 内 外 夹 弓 大 立 腕', 128, 58);
+    x2.fillText('搓够 20 秒再冲水', 128, 80);
+    const tex = new THREE.CanvasTexture(cv);
+    const poster = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.75),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }));
+    poster.position.set(sx, 2.0, CAF.cz + CAF.d / 2 - 0.15);
+    poster.rotation.y = Math.PI;                              // 面朝南（室内）
+    scene.add(poster);
+  }
+
+  // ---- 餐桌上的虾壳/鱼刺垃圾小盘（3 张桌）----
+  for (const [tx, tz] of [[-55, 50], [-55, 58], [-52, 56]]) {
+    const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.05, 10),
+      stdMat({ color: 0xefefef, roughness: 0.6 }));
+    dish.position.set(tx + 0.6, 0.83, tz); dish.castShadow = true; scene.add(dish);
+    // 虾壳（粉色小段）×2
+    for (const dz of [-0.06, 0.06]) {
+      const shell = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.06),
+        stdMat({ color: 0xf48fb1, roughness: 0.8 }));
+      shell.position.set(tx + 0.6, 0.86, tz + dz); shell.rotation.y = dz * 8;
+      scene.add(shell);
+    }
+  }
+}
 // 宿舍（4 层，可进入）
 hollowCampusBox(DORM.cx, DORM.cz, DORM.w, DORM.d, 28, '#ffab91', '#ffe0e0', 4);
 // 宿舍内部：上下铺床位
@@ -1297,6 +1710,128 @@ playGroup.add(makeSlide());
 const swing = makeSwing(); swing.position.x = 2.5; playGroup.add(swing);
 const seesaw = makeSeesaw(); seesaw.position.z = 3; seesaw.position.x = 1; playGroup.add(seesaw);
 
+/* ------------------------------------------------------------
+   操场细节：跳远沙坑 / 单杠 / 猫窝 / 四驱车跑道拼块
+   数量少，普通 mesh（不够 InstancedMesh 的量级）
+------------------------------------------------------------ */
+{
+  // ---- 跳远沙坑（操场西南侧空地）：木框 + 沙面 + 起跳线 ----
+  const pit = new THREE.Group();
+  const sand = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 5.0),
+    stdMat({ color: 0xf5deb3, roughness: 1 }));
+  sand.position.y = 0.09; sand.receiveShadow = true; pit.add(sand);
+  for (const sz of [-2.55, 2.55]) {                       // 长边木框
+    const board = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.3, 0.22),
+      stdMat({ color: 0x8d6e63, roughness: 0.85 }));
+    board.position.set(0, 0.15, sz); board.castShadow = true; pit.add(board);
+  }
+  for (const sx of [-1.75, 1.75]) {                       // 短边木框
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 5.3),
+      stdMat({ color: 0x8d6e63, roughness: 0.85 }));
+    board.position.set(sx, 0.15, 0); board.castShadow = true; pit.add(board);
+  }
+  // 起跳线（红色胶条）+ 起跳板
+  const jumpLine = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.04, 0.3),
+    stdMat({ color: 0xe53935, roughness: 0.8 }));
+  jumpLine.position.set(0, 0.02, 3.1); pit.add(jumpLine);
+  pit.position.set(42, 0, 28);
+  scene.add(pit);
+
+  // ---- 单杠 ×2（沙坑旁）：立柱 + 横杆 + 安全地垫 ----
+  const barMat = stdMat({ color: 0x546e7a, metalness: 0.6, roughness: 0.35 });
+  const matMat = stdMat({ color: 0x66bb6a, roughness: 0.95 });
+  for (const bx of [46, 50]) {
+    const bar = new THREE.Group();
+    for (const px of [-1.0, 1.0]) {
+      const post2 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.2, 10),
+        stdMat({ color: 0x37474f, metalness: 0.5, roughness: 0.5 }));
+      post2.position.set(px, 1.1, 0); post2.castShadow = true; bar.add(post2);
+      // 斜支撑
+      const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.4, 6),
+        stdMat({ color: 0x37474f, metalness: 0.5, roughness: 0.5 }));
+      brace.rotation.z = Math.PI / 4; brace.position.set(px * 0.65, 0.45, 0); bar.add(brace);
+    }
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.3, 10), barMat);
+    rail.rotation.z = Math.PI / 2; rail.position.y = 2.15; rail.castShadow = true; bar.add(rail);
+    const mat2 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.1, 1.6), matMat);
+    mat2.position.y = 0.05; mat2.receiveShadow = true; bar.add(mat2);
+    bar.position.set(bx, 0, 33);
+    scene.add(bar);
+  }
+
+  // ---- 猫窝（东南角围墙内）：木屋 + 垫子 + 团成一团的橘猫 + 食盆 ----
+  const catHouse = new THREE.Group();
+  const hut = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.4),
+    stdMat({ color: 0xa1887f, roughness: 0.9 }));
+  hut.position.y = 0.45; hut.castShadow = true; catHouse.add(hut);
+  const hutRoof = new THREE.Mesh(new THREE.ConeGeometry(1.25, 0.7, 4),
+    stdMat({ color: 0x6d4c41, roughness: 0.9 }));
+  hutRoof.position.y = 1.25; hutRoof.rotation.y = Math.PI / 4; hutRoof.castShadow = true; catHouse.add(hutRoof);
+  // 门洞（深色贴面）
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.28, 12),
+    stdMat({ color: 0x3e2723, roughness: 1 }));
+  hole.position.set(0, 0.42, 0.71); catHouse.add(hole);
+  // 门口软垫
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.08, 1.0),
+    stdMat({ color: 0xffab91, roughness: 0.95 }));
+  pad.position.set(0, 0.04, 1.1); pad.receiveShadow = true; catHouse.add(pad);
+  // 团成一团的橘猫：压扁球身 + 双耳 + 尾巴 + 花纹
+  const cat = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10),
+    stdMat({ color: 0xfb8c00, roughness: 0.9 }));
+  body.scale.set(1.15, 0.72, 1.0); body.position.y = 0.2; body.castShadow = true; cat.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10),
+    stdMat({ color: 0xfb8c00, roughness: 0.9 }));
+  head.scale.set(1.0, 0.85, 0.95); head.position.set(0.22, 0.22, 0.18); head.castShadow = true; cat.add(head);
+  for (const ex of [0.06, -0.06]) {                       // 双耳
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.12, 4),
+      stdMat({ color: 0xf57c00, roughness: 0.9 }));
+    ear.position.set(0.22 + ex, 0.4, 0.2); cat.add(ear);
+  }
+  const tail = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 8, 12, Math.PI * 1.2),
+    stdMat({ color: 0xf57c00, roughness: 0.9 }));
+  tail.rotation.x = Math.PI / 2; tail.rotation.z = 1.2; tail.position.set(-0.3, 0.14, -0.05); cat.add(tail);
+  const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.02, 6, 12, Math.PI * 0.6),
+    stdMat({ color: 0xe65100, roughness: 0.9 }));
+  stripe.rotation.x = Math.PI / 2; stripe.rotation.z = -0.4; stripe.position.set(-0.05, 0.24, 0); cat.add(stripe);
+  cat.position.set(0.55, 0.08, 1.3); cat.rotation.y = -0.8; catHouse.add(cat);
+  // 食盆（浅碗 + 猫粮）
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.14, 0.09, 12),
+    stdMat({ color: 0x4fc3f7, roughness: 0.5 }));
+  bowl.position.set(-1.1, 0.045, 1.0); bowl.castShadow = true; catHouse.add(bowl);
+  const kibble = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.03, 10),
+    stdMat({ color: 0x8d6e63, roughness: 1 }));
+  kibble.position.set(-1.1, 0.09, 1.0); catHouse.add(kibble);
+  catHouse.position.set(84, 0, 98);
+  catHouse.rotation.y = -Math.PI / 4;                      // 门朝西北（校内）
+  scene.add(catHouse);
+
+  // ---- 四驱车跑道拼块（playGroup 旁散落 5 块直道/弯道）----
+  const trackMat = stdMat({ color: 0x37474f, roughness: 0.6 });
+  const trackLaneMat = stdMat({ color: 0x90a4ae, roughness: 0.5 });
+  let trackSeed = 7;
+  const trackRnd = () => { trackSeed = (trackSeed * 1103515245 + 12345) & 0x7fffffff; return trackSeed / 0x7fffffff; };
+  const trackSpots = [[-8, 5], [-6.5, 6.5], [-9.5, 7], [-7, 8.5], [-10, 5.5]];
+  trackSpots.forEach(([tx, tz], i) => {
+    const piece = new THREE.Group();
+    const curve = i === 1 || i === 3;                      // 弯道 / 直道
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.12, curve ? 1.4 : 2.2), trackMat);
+    base.position.y = 0.06; base.castShadow = true; piece.add(base);
+    // 跑道凹槽（浅色条）
+    const lane = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.03, curve ? 1.0 : 1.9), trackLaneMat);
+    lane.position.y = 0.13; piece.add(lane);
+    // 两侧护栏细条
+    for (const gx of [-0.62, 0.62]) {
+      const rail2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, curve ? 1.3 : 2.1),
+        stdMat({ color: 0xffd54f, roughness: 0.6 }));
+      rail2.position.set(gx, 0.16, 0); piece.add(rail2);
+    }
+    piece.position.set(PLAY.cx + tx, 0, PLAY.cz + tz);
+    piece.rotation.y = trackRnd() * Math.PI;               // 随机朝向
+    scene.add(piece);
+  });
+}
+
 // 喷泉
 const fountainGroup = new THREE.Group();
 const fountainBase = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, 1.2, 24),
@@ -1489,6 +2024,7 @@ addRoadRect(-CITY_MAX, CITY_MAX, 170 - ROAD_W / 2, 170 + ROAD_W / 2);         //
 addRoadRect(-CITY_MAX, CITY_MAX, -170 - ROAD_W / 2, -170 + ROAD_W / 2);       // 外北
 addRoadRect(165 - ROAD_W / 2, 165 + ROAD_W / 2, -CITY_MAX, CITY_MAX);         // 外东
 addRoadRect(-165 - ROAD_W / 2, -165 + ROAD_W / 2, -CITY_MAX, CITY_MAX);       // 外西
+addRoadRect(ringX2 - ROAD_W / 2, ringX1 - ROAD_W / 2, WEST_GATE.z - 3, WEST_GATE.z + 3); // 西门引道（横穿西环路）
 
 function roadMesh(w, d, x, z, horizontal) {
   const tex = makeRoadTexture(horizontal);
@@ -1508,10 +2044,12 @@ roadMesh(CITY_MAX * 2, ROAD_W, 0, 170, true);
 roadMesh(CITY_MAX * 2, ROAD_W, 0, -170, true);
 roadMesh(ROAD_W, CITY_MAX * 2, 165, 0, false);
 roadMesh(ROAD_W, CITY_MAX * 2, -165, 0, false);
-// 校门前出校引道
-roadMesh(6, 18, 0, CAMPUS_HALF_Z + ROAD_W / 2, true);
+// 校门前出校引道（南门·机动车道，加宽至 10）
+roadMesh(10, 18, 0, CAMPUS_HALF_Z + ROAD_W / 2, true);
+// 西门（行人门）出校引道：横穿西环路
+roadMesh(18, 6, ringX2, WEST_GATE.z, false);
 
-// 斑马线（校门口横穿南环路）
+// 斑马线（校门口横穿南环路 + 西门口横穿西环路）
 function crosswalk(x, z, horizontal) {
   const cwMat = stdMat({ color: 0xf5f5f5, roughness: 0.8 });
   for (let i = 0; i < 6; i++) {
@@ -1523,6 +2061,92 @@ function crosswalk(x, z, horizontal) {
   }
 }
 crosswalk(0, ringZ1, true);
+crosswalk(ringX2, WEST_GATE.z, false);
+
+/* ------------------------------------------------------------
+   南门机动车化氛围：网状禁停线 / 导向箭头 / 即停即走标牌 / 减速带 / 排队车辆
+------------------------------------------------------------ */
+{
+  // 黄色网状禁停线（门内引道上）
+  const gridCv = document.createElement('canvas'); gridCv.width = 256; gridCv.height = 160;
+  const gx = gridCv.getContext('2d');
+  gx.clearRect(0, 0, 256, 160);
+  gx.strokeStyle = '#f9a825'; gx.lineWidth = 7;
+  for (let i = -160; i < 256; i += 32) {          // 斜向黄格网
+    gx.beginPath(); gx.moveTo(i, 0); gx.lineTo(i + 160, 160); gx.stroke();
+    gx.beginPath(); gx.moveTo(i + 160, 0); gx.lineTo(i, 160); gx.stroke();
+  }
+  const gridTex = new THREE.CanvasTexture(gridCv);
+  const grid = new THREE.Mesh(new THREE.PlaneGeometry(10, 6),
+    new THREE.MeshBasicMaterial({ map: gridTex, transparent: true, depthWrite: false }));
+  grid.rotation.x = -Math.PI / 2; grid.position.set(0, 0.055, 113);
+  scene.add(grid);
+
+  // 白色导向箭头（指向校门，Canvas）
+  const arrowCv = document.createElement('canvas'); arrowCv.width = 64; arrowCv.height = 128;
+  const ax = arrowCv.getContext('2d');
+  ax.fillStyle = '#ffffff';
+  ax.beginPath(); ax.moveTo(32, 0); ax.lineTo(56, 46); ax.lineTo(42, 46);
+  ax.lineTo(42, 128); ax.lineTo(22, 128); ax.lineTo(22, 46); ax.lineTo(8, 46); ax.closePath(); ax.fill();
+  const arrowTex = new THREE.CanvasTexture(arrowCv);
+  for (const az of [109, 121]) {
+    const arrow = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.2),
+      new THREE.MeshBasicMaterial({ map: arrowTex, transparent: true, depthWrite: false }));
+    arrow.rotation.x = -Math.PI / 2; arrow.rotation.z = Math.PI;   // 箭头朝向校门（-z）
+    arrow.position.set(az === 109 ? -2.5 : 2.5, 0.055, az);
+    scene.add(arrow);
+  }
+
+  // 「即停即走 · 禁止掉头」标牌 ×2（立柱 + Canvas 牌面）
+  const signCv = document.createElement('canvas'); signCv.width = 256; signCv.height = 256;
+  const sx = signCv.getContext('2d');
+  sx.fillStyle = '#1565c0'; sx.fillRect(0, 0, 256, 256);
+  sx.strokeStyle = '#ffffff'; sx.lineWidth = 10; sx.strokeRect(8, 8, 240, 240);
+  sx.fillStyle = '#ffffff'; sx.textAlign = 'center'; sx.textBaseline = 'middle';
+  sx.font = 'bold 52px "Microsoft YaHei", sans-serif';
+  sx.fillText('即停即走', 128, 78);
+  sx.fillText('禁止掉头', 128, 178);
+  const signTex = new THREE.CanvasTexture(signCv);
+  for (const sxc of [-6, 6]) {
+    const sg = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3, 8),
+      stdMat({ color: 0x90a4ae, metalness: 0.5, roughness: 0.4 }));
+    pole.position.y = 1.5; pole.castShadow = true; sg.add(pole);
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6),
+      new THREE.MeshStandardMaterial({ map: signTex, side: THREE.DoubleSide, roughness: 0.6 }));
+    board.position.y = 3.4; board.castShadow = true; sg.add(board);
+    sg.position.set(sxc, 0, 112);
+    scene.add(sg);
+  }
+
+  // 减速带 ×3（黄黑相间）
+  const bumpMatY = stdMat({ color: 0xf9a825, roughness: 0.8 });
+  const bumpMatB = stdMat({ color: 0x212121, roughness: 0.8 });
+  for (const bz of [108, 111, 114]) {
+    const bump = new THREE.Group();
+    for (let i = 0; i < 9; i++) {
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(1, 0.12, 0.5), i % 2 ? bumpMatB : bumpMatY);
+      seg.position.set(-4 + i, 0.06, 0); bump.add(seg);
+    }
+    bump.position.set(0, 0, bz);
+    scene.add(bump);
+  }
+
+  // 排队接送车辆 ×3（引道西侧排队，车头朝门）+ 一名已下车的小学生
+  for (let i = 0; i < 3; i++) {
+    const car = makeCar(0x546e7a + i * 0x10101);
+    car.position.set(-4.5, 0, 113 + i * 5);
+    car.rotation.y = Math.PI;                       // 车头朝校门（-z）
+    scene.add(car);
+  }
+  const dropKid = makeStudent({
+    skin: 0xf5cba0, hair: 0x212121, top: 0xff7043, bottom: 0x37474f, shoe: 0x212121,
+    ponytails: false,
+  });
+  dropKid.position.set(-2.5, 0, 114);
+  dropKid.rotation.y = Math.PI / 2;                 // 朝校内走
+  scene.add(dropKid);
+}
 
 // 城市建筑（避开校园区域与所有道路）
 const cityPalette = ['#78909c', '#90a4ae', '#b0bec5', '#607d8b', '#546e7a', '#cfd8dc', '#7986cb', '#9575cd', '#4db6ac', '#a1887f'];

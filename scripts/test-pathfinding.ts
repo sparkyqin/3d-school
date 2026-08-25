@@ -101,5 +101,16 @@ carveRect(-10, -9, -10, -9);
 p = findPath(-30, -15, 30, 15);
 check('开凿后仍可达', p !== null);
 
+// 8. 西门走廊（模拟 campus 真实阻挡：西墙分段留门洞 z∈[71,85]，格中心 74/78/82 畅通）
+blockRect(-90.5, -89.6, -110, 71);
+blockRect(-90.5, -89.6, 85, 110);
+p = findPath(0, 55, -95, 78);
+check('校园中央 → 西门外（放学家长动线）可达', p !== null);
+p = findPath(0, -20, -86, 78);
+check('主楼 → 西门内广场（夜间回家动线）可达', p !== null);
+// 走廊格中心 74/78/82 三列必须畅通（门洞未被新 collider 污染）
+check('西门走廊格中心畅通',
+  isOpen(pidx(-89.8, 74)) && isOpen(pidx(-89.8, 78)) && isOpen(pidx(-89.8, 82)));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

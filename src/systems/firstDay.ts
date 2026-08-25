@@ -42,8 +42,8 @@ export function createFirstDay(ctx: FirstDayContext) {
   const active = () => ctx.isAct1() && ctx.getDay() === 1;
 
   // ---- 3D 道具 ----------------------------------------------------------
-  // 签名卡桌（校门内西侧）：走近触发"签名卡入校"
-  const signDeskPos = new THREE.Vector3(-8, 0, 92);
+  // 签名卡桌（西门内广场遮阳伞下）：走近触发"签名卡入校"
+  const signDeskPos = new THREE.Vector3(-82, 0, 85);
   {
     const desk = new THREE.Group();
     const top = new THREE.Mesh(
@@ -151,7 +151,7 @@ export function createFirstDay(ctx: FirstDayContext) {
     goodbyeTimer = -1;
     ctx.fire('act1_goodbye');
     ctx.stats.mood = Math.max(0, ctx.stats.mood - 2);   // 离别的小情绪
-    ctx.speak('爸爸妈妈放学在校门口等你');
+    ctx.speak('爸爸妈妈放学在西门口等你');
   }
 
   // ---- 事件 3：剥虾 QTE（GDD 系统 D） ------------------------------------
@@ -243,7 +243,7 @@ export function createFirstDay(ctx: FirstDayContext) {
   // ---- 引导文案（交给 main 的 updatePrompt 显示） -------------------------
   function guideText(): string | null {
     if (!active()) return null;
-    if (!ctx.has('act1_signature')) return '开学第一天！去校门西侧的<b>签名桌 📝</b>报到';
+    if (!ctx.has('act1_signature')) return '开学第一天！去<b>西门 🚪</b>遮阳伞下的<b>签名桌 📝</b>报到';
     if (!ctx.has('act1_goodbye')) return null;   // 告别演出由 tryGoodbye 提示
     if (!ctx.has('act1_shrimp')) return '中午去<b>食堂 🍽</b>吃午饭（今天有剥虾挑战）';
     if (!ctx.has('act1_locker')) return '去<b>教室后墙</b>整理个人<b>储物柜 🗄</b>';

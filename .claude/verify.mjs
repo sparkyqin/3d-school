@@ -10,7 +10,7 @@ await c.send('Page.navigate', { url: 'about:blank' });
 await new Promise(r => setTimeout(r, 500));
 await c.emulateTouchDevice(900, 1300, 'Mozilla/5.0 (iPad; CPU OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1');
 await c.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-await c.send('Page.navigate', { url: 'http://127.0.0.1:4173/#debug' });
+await c.send('Page.navigate', { url: 'http://localhost:4173/#debug' });
 await new Promise(r => setTimeout(r, 5000));
 console.log('A1 touchUI:', await c.eval(`document.body.classList.contains('touch') && document.getElementById('touchUI').classList.contains('active') ? 'ACTIVE' : 'FAIL'`));
 
@@ -20,7 +20,7 @@ await c.send('Page.navigate', { url: 'about:blank' });
 await new Promise(r => setTimeout(r, 500));
 await c.emulateTouchDevice(1280, 800, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36');
 await c.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-await c.send('Page.navigate', { url: 'http://127.0.0.1:4173/#debug' });
+await c.send('Page.navigate', { url: 'http://localhost:4173/#debug' });
 await new Promise(r => setTimeout(r, 5000));
 console.log('B1 desktop-UA touch:', await c.eval(`JSON.stringify({
   maxTouchPoints: navigator.maxTouchPoints,
