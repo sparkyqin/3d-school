@@ -57,28 +57,79 @@ export function nearestOpenCell(x: number, z: number): number {
   return -1;
 }
 
+// ---------------------------------------------------------------------------
+// A* 实现
+// 性能：cost/prev 为模块级复用缓冲（3600 格 × 每格数字节，比逐次 new +
+// fill 便宜——repathAll 一次会连调 10+ 次）；open 表用二叉堆替代
+// "线性找最小 + splice" 的 O(n²) 写法，并加 closed 标记避免重复扩展。
+// ---------------------------------------------------------------------------
+const N = blocked.length;
+const cost = new Float32Array(N);      // 复用：起始格到该格的最小代价
+const prev = new Int32Array(N);        // 复用：回溯用前驱格
+const visitId = new Int32Array(N);     // 复用：本次调用标记（免整体 fill）
+const inClosed = new Uint8Array(N);    // 复用：已出堆扩展（closed）标记
+let runId = 0;                         // 每次 findPath 自增，隔离上次调用的旧数据
+
+// 二叉堆（存格子下标，按 cost 升序）。堆内可能短暂存在同格多条目，
+// 出堆时用 inClosed 跳过过期条目即可，无需实现 decrease-key。
+const heap: number[] = [];
+function heapPush(i: number) {
+  heap.push(i);
+  let c = heap.length - 1;
+  while (c > 0) {
+    const p = (c - 1) >> 1;
+    if (cost[heap[p]] <= cost[heap[c]]) break;
+    [heap[p], heap[c]] = [heap[c], heap[p]];
+    c = p;
+  }
+}
+function heapPop(): number {
+  const top = heap[0];
+  const last = heap.pop()!;
+  if (heap.length) {
+    heap[0] = last;
+    let p = 0;
+    for (;;) {
+      const l = p * 2 + 1, r = l + 1;
+      let m = p;
+      if (l < heap.length && cost[heap[l]] < cost[heap[m]]) m = l;
+      if (r < heap.length && cost[heap[r]] < cost[heap[m]]) m = r;
+      if (m === p) break;
+      [heap[p], heap[m]] = [heap[m], heap[p]];
+      p = m;
+    }
+  }
+  return top;
+}
+
 export function findPath(x0: number, z0: number, x1: number, z1: number): THREE.Vector3[] | null {
   const s = pidx(x0, z0), g = pidx(x1, z1);
   if (s < 0 || g < 0) return null;
   if (s === g) return [new THREE.Vector3(x1, 0, z1)];
   if (blocked[g]) return null;
-  const cost = new Float32Array(blocked.length).fill(Infinity);
-  const prev = new Int32Array(blocked.length).fill(-2);
-  const open = [s]; cost[s] = 0; prev[s] = -1;
+  // 复用缓冲就位：visitId !== runId 的格视为"本次未探索"（cost 无效）
+  runId++;
+  cost[s] = 0; prev[s] = -1; visitId[s] = runId; inClosed[s] = 0;
+  heap.length = 0; heapPush(s);
   let found = false;
-  while (open.length) {
-    let bi = 0;
-    for (let i = 1; i < open.length; i++) if (cost[open[i]] < cost[open[bi]]) bi = i;
-    const cur = open.splice(bi, 1)[0];
+  while (heap.length) {
+    const cur = heapPop();
+    if (inClosed[cur]) continue;            // 过期堆条目：已用更小代价扩展过
+    inClosed[cur] = 1;
     if (cur === g) { found = true; break; }
     const cx = cur % PCOLS, cz = Math.floor(cur / PCOLS);
-    for (const [dx, dz] of DR) {
+    for (let di = 0; di < DR.length; di++) {
+      const dx = DR[di][0], dz = DR[di][1];
       const nx = cx + dx, nz = cz + dz;
       if (nx < 0 || nx >= PCOLS || nz < 0 || nz >= PCOLS) continue;
       const ni = nz * PCOLS + nx;
       if (blocked[ni]) continue;
       const nc = cost[cur] + (dx && dz ? 1.414 : 1);
-      if (nc < cost[ni]) { cost[ni] = nc; prev[ni] = cur; open.push(ni); }
+      // 首次到达，或以更小代价再次到达 →（重）入堆并刷新前驱
+      if (visitId[ni] !== runId || !inClosed[ni] && nc < cost[ni] - 1e-6) {
+        cost[ni] = nc; prev[ni] = cur; visitId[ni] = runId; inClosed[ni] = 0;
+        heapPush(ni);
+      }
     }
   }
   if (!found) return null;

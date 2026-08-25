@@ -29,6 +29,11 @@ import { createTyping } from './systems/typing';
 import { createReading } from './systems/reading';
 import { createTrip } from './systems/trip';
 import { createAliveSystem } from './npc/alive';
+import { createScheduler } from './npc/scheduler';
+import { SIT_Y } from './world/sitConst';
+import { createHud } from './ui/hud';
+import { createInput } from './ui/input';
+import { createCameraCtl, CAM_DIST, CAM_HEIGHT } from './ui/camera';
 import { createFinale } from './systems/finale';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -234,13 +239,8 @@ npcDefs.forEach(def => { friendships[def.name] = 0; });
 friendships['张老师'] = 0;   // 老师也可聊天交友（阶段3：王老师→张老师）
 friendships['周大爷'] = 0;  // 门卫周大爷（常驻西门传达室前）
 
-// 老师当前所处位置（讲台/办公室/家），用于聊天时的朝向与提示
+// 老师当前所处位置（讲台/办公室/家）：状态已移入 npc/scheduler.ts
 // （聊天 UI 已抽取到 ui/chat.ts，teacherChat 通过 chat.teacherChat 访问）
-let teacherMode = 'hidden';
-// 老师作息状态机：hidden / podium / office / gone + 行走路径
-let teacherScheduleMode = 'hidden';
-let teacherPath: THREE.Vector3[] = [];
-let teacherArriveMode = '';
 
 // 学习答题关卡已抽取到 ui/quiz.ts（quiz 实例在下方统一创建）
 // 家长修改指南（升难度/加题目）见 src/quiz/quizBank.ts 顶部注释
@@ -250,54 +250,7 @@ function freeTime() {
   const t = currentPeriod.type;
   return t === 'break' || t === 'activity' || t === 'after' || t === 'night';
 }
-function updateFriendFollow(dt) {
-  // 玩家不在校园自由活动时，好友不贴身跟随（以免穿墙 / 追到校外 / 追进家里 / 追进室内活动）
-  if (commute.atHome || commute.rideActive || stateLock || currentRooftop || currentFloorBuilding) return;
-  npcs.forEach(st => {
-    if (!st.following || st.wentHome) return;
-    // 有明确作息时好友回到自己的位置；正被调度赶路（有路径）时不跟随
-    if (!freeTime() || st.path.length) return;
-    const dx = girl.position.x - st.group.position.x;
-    const dz = girl.position.z - st.group.position.z;
-    const dist = Math.hypot(dx, dz);
-    // 跟随距离保持在3-5米
-    if (dist > 5) {
-      const speed = st.speed * 0.8;
-      st.group.position.x += (dx / dist) * speed * dt;
-      st.group.position.z += (dz / dist) * speed * dt;
-      st.group.position.y = 0;
-      st.group.rotation.y = Math.atan2(dx, dz);
-      st.walkPhase += dt * 7;
-      st.state = 'walk';
-      // 走路动画
-      const ud = st.group.userData;
-      const s = Math.sin(st.walkPhase);
-      ud.legL.rotation.x = s * 0.5;
-      ud.legR.rotation.x = -s * 0.5;
-      ud.armL.rotation.x = -s * 0.4;
-      ud.armR.rotation.x = s * 0.4;
-    } else if (dist < 3) {
-      // 太近了，停下
-      st.state = 'idle';
-      st.group.rotation.y = Math.atan2(dx, dz);
-      st.group.position.y = 0;
-      const ud = st.group.userData;
-      ud.legL.rotation.x *= 0.8;
-      ud.legR.rotation.x *= 0.8;
-      ud.armL.rotation.x *= 0.8;
-      ud.armR.rotation.x *= 0.8;
-    } else {
-      // 在合适距离，面向玩家但不动
-      st.group.rotation.y = Math.atan2(dx, dz);
-      st.state = 'idle';
-      const ud = st.group.userData;
-      ud.legL.rotation.x *= 0.8;
-      ud.legR.rotation.x *= 0.8;
-      ud.armL.rotation.x *= 0.8;
-      ud.armR.rotation.x *= 0.8;
-    }
-  });
-}
+// updateFriendFollow 已抽取到 npc/scheduler.ts（sched.updateFriendFollow）
 
 // 好友 UI 已抽取到 ui/chat.ts（chat.updateFriendsUI）
 /* ============================================================
@@ -312,42 +265,9 @@ const alive = createAliveSystem({
   isFreeTime: () => freeTime(),
   findPath,
 });
-// 加载时先让所有人去教室（早读）
-function repathAll() {
-  npcs.forEach(st => {
-    st.zoneKey = currentPeriod.type;
-    routeStudent(st, currentPeriod.type);
-  });
-}
-function routeStudent(st, type) {
-  // 如果NPC之前回家了，现在要让他们回来
-  if (st.wentHome && type !== 'night') {
-    st.wentHome = false;
-    st.group.visible = true;
-  }
-
-  let target, arrive;
-  if (type === 'class' || type === 'read') { target = st.desk; arrive = 'sit'; }
-  else if (type === 'lunch') { target = st.lunch; arrive = 'sit'; }
-  else if (type === 'exercise') { target = exerciseSpots[st.idx % exerciseSpots.length]; arrive = 'idle'; }
-  else if (type === 'after') { target = st.break; arrive = 'idle'; }
-  else if (type === 'night') {
-    // 晚上回家：走到校门然后消失
-    target = new THREE.Vector3(0, 0, GATE_Z - 5);
-    arrive = 'goHome';
-  }
-  else { target = st.break; arrive = 'idle'; }
-  const path = findPath(st.group.position.x, st.group.position.z, target.x, target.z);
-  // 找不到路径时不要摆出走路姿势原地踏步，直接进入到达状态
-  if (path && path.length) { st.path = path; st.state = 'walk'; }
-  else {
-    st.path = [];
-    st.state = arrive;
-    // 夜间回家找不到路 → 直接视作已回家（避免滞留校园还追着玩家）
-    if (arrive === 'goHome') { st.wentHome = true; st.group.visible = false; }
-  }
-  st.arrive = arrive;
-}
+// 加载时先让所有人去教室（早读）—— routeStudent/routeStudentAll 已抽取到 npc/scheduler.ts
+// （scheduler 实例在下方 chat 创建后统一创建，通过 getter 惰性取 chat/commute 状态）
+function repathAll() { sched.routeStudentAll(); }
 
 /* ============================================================
    交互点 + 状态机 + 属性
@@ -567,7 +487,7 @@ function tryInteract() {
   // 在家场景：优先响应家内设施
   if (commute.atHome) {
     for (const it of homeInteractables) {
-      const r = IS_TOUCH ? it.radius * 1.5 : it.radius;
+      const r = isTouch() ? it.radius * 1.5 : it.radius;
       if (girl.position.distanceTo(it.pos) < r) { enterState(it.state, it); return; }
     }
     return;
@@ -586,7 +506,7 @@ function tryInteract() {
   }
 
   for (const it of interactables) {
-    const r = IS_TOUCH ? it.radius * 1.5 : it.radius;
+    const r = isTouch() ? it.radius * 1.5 : it.radius;
     if (girl.position.distanceTo(it.pos) < r) {
       // 黑板（教室后墙）：进入第二幕后可编排黑板报（GDD 第二幕核心活动）
       if (it.state === 'blackboard') {
@@ -669,70 +589,22 @@ function startFade(action) {
 // 食堂点餐系统已抽取到 systems/canteenMenu.ts（canteen 实例在下方统一创建）
 // 电梯系统已抽取到 systems/elevator.ts（elev 实例在下方统一创建）
 
-// HUD
-const periodEl = document.getElementById('period');
-const clockEl = document.getElementById('clock');
-const dayEl = document.getElementById('day');
-const gradesBar = document.getElementById('st-grades');
-const energyBar = document.getElementById('st-energy');
-const moodBar = document.getElementById('st-mood');
-const knowBar = document.getElementById('st-know');
-const vGrades = document.getElementById('v-grades') as HTMLElement;
-const vEnergy = document.getElementById('v-energy') as HTMLElement;
-const vMood = document.getElementById('v-mood') as HTMLElement;
-const vKnow = document.getElementById('v-know') as HTMLElement;
-const bballEl = document.getElementById('bball');
-const bballScoreEl = document.getElementById('bball-score') as HTMLElement;
-const resFlowersEl = document.getElementById('res-flowers') as HTMLElement;
-const resStickersEl = document.getElementById('res-stickers') as HTMLElement;
-const resCardsEl = document.getElementById('res-cards') as HTMLElement;
+// HUD —— 已抽取到 ui/hud.ts（时段/时钟/属性条/资源/篮球/快进/大课间倒计时）
+const hud = createHud({
+  stats, res,
+  getPeriod: () => currentPeriod,
+  getDayTime: () => dayTime,
+  getDayCount: () => dayCount,
+  getHour: () => hourNow(dayTime),
+  getFastForward: () => fastForward,
+  getBigBreak: () => ({ active: bigBreakActive, left: bigBreakLeft }),
+  getBball: () => bball,
+  getActTitle: () => actOf(dayCount).title,
+  getWeek: () => weekOf(dayCount),
+});
+const { updateStateUI, updateStatsUI, updateBballHUD, updateFFUI, updateNodeTimerUI } = hud;
 const fadeEl = document.getElementById('fade');
-const ffIndEl = document.getElementById('ff-ind');
 const nodeTimerEl = document.getElementById('node-timer') as HTMLElement;
-function updateFFUI() {
-  if (ffIndEl) ffIndEl.style.display = fastForward ? 'block' : 'none';
-}
-// 大课间倒计时（mm:ss），最后 60 秒变红提醒
-function updateNodeTimerUI() {
-  if (!nodeTimerEl || !bigBreakActive) return;
-  const s = Math.max(0, Math.ceil(bigBreakLeft));
-  const mm = String(Math.floor(s / 60)).padStart(2, '0');
-  const ss = String(s % 60).padStart(2, '0');
-  nodeTimerEl.querySelector('b').textContent = mm + ':' + ss;
-  nodeTimerEl.style.background = s <= 60 ? 'rgba(239,68,68,0.95)' : 'rgba(64,158,255,0.92)';
-}
-
-function updateStateUI() {
-  periodEl.textContent = currentPeriod.name;
-  const h = hourNow(dayTime);
-  const hh = String(Math.floor(h)).padStart(2, '0');
-  const mm = String(Math.floor((h % 1) * 60)).padStart(2, '0');
-  clockEl.textContent = hh + ':' + mm;
-  // 剧情幕（GDD 四幕：周数推进）
-  const act = actOf(dayCount);
-  dayEl.textContent = '第' + dayCount + '天 · 第' + weekOf(dayCount) + '周「' + act.title + '」';
-  updateFFUI();
-}
-function updateStatsUI() {
-  gradesBar.style.width = stats.grades + '%';
-  energyBar.style.width = stats.energy + '%';
-  moodBar.style.width = stats.mood + '%';
-  knowBar.style.width = stats.knowledge + '%';
-  vGrades.textContent = String(Math.round(stats.grades));
-  vEnergy.textContent = String(Math.round(stats.energy));
-  vMood.textContent = String(Math.round(stats.mood));
-  vKnow.textContent = String(Math.round(stats.knowledge));
-  // 资源经济 HUD（GDD：小红花/赞赏贴纸/成长卡牌）
-  if (resFlowersEl) {
-    resFlowersEl.textContent = String(res.flowers);
-    resStickersEl.textContent = String(res.stickers);
-    resCardsEl.textContent = String(res.cards);
-  }
-}
-function updateBballHUD() {
-  bballEl.style.display = bball.active ? 'block' : 'none';
-  bballScoreEl.textContent = String(bball.score);
-}
 
 /* ============================================================
    存档（localStorage）：自动保存 + 启动读档
@@ -770,7 +642,7 @@ const { bball, ballMat, shootBall, removeBall, updateBall } = createBasketball({
 const quiz = createQuiz({
   stats,
   getPeriod: () => currentPeriod,
-  isTouch: () => IS_TOUCH,
+  isTouch: () => isTouch(),
   onUpdate: updateStatsUI,
   onClose: () => showLockHint(!isLockedNow()),
   // 一轮答题全对：课堂表现 → 小红花（GDD 资源经济）
@@ -788,7 +660,7 @@ const suya = createSuya({
   getFri: () => friendships['苏雅'] || 0,
   addFri: (v) => { friendships['苏雅'] = Math.max(0, Math.min(100, (friendships['苏雅'] || 0) + v)); },
   speak: (t) => speakText(t),
-  isTouch: () => IS_TOUCH,
+  isTouch: () => isTouch(),
   awardSticker: (n) => { res.stickers += n; updateStatsUI(); },
 });
 
@@ -800,7 +672,7 @@ const jobs = createJobs({
   getAct: () => actOf(dayCount).id,
   onReward() { res.flowers++; stats.mood += 8; clampStats(); updateStatsUI(); },
   speak: (t) => speakText(t),
-  isTouch: () => IS_TOUCH,
+  isTouch: () => isTouch(),
 });
 
 // 电脑房打写小游戏（阶段4，GDD §4）：实验楼内，点选字母键盘拼音打写
@@ -812,7 +684,7 @@ const typing = createTyping({
   addSticker: (n) => { res.stickers += n; updateStatsUI(); },
   addKnowledge: (n) => { stats.knowledge = Math.max(0, Math.min(100, stats.knowledge + n)); updateStatsUI(); },
   speak: (t) => speakText(t),
-  isTouch: () => IS_TOUCH,
+  isTouch: () => isTouch(),
 });
 
 // 阅读卡牌收集（阶段4，GDD 资源经济"成长卡牌"）：
@@ -824,7 +696,7 @@ const reading = createReading({
   addCards: (n) => { res.cards += n; updateStatsUI(); },
   addKnowledge: (n) => { stats.knowledge = Math.max(0, Math.min(100, stats.knowledge + n)); updateStatsUI(); },
   speak: (t) => speakText(t),
-  isTouch: () => IS_TOUCH,
+  isTouch: () => isTouch(),
 });
 
 // 生态农场研学副本（阶段5，GDD §4 第三幕）：西南空地的农场，
@@ -837,7 +709,7 @@ const trip = createTrip({
   addSticker: (n) => { res.stickers += n; updateStatsUI(); },
   addKnowledge: (n) => { stats.knowledge = Math.max(0, Math.min(100, stats.knowledge + n)); updateStatsUI(); },
   speak: (t) => speakText(t),
-  isTouch: () => IS_TOUCH,
+  isTouch: () => isTouch(),
 });
 
 // 舞台剧终局（阶段5，GDD §4 第四幕）：西北汇演舞台。
@@ -850,13 +722,13 @@ const finale = createFinale({
   getSuyaFri: () => friendships['苏雅'] || 0,
   onDone() { res.flowers++; stats.mood += 10; clampStats(); updateStatsUI(); },
   speak: (t) => speakText(t),
-  isTouch: () => IS_TOUCH,
+  isTouch: () => isTouch(),
 });
 
 const chat = createChat({
   npcs, girl, friendships, stats,
   getTeacherNPC: () => teacherNPC,
-  getTeacherMode: () => teacherMode,
+  getTeacherMode: () => sched.teacherMode,
   getGatekeeper: () => gatekeeperNPC,
   onUpdate: updateStatsUI,
   onLockHint: () => showLockHint(!isLockedNow()),
@@ -873,6 +745,30 @@ const chat = createChat({
     }
   },
 });
+
+/* ============================================================
+   NPC/老师/门卫调度 —— 已抽取到 npc/scheduler.ts
+   （routeStudent / updateNPCs / updateFriendFollow / updateTeacher / updateGatekeeper）
+============================================================ */
+const sched = createScheduler({
+  npcs, girl,
+  findPath,
+  exerciseSpots,
+  getPeriodType: () => currentPeriod.type,
+  getPeriodSubject: () => (currentPeriod as any).subject,
+  freeTime: () => freeTime(),
+  isChatActive: () => chat.active,
+  getChatNpc: () => chat.npc,
+  getTeacherChat: () => chat.teacherChat,
+  getGatekeeperChat: () => chat.gatekeeperChat,
+  teacherNPC, gatekeeperNPC, subjectBoard, drawSubjectBoard,
+  getSubjectLabel: (s) => SUBJECT_LABEL[s],
+  atHomeOrRiding: () => commute.atHome || commute.rideActive || commute.pickupWalkHome,
+  onRooftopOrFloor: () => !!(currentRooftop || currentFloorBuilding),
+  isStateLock: () => stateLock,
+  onReroute: () => alive.onReroute(),
+});
+const { routeStudent, routeStudentAll, updateNPCs, updateFriendFollow, updateTeacher, updateGatekeeper } = sched;
 
 const elev = createElevator({
   accessibleBuildings, girl,
@@ -929,10 +825,7 @@ const commute = createCommute({
     floorLevel = 0; currentRooftop = null; currentFloorBuilding = null; elev.floor = 1;
     yaw = 0; camYaw = 0; camPitch = -0.35;
     npcs.forEach(st => { st.wentHome = false; st.group.visible = true; st.path = []; st.state = 'idle'; });
-    if (teacherNPC) {
-      teacherNPC.position.copy(teacherPodiumPos);
-      teacherNPC.visible = true; teacherMode = 'podium'; teacherScheduleMode = 'podium'; teacherPath = [];
-    }
+    sched.teacherNewDay();
     currentPeriod = periodAt(hourNow(dayTime));
     routeStudentAll(); clampStats(); updateStatsUI(); updateStateUI();
   },
@@ -1003,258 +896,54 @@ const blackboard = createBlackboard({
     clampStats(); updateStatsUI();
   },
   speak: (t) => speakText(t),
-  isTouch: () => IS_TOUCH,
+  isTouch: () => isTouch(),
 });
 
 /* ============================================================
-   输入控制
+   输入控制 —— 已抽取到 ui/input.ts（键盘 / Pointer Lock / 触屏摇杆+点地行走）
 ============================================================ */
-const keys = {};
-window.addEventListener('keydown', e => {
-  keys[e.code] = true;
-  if (e.code === 'KeyE') tryInteract();
-  if (e.code === 'KeyQ') { fastForward = !fastForward; updateFFUI(); }
-  if (e.code === 'KeyR') resetGirl();
-  // Tab 开关节点课表（阻止焦点跳到地址栏/按钮）
-  if (e.code === 'Tab') { e.preventDefault(); timetable.toggle(); }
-  if (e.code === 'Escape' && chat.active) chat.closeChat();
-  if (e.code === 'Escape' && readingBook) closeBookUI();
-  if (e.code === 'Escape' && elev.active) elev.close();
-  if (e.code === 'Escape' && commute.pickupActive) commute.closePickupUI();
-  if (e.code === 'Escape' && canteen.menuActive) canteen.closeMenu();
-  if (e.code === 'Escape' && firstDay.uiActive) firstDay.closePanel();
-  if (e.code === 'Escape' && blackboard.active) blackboard.close();
-  if (e.code === 'Escape' && suya.active) suya.close();
-  if (e.code === 'Escape' && jobs.active) jobs.close();
-  if (e.code === 'Escape' && typing.active) typing.close();
-  if (e.code === 'Escape' && trip.active) trip.close();
-  if (e.code === 'Escape' && finale.active) finale.close();
-  if (e.code === 'Escape' && reading.active) reading.close();
-  if (e.code === 'Escape' && reading.albumActive) reading.closeAlbum();
-  // 打写面板打开时，字母键直接转发给小游戏（拦截移动键副作用）
-  if (typing.active) typing.typeKey(e);
-  if (e.code === 'Escape' && quiz.state.active) quiz.handleInteract();
-  if (e.code === 'Space' && bball.active) shootBall();
+const input = createInput({
+  domElement: renderer.domElement as HTMLCanvasElement,
+  camera, ground, girl,
+  getCamYaw: () => camYaw,
+  setCamYaw: (v) => { camYaw = v; },
+  getCamPitch: () => camPitch,
+  setCamPitch: (v) => { camPitch = v; },
+  isStateLock: () => stateLock,
+  isAnyPanelOpen: () => !!(quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0 || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active),
+  atHome: () => commute.atHome,
+  onInteract: () => tryInteract(),
+  onJumpOrShoot: () => { if (bball.active) shootBall(); else if (onGround) { yVel = 9; onGround = false; } },
+  onToggleFF: () => { fastForward = !fastForward; updateFFUI(); },
+  onToggleTimetable: () => timetable.toggle(),
+  onReset: () => resetGirl(),
+  onEscapes: () => {
+    if (chat.active) chat.closeChat();
+    if (readingBook) closeBookUI();
+    if (elev.active) elev.close();
+    if (commute.pickupActive) commute.closePickupUI();
+    if (canteen.menuActive) canteen.closeMenu();
+    if (firstDay.uiActive) firstDay.closePanel();
+    if (blackboard.active) blackboard.close();
+    if (suya.active) suya.close();
+    if (jobs.active) jobs.close();
+    if (typing.active) typing.close();
+    if (trip.active) trip.close();
+    if (finale.active) finale.close();
+    if (reading.active) reading.close();
+    if (reading.albumActive) reading.closeAlbum();
+    if (quiz.state.active) quiz.handleInteract();
+  },
+  onTypingKey: (e) => { if (typing.active && e.code !== 'Escape') typing.typeKey(e); },
 });
-window.addEventListener('keyup', e => { keys[e.code] = false; });
-// 触屏设备检测（提前声明，供 Pointer Lock 分支判断）
-// 主指针判定：平板/手机是 coarse（粗指针），带触摸屏的 PC 笔鼠标是 fine——
-// 后者应走 Pointer Lock 鼠标模式，而不是触屏摇杆 UI。
-// 兜底：设备被误判为鼠标模式后若真的收到触摸事件，运行时切换成触屏 UI。
-let IS_TOUCH = (
-  (navigator.maxTouchPoints > 0) &&
-  window.matchMedia && window.matchMedia('(pointer: coarse)').matches
-);
-renderer.domElement.addEventListener('mousedown', () => {
-  if (!IS_TOUCH && bball.active && isLockedNow()) shootBall();
-});
-
-// 兜底：误判为鼠标模式的真平板上，用户第一次触摸时切换到触屏 UI
-if (!IS_TOUCH && navigator.maxTouchPoints > 0) {
-  window.addEventListener('touchstart', function switchToTouch() {
-    IS_TOUCH = true;
-    window.removeEventListener('touchstart', switchToTouch);
-    if (document.pointerLockElement) document.exitPointerLock();
-    document.body.classList.add('touch');
-    touchUI.classList.add('active');
-    startPortraitHint();
-    showLockHint(false);
-    promptEl.innerHTML = fitPrompt(promptEl.innerHTML);
-  }, { passive: true });
-}
-
-// Pointer Lock + 鼠标视角（手动实现，避免第三方控件混用导致相机失控旋转）
-const lockhint = document.getElementById('lockhint');
-const crosshairEl = document.getElementById('crosshair');
-function showLockHint(show) { lockhint.style.display = show ? 'block' : 'none'; crosshairEl.style.display = show ? 'block' : 'none'; }
-showLockHint(!IS_TOUCH);
-
-const isLockedNow = () => IS_TOUCH || document.pointerLockElement === renderer.domElement;
-
-// 坐姿高度：角色模型臀位约在局部 y≈1.2（inner 抬高 0.53 后），凳面高 0.45 → 身体下沉 ≈0.75
-const SIT_Y = 0.75;
-renderer.domElement.addEventListener('click', () => {
-  if (IS_TOUCH || isLockedNow()) return;
-  const p = renderer.domElement.requestPointerLock();
-  if (p && typeof p.catch === 'function') p.catch(() => {});
-});
-document.addEventListener('pointerlockchange', () => {
-  showLockHint(!isLockedNow() && !chat.active);
-});
-
-const MOUSE_SENS = 0.0022;
-document.addEventListener('mousemove', e => {
-  if (!isLockedNow()) return;
-  camYaw -= e.movementX * MOUSE_SENS;
-  camPitch -= e.movementY * MOUSE_SENS;
-  camPitch = Math.max(-1.25, Math.min(1.25, camPitch));
-});
-
-/* ============================================================
-   触屏控制（Pad / 手机）
-   左侧虚拟摇杆移动，右侧拖拽转视角，屏幕按钮执行操作
-============================================================ */
-const touchUI = document.getElementById('touchUI');
-if (IS_TOUCH) {
-  document.body.classList.add('touch');
-  touchUI.classList.add('active');
-}
-// 竖屏提示：触屏 + 竖屏 + 窄屏时显示“建议横屏”遮罩，可关闭后本次会话不再弹
-// （宽幅平板竖屏 / PC 竖屏窗口不受影响；阈值与 560px 媒体查询保持一致）
-const rotateHintEl = document.getElementById('rotateHint');
-const rotateDismissEl = document.getElementById('rotateDismiss');
-let rotateHintDismissed = false;
-let rotateHintStarted = false;
-function updatePortraitHint() {
-  const narrowPortrait = window.innerHeight > window.innerWidth && Math.min(window.innerWidth, window.innerHeight) <= 560;
-  const show = IS_TOUCH && narrowPortrait && !rotateHintDismissed;
-  document.body.classList.toggle('portrait-narrow', show);
-  rotateHintEl.style.display = show ? 'flex' : 'none';
-}
-function startPortraitHint() {
-  if (rotateHintStarted) return;
-  rotateHintStarted = true;
-  updatePortraitHint();
-  window.addEventListener('resize', updatePortraitHint);
-  window.addEventListener('orientationchange', updatePortraitHint);
-  rotateDismissEl.addEventListener('click', () => {
-    rotateHintDismissed = true;
-    updatePortraitHint();
-  });
-}
-if (IS_TOUCH) startPortraitHint();
-
-// 触屏提示文案：把“按 E”替换成“点 交互”
-const ACT_HINT = IS_TOUCH ? '点 <b>交互</b>' : '按 <b>E</b>';
-// split/join 代替 replaceAll：旧版 Safari（<13.1，老 iPad / 部分内置浏览器常见）没有 replaceAll
-function fitPrompt(s) { return IS_TOUCH ? s.split('按 <b>E</b>').join(ACT_HINT) : s; }
-
-// 虚拟摇杆：把摇杆位移映射成 (fwd, strafe)，范围 [-1,1]
-const joyBaseEl = document.getElementById('joyBase');
-const joyKnobEl = document.getElementById('joyKnob');
-const joyState = { active: false, id: null, cx: 0, cy: 0, dx: 0, dy: 0 };
-const JOY_R = 52; // 摇杆最大半径
-const touchMove = { fwd: 0, strafe: 0 };   // 输出到移动逻辑
-let touchRun = false;                       // 摇杆推满 → 跑步
-
-function joyReset() {
-  joyState.active = false; joyState.id = null;
-  joyKnobEl.style.transform = 'translate(-50%, -50%)';
-  touchMove.fwd = 0; touchMove.strafe = 0; touchRun = false;
-}
-joyBaseEl.addEventListener('touchstart', e => {
-  e.preventDefault(); e.stopPropagation();
-  if (joyState.active) return;
-  const t = e.changedTouches[0];
-  const r = joyBaseEl.getBoundingClientRect();
-  joyState.active = true; joyState.id = t.identifier;
-  joyState.cx = r.left + r.width / 2; joyState.cy = r.top + r.height / 2;
-}, { passive: false });
-document.addEventListener('touchmove', e => {
-  for (const t of e.changedTouches) {
-    if (!joyState.active || t.identifier !== joyState.id) continue;
-    let dx = t.clientX - joyState.cx;
-    let dy = t.clientY - joyState.cy;
-    const len = Math.hypot(dx, dy);
-    if (len > JOY_R) { dx = dx / len * JOY_R; dy = dy / len * JOY_R; }
-    joyState.dx = dx; joyState.dy = dy;
-    // 摇杆向上（负 dy）→ 前进
-    touchMove.fwd = -dy / JOY_R;
-    touchMove.strafe = dx / JOY_R;
-    touchRun = len > JOY_R * 0.92;
-    joyKnobEl.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
-    break;
-  }
-}, { passive: false });
-joyBaseEl.addEventListener('touchend', e => {
-  for (const t of e.changedTouches) if (t.identifier === joyState.id) joyReset();
-});
-joyBaseEl.addEventListener('touchcancel', joyReset);
-
-// 右侧拖拽转视角（替代鼠标 Pointer Lock）；轻点地面 = 走到那里
-const lookZoneEl = document.getElementById('lookZone');
-const lookState = { active: false, id: null, lx: 0, ly: 0, sx: 0, sy: 0, moved: false };
-const LOOK_SENS = 0.0042;
-const TAP_SLOP = 14; // 位移超过该值视为拖拽而非轻点
-lookZoneEl.addEventListener('touchstart', e => {
-  e.preventDefault(); e.stopPropagation();
-  if (lookState.active) return;
-  const t = e.changedTouches[0];
-  lookState.active = true; lookState.id = t.identifier;
-  lookState.lx = t.clientX; lookState.ly = t.clientY;
-  lookState.sx = t.clientX; lookState.sy = t.clientY;
-  lookState.moved = false;
-}, { passive: false });
-document.addEventListener('touchmove', e => {
-  for (const t of e.changedTouches) {
-    if (!lookState.active || t.identifier !== lookState.id) continue;
-    const dx = t.clientX - lookState.lx;
-    const dy = t.clientY - lookState.ly;
-    if (Math.abs(t.clientX - lookState.sx) + Math.abs(t.clientY - lookState.sy) > TAP_SLOP) lookState.moved = true;
-    if (lookState.moved) {
-      lookState.lx = t.clientX; lookState.ly = t.clientY;
-      camYaw -= dx * LOOK_SENS;
-      camPitch -= dy * LOOK_SENS;
-      camPitch = Math.max(-1.25, Math.min(1.25, camPitch));
-    }
-    break;
-  }
-}, { passive: false });
-lookZoneEl.addEventListener('touchend', e => {
-  for (const t of e.changedTouches) {
-    if (t.identifier === lookState.id) {
-      if (!lookState.moved) tapMove(t.clientX, t.clientY);
-      lookState.active = false;
-    }
-  }
-});
-lookZoneEl.addEventListener('touchcancel', () => { lookState.active = false; });
-
-// 点地行走：把屏幕轻点换算到地面坐标，用寻路走过去
-const tapRay = new THREE.Raycaster();
-const tapNdc = new THREE.Vector2();
-function tapMove(cx, cy) {
-  if (stateLock || quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0 || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active) return;
-  if (girl.userData.path) return;
-  const rect = renderer.domElement.getBoundingClientRect();
-  tapNdc.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
-  tapRay.setFromCamera(tapNdc, camera);
-  const hits = tapRay.intersectObject(ground, false);
-  if (!hits.length) return;
-  const p = hits[0].point;
-  // 在家：家在寻路网格(-120..120)之外，A* 不可用，直接走到点击点（HOME 边界夹住不会穿墙）
-  if (commute.atHome) {
-    girl.userData.path = [new THREE.Vector3(p.x, 0, p.z)];
-    girl.userData.tapArrive = true;
-    return;
-  }
-  let goal = pidx(p.x, p.z);
-  if (!isOpen(goal)) {
-    goal = nearestOpenCell(p.x, p.z);
-    if (goal < 0) return;
-  }
-  const path = findPath(girl.position.x, girl.position.z, pcx(goal), pcz(goal));
-  if (!path) return;
-  girl.userData.path = path;
-  girl.userData.tapArrive = true;
-}
-
-// 屏幕操作按钮
-const tBtnInteract = document.getElementById('tBtnInteract');
-const tBtnJump = document.getElementById('tBtnJump');
-const tBtnFF = document.getElementById('tBtnFF');
-const tBtnReset = document.getElementById('tBtnReset');
-tBtnInteract.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); tryInteract(); }, { passive: false });
-tBtnInteract.addEventListener('click', e => { e.preventDefault(); tryInteract(); });
-tBtnJump.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); if (bball.active) shootBall(); else if (onGround) { yVel = 9; onGround = false; } }, { passive: false });
-tBtnJump.addEventListener('click', e => { e.preventDefault(); if (bball.active) shootBall(); else if (onGround) { yVel = 9; onGround = false; } });
-tBtnFF.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); fastForward = !fastForward; updateFFUI(); }, { passive: false });
-tBtnFF.addEventListener('click', e => { e.preventDefault(); fastForward = !fastForward; updateFFUI(); });
-const tBtnTT = document.getElementById('tBtnTT');
-tBtnTT.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); timetable.toggle(); }, { passive: false });
-tBtnTT.addEventListener('click', e => { e.preventDefault(); timetable.toggle(); });
-tBtnReset.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); resetGirl(); }, { passive: false });
-tBtnReset.addEventListener('click', e => { e.preventDefault(); resetGirl(); });
+const { keys } = input;
+// isTouch() 改为函数形式（input.isTouch 支持误判→触屏的运行时切换）
+function isTouch() { return input.isTouch(); }
+// 兼容旧引用（fitPrompt / showLockHint / isLockedNow / touchMove / touchRun）
+const fitPrompt = (s) => input.fitPrompt(s);
+const showLockHint = (show) => input.showLockHint(show);
+const isLockedNow = () => input.isLockedNow();
+const touchMove = input.touchMove;
 
 /* ============================================================
    移动 + 相机跟随（第三人称）
@@ -1265,11 +954,11 @@ const moveVel = new THREE.Vector3();
 let yaw = 0;
 let camYaw = 0;
 let camPitch = -0.35;
-const CAM_DIST = 8;
-const CAM_HEIGHT = 5.5;
 const SPEED = 8;
 const RUN = 16;
 const GRAVITY = 30;
+// 主循环复用的 scratch 向量：避免每帧 new Vector3 造成 GC 压力（移动端卡顿元凶）
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
 let yVel = 0, onGround = true;
 let running = false, moving = false;   // 供相机 FOV 反馈读取
 let jumpBuffer = 0;                    // 落地前按跳的缓冲窗口（秒）
@@ -1286,51 +975,27 @@ function resetGirl() {
   exitState();
 }
 
-// 各室内状态对应的建筑（用于把相机限制在室内空间内）
-const indoorBounds = {
-  class: MAIN, library: LIB, canteen: CAF,
-  gym: GYM, dorm: DORM, lab: LAB, admin: ADMIN,
-};
-function updateCamera() {
-  const back = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw));
-  const camPos = girl.position.clone().addScaledVector(back, CAM_DIST);
-  camPos.y += CAM_HEIGHT;
-
-  // 在家场景：相机限制在房间内（不穿墙）
-  if (commute.atHome && HOME) {
-    const m = 1.5;
-    camPos.x = Math.max(HOME.cx - HOME.w / 2 + m, Math.min(HOME.cx + HOME.w / 2 - m, camPos.x));
-    camPos.z = Math.max(HOME.cz - HOME.d / 2 + m, Math.min(HOME.cz + HOME.d / 2 - m, camPos.z));
-    camPos.y = Math.min(camPos.y, 4.6);
-  }
-  // 建筑内部：把相机限制在室内空间（不穿墙、不穿楼板），视野跟随进入建筑内部
-  const bnd = currentFloorBuilding || (stateLock && indoorBounds[currentState]);
-  if (bnd) {
-    const bx = bnd.cx !== undefined ? bnd.cx : bnd.x;
-    const bz = bnd.cz !== undefined ? bnd.cz : bnd.z;
-    const m = 1.2;
-    camPos.x = Math.max(bx - bnd.w / 2 + m, Math.min(bx + bnd.w / 2 - m, camPos.x));
-    camPos.z = Math.max(bz - bnd.d / 2 + m, Math.min(bz + bnd.d / 2 - m, camPos.z));
-    // 电梯楼层：相机不高于本层天花板（层高4米）
-    if (currentFloorBuilding) camPos.y = Math.min(camPos.y, floorLevel + 3.6);
-    // 校园建筑室内：不高于首层层高
-    else camPos.y = Math.min(camPos.y, 5.4);
-  }
-
-  camera.position.lerp(camPos, 0.25);
-  camera.quaternion.setFromEuler(new THREE.Euler(camPitch, camYaw, 0, 'YXZ'));
-  // 跑步 FOV 反馈：冲刺时视野微张（60→66），停下平滑收回，强化速度感
-  const targetFov = (running && moving && !commute.rideActive) ? 66 : 60;
-  if (Math.abs(camera.fov - targetFov) > 0.05) {
-    camera.fov += (targetFov - camera.fov) * 0.08;
-    camera.updateProjectionMatrix();
-  }
-  // 起跳缓冲：落地前 0.15s 内按下跳跃，落地瞬间自动起跳（手感优化）
-  if (jumpBuffer > 0) {
-    jumpBuffer -= 1 / 60;
-    if (onGround && !stateLock) { yVel = 9; onGround = false; jumpBuffer = 0; }
-  }
-}
+// 相机跟随 —— 已抽取到 ui/camera.ts（室内边界夹取/跑步FOV/跳跃缓冲）
+const cameraCtl = createCameraCtl({
+  camera, girl,
+  getCamYaw: () => camYaw,
+  getCamPitch: () => camPitch,
+  getStateLock: () => stateLock,
+  getCurrentState: () => currentState,
+  atHome: () => commute.atHome,
+  rideActive: () => commute.rideActive,
+  getRunning: () => running,
+  getMoving: () => moving,
+  getFloorLevel: () => floorLevel,
+  getCurrentRooftop: () => currentRooftop,
+  getCurrentFloorBuilding: () => currentFloorBuilding,
+  getJumpBuffer: () => jumpBuffer,
+  setJumpBuffer: (v) => { jumpBuffer = v; },
+  getOnGround: () => onGround,
+  setYVel: (v) => { yVel = v; },
+  setOnGround: (v) => { onGround = v; },
+});
+const updateCamera = cameraCtl.updateCamera;
 
 const promptEl = document.getElementById('prompt');
 function updatePrompt() {
@@ -1347,7 +1012,7 @@ function updatePrompt() {
   }
   if (commute.rideActive) { promptEl.style.display = 'block'; return; }
   if (commute.atHome && !stateLock) {
-    const touchR = IS_TOUCH ? 1.5 : 1;
+    const touchR = isTouch() ? 1.5 : 1;
     let found = null;
     for (const it of homeInteractables) {
       if (girl.position.distanceTo(it.pos) < it.radius * touchR) { found = it; break; }
@@ -1387,7 +1052,7 @@ function updatePrompt() {
       : '正在<b>用餐</b>　按 <b>E</b> 离开');
     else if (currentState === 'swing') txt = fitPrompt('正在<b>荡秋千</b>　按 <b>E</b> 下来');
     else if (currentState === 'play') txt = fitPrompt('正在<b>玩滑梯</b>　按 <b>E</b> 结束');
-    else if (currentState === 'basket') txt = IS_TOUCH ? '瞄准篮筐，点<b>投篮</b>按钮投篮　点<b>交互</b>结束' : '瞄准篮筐，按 <b>空格</b>/<b>点击</b>投篮　按 <b>E</b> 结束';
+    else if (currentState === 'basket') txt = isTouch() ? '瞄准篮筐，点<b>投篮</b>按钮投篮　点<b>交互</b>结束' : '瞄准篮筐，按 <b>空格</b>/<b>点击</b>投篮　按 <b>E</b> 结束';
     else if (currentState === 'gym') txt = fitPrompt('正在<b>体育馆锻炼</b>　按 <b>E</b> 结束');
     else if (currentState === 'dorm') txt = fitPrompt('正在<b>宿舍午休</b>　按 <b>E</b> 起床');
     else if (currentState === 'lab') txt = fitPrompt('正在<b>做实验</b>　按 <b>E</b> 结束');
@@ -1396,18 +1061,18 @@ function updatePrompt() {
     else if (currentState === 'homeWork') txt = fitPrompt('正在<b>写作业</b>　按 <b>E</b> 合上课本');
     else if (currentState === 'homePlay') txt = fitPrompt('正在<b>玩耍</b>　按 <b>E</b> 收拾玩具');
     else if (currentState === 'homeSleep') txt = fitPrompt('正在<b>睡觉</b>　按 <b>E</b> 起床');
-    else txt = ACT_HINT + ' 结束';
+    else txt = (isTouch() ? '点 <b>交互</b>' : '按 <b>E</b>') + ' 结束';
     promptEl.innerHTML = txt; promptEl.style.display = 'block';
     return;
   }
   let found = null;
-  const touchR = IS_TOUCH ? 1.5 : 1;
+  const touchR = isTouch() ? 1.5 : 1;
   for (const it of interactables) {
     if (girl.position.distanceTo(it.pos) < it.radius * touchR) { found = it; break; }
   }
   if (found) {
     let t = found.prompt;
-    if (IS_TOUCH && found.state === 'basket') t = '点 <b>交互</b> 打<b>篮球</b>（拖拽转视角，点<b>投篮</b>按钮投篮）';
+    if (isTouch() && found.state === 'basket') t = '点 <b>交互</b> 打<b>篮球</b>（拖拽转视角，点<b>投篮</b>按钮投篮）';
     // 教室入口：早读时段提示改为"早读"
     if (found.state === 'class' && currentPeriod.type === 'read') t = '按 <b>E</b> 进教室<b>早读</b>📖';
     // 音乐教室：按支线阶段动态换提示（苏雅怯场支线）
@@ -1481,7 +1146,7 @@ function updatePrompt() {
 let lastPromptHtml = '';
 let lastSpeakT = 0;
 function maybeSpeakPrompt() {
-  if (!IS_TOUCH) return;
+  if (!isTouch()) return;
   const html = promptEl.innerHTML;
   const now = performance.now();
   if (html && html !== lastPromptHtml && now - lastSpeakT > 1800) {
@@ -1534,12 +1199,7 @@ function update(dt) {
     if (currentPeriod.type === 'read') {
       commute.removeParent();
       // 老师新一天回讲台（上一天夜晚已"回家"消失）
-      if (teacherNPC && !teacherNPC.visible) {
-        teacherNPC.position.copy(teacherPodiumPos);
-        teacherNPC.position.y = 0;
-        teacherNPC.visible = true;
-      }
-      teacherMode = 'podium'; teacherScheduleMode = 'podium'; teacherPath = [];
+      sched.teacherNewDay();
     }
     // 放学时爸妈来接
     if (currentPeriod.type === 'after' && !commute.parentNPC) {
@@ -1598,7 +1258,7 @@ function update(dt) {
   } else if (commute.pickupWalkHome) {
     // 和爸爸一起走向校门（自动跟随，不响应操作）
     const tx = 0, tz = GATE_Z + 8;
-    const dir = new THREE.Vector3(tx - girl.position.x, 0, tz - girl.position.z);
+    const dir = _v1.set(tx - girl.position.x, 0, tz - girl.position.z);
     const dist = dir.length();
     if (dist > 1) {
       dir.normalize().multiplyScalar(SPEED * 0.55 * dt);
@@ -1611,7 +1271,7 @@ function update(dt) {
     }
   } else if (path && path.length) {
     const tp = path[0];
-    const dir = new THREE.Vector3(tp.x - girl.position.x, 0, tp.z - girl.position.z);
+    const dir = _v1.set(tp.x - girl.position.x, 0, tp.z - girl.position.z);
     const dist = dir.length();
     if (dist > 0.3) {
       dir.normalize().multiplyScalar(SPEED * 0.6 * dt);
@@ -1630,15 +1290,15 @@ function update(dt) {
         if (chat.cooldown <= 0) {
           const list = commute.atHome ? homeInteractables : interactables;
           for (const it of list) {
-            if (girl.position.distanceTo(it.pos) < it.radius * (IS_TOUCH ? 1.5 : 1)) { tryInteract(); break; }
+            if (girl.position.distanceTo(it.pos) < it.radius * (isTouch() ? 1.5 : 1)) { tryInteract(); break; }
           }
         }
       }
     }
   } else if (!stateLock) {
-    const forward = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
-    const right = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
-    const move = new THREE.Vector3();
+    const forward = _v1.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+    const right = _v2.set(Math.cos(camYaw), 0, -Math.sin(camYaw));
+    const move = _v3.set(0, 0, 0);
     if (keys['KeyW']) move.add(forward);
     if (keys['KeyS']) move.sub(forward);
     if (keys['KeyD']) move.add(right);
@@ -1648,7 +1308,7 @@ function update(dt) {
       move.addScaledVector(forward, touchMove.fwd);
       move.addScaledVector(right, touchMove.strafe);
     }
-    running = (keys['ShiftLeft'] || keys['ShiftRight']) || touchRun;
+    running = input.shiftPressed() || input.touchRun;   // 摇杆推满 = 跑步
     const sp = running ? RUN : SPEED;
     if (move.lengthSq() > 0) {
       move.normalize().multiplyScalar(sp * dt);
@@ -1875,10 +1535,8 @@ function update(dt) {
   updatePrompt();
 }
 
-function routeStudentAll() {
-  alive.onReroute();   // 时段切换：清掉自主活动/闲聊圈，避免与重路由打架
-  npcs.forEach(st => { st.zoneKey = currentPeriod.type; routeStudent(st, currentPeriod.type); });
-}
+// 时段切换的重路由 = alive.onReroute（清自主活动/闲聊圈）+ 全班重路由
+// （onReroute 在 sched.routeStudentAll 内部由 main 注入的钩子调用）
 
 // 喷泉水花粒子 + 水柱脉动 + 水面涟漪
 const fountainTime0 = performance.now();
@@ -1922,345 +1580,10 @@ function updateFountain(dt: number) {
   pos.needsUpdate = true;
 }
 
-/* ============================================================
-   老师作息：讲台讲课 ⇄ 行政楼办公室办公 ⇄ 夜晚回家
-   - 上课/早读：讲台前讲课（科目牌显示）
-   - 课间/课间操/午休/放学等：走去行政楼办公室，坐办公桌后批改作业
-   - 夜晚：与学生一样走到校门外"回家"消失，次日早读再出现
-============================================================ */
-const TEACHER_SPEED = 4.6;
-// 老师办公位：行政楼前台桌后，面朝南（玩家进门即可看到）
-const teacherDeskPos = new THREE.Vector3(ADMIN.cx, 0, ADMIN.cz - 1.2);
-// 讲台位：教室北墙前，面朝学生（+z）
-const teacherPodiumPos = new THREE.Vector3(0, 0, -38);
-
-// 目标作息 → 老师应处的模式
-function teacherTargetMode() {
-  const t = currentPeriod.type;
-  if (commute.atHome || commute.rideActive || commute.pickupWalkHome) return 'hidden';
-  if (t === 'class' || t === 'read') return 'podium';
-  if (t === 'night') return 'hidden';       // 与学生同时回家
-  return 'office';                           // 课间/课间操/午休/活动课/放学：办公室办公
-}
-
-function routeTeacher(target: THREE.Vector3, mode: string) {
-  const path = findPath(teacherNPC.position.x, teacherNPC.position.z, target.x, target.z);
-  if (path && path.length) { teacherPath = path; }
-  else { teacherPath = []; teacherNPC.position.copy(target); teacherMode = mode; }
-  teacherArriveMode = mode;
-}
-
-function updateTeacher(dt) {
-  if (!teacherNPC) return;
-  const want = teacherTargetMode();
-
-  // 模式切换：安排路线（正在聊天时不打断，聊天判定按当前位置算）
-  if (want !== teacherScheduleMode && !chat.active) {
-    teacherScheduleMode = want;
-    if (want === 'podium') {
-      routeTeacher(teacherPodiumPos, 'podium');
-    } else if (want === 'office') {
-      routeTeacher(teacherDeskPos, 'office');
-    } else if (want === 'hidden') {
-      // 夜晚/离校：走到校门外消失
-      routeTeacher(new THREE.Vector3(0, 0, GATE_Z + 8), 'gone');
-    }
-    // 离开讲台时立即收起科目牌（老师已不站在讲台）
-    if (want !== 'podium' && subjectBoard) subjectBoard.visible = false;
-  }
-
-  // 沿路径行走（被玩家叫住聊天时暂停赶路，面朝玩家）
-  if (chat.active && chat.npc === chat.teacherChat && teacherPath.length) {
-    const dx = girl.position.x - teacherNPC.position.x;
-    const dz = girl.position.z - teacherNPC.position.z;
-    teacherNPC.rotation.y = Math.atan2(dx, dz);
-    const ud = teacherNPC.userData;
-    ud.legL.rotation.x *= 0.85; ud.legR.rotation.x *= 0.85;
-    ud.armL.rotation.x *= 0.85; ud.armR.rotation.x *= 0.85;
-    return;
-  }
-  if (teacherPath.length) {
-    const target = teacherPath[0];
-    const dx = target.x - teacherNPC.position.x;
-    const dz = target.z - teacherNPC.position.z;
-    const d = Math.hypot(dx, dz);
-    if (d < 0.7) {
-      teacherPath.shift();
-      if (!teacherPath.length) {
-        teacherMode = teacherArriveMode;
-        if (teacherArriveMode === 'gone') teacherNPC.visible = false;
-        else teacherNPC.position.y = teacherArriveMode === 'office' ? SIT_Y : 0;
-      }
-    } else {
-      const v = TEACHER_SPEED * dt;
-      teacherNPC.position.x += (dx / d) * v;
-      teacherNPC.position.z += (dz / d) * v;
-      teacherNPC.position.y = 0;
-      teacherNPC.rotation.y = Math.atan2(dx, dz);
-      // 走路摆臂摆腿
-      teacherNPC.userData.idleT += dt;
-      const s = Math.sin(teacherNPC.userData.idleT * 7);
-      const ud = teacherNPC.userData;
-      ud.legL.rotation.x = s * 0.5; ud.legR.rotation.x = -s * 0.5;
-      ud.armL.rotation.x = -s * 0.4; ud.armR.rotation.x = s * 0.4;
-      return;
-    }
-  }
-
-  const ud = teacherNPC.userData;
-  // 到岗后的姿态
-  if (teacherMode === 'podium') {
-    teacherNPC.visible = true;
-    // 科目牌内容
-    const label = currentPeriod.type === 'read' ? '早读 · 语文'
-      : (SUBJECT_LABEL[currentPeriod.subject] || '语文') + ' 课';
-    if (subjectBoard) {
-      if (!subjectBoard.visible || subjectBoard.userData.label !== label) {
-        drawSubjectBoard(label);
-        subjectBoard.userData.label = label;
-      }
-      subjectBoard.visible = true;
-    }
-    // 老师面朝学生（+z），讲台前轻微踱步/手势
-    ud.idleT += dt;
-    const t = ud.idleT;
-    teacherNPC.rotation.y = Math.sin(t * 0.6) * 0.25;
-    // 手臂小幅摆动（像在讲课/指点）
-    ud.armL.rotation.x = -0.3 + Math.sin(t * 2.2) * 0.18;
-    ud.armR.rotation.x = -0.2 + Math.cos(t * 2.2) * 0.22;
-    // 身体微幅起伏
-    teacherNPC.position.y = Math.abs(Math.sin(t * 1.8)) * 0.04;
-    ud.legL.rotation.x *= 0.85; ud.legR.rotation.x *= 0.85;
-  } else if (teacherMode === 'office') {
-    teacherNPC.visible = true;
-    if (subjectBoard) subjectBoard.visible = false;
-    if (chat.active && chat.npc === chat.teacherChat) return;   // 聊天中保持面向玩家
-    // 办公室坐姿：面朝南（0），批改作业的手臂动作
-    ud.idleT += dt;
-    const t = ud.idleT;
-    teacherNPC.position.y = SIT_Y;
-    if (chat.teacherChat.baseRot === undefined) teacherNPC.rotation.y = 0;
-    ud.legL.rotation.x = -1.2; ud.legR.rotation.x = -1.2;
-    // 批改作业：手臂前伸小幅挥动（红笔批注）
-    ud.armL.rotation.x = -0.7 + Math.sin(t * 3.2) * 0.1;
-    ud.armR.rotation.x = -0.6 + Math.cos(t * 3.2) * 0.12;
-  } else {
-    // hidden / gone / 路上前往 gone
-    if (subjectBoard) subjectBoard.visible = false;
-    if (teacherMode !== 'gone') teacherNPC.visible = false;
-  }
-}
-
-// 周大爷：常驻西门传达室前，缓慢的老人家呼吸/张望动作（不参与作息调度）
-function updateGatekeeper(dt) {
-  if (!gatekeeperNPC) return;
-  const ud = gatekeeperNPC.userData;
-  ud.idleT += dt;
-  const t = ud.idleT;
-  // 聊天中：面向玩家（朝向由 chat.openChat 设置，这里只做轻微呼吸）
-  if (chat.active && chat.npc === chat.gatekeeperChat) {
-    ud.armL.rotation.x *= 0.85; ud.armR.rotation.x *= 0.85;
-    ud.legL.rotation.x *= 0.85; ud.legR.rotation.x *= 0.85;
-    return;
-  }
-  // 平时：面朝校内，缓慢左右张望（扫视进出校门的孩子）
-  gatekeeperNPC.rotation.y = Math.PI + Math.sin(t * 0.35) * 0.3;
-  // 老人家轻微呼吸起伏 + 双手背后的小幅摆动
-  gatekeeperNPC.position.y = Math.abs(Math.sin(t * 1.1)) * 0.02;
-  ud.armL.rotation.x = 0.25 + Math.sin(t * 1.3) * 0.06;
-  ud.armR.rotation.x = 0.25 - Math.sin(t * 1.3) * 0.06;
-  ud.legL.rotation.x *= 0.9; ud.legR.rotation.x *= 0.9;
-}
-
 /* ------------------------------------------------------------
-   专属待机小动作：按 NPC 名字分派，每个动作一段独立小循环。
-   动作设计基于人物性格（GDD §3 群像），只动四肢/位置，
-   与走路/坐姿分支互斥（只在 idle 待机时被调用）。
+   老师作息 / NPC 逐帧更新 / 好友跟随 / 周大爷待机
+   —— 已抽取到 npc/scheduler.ts（sched 实例在文件下方 chat 创建后统一创建）
 ------------------------------------------------------------ */
-function playIdleAct(st, ud, t) {
-  // 每 5 秒换一个动作（idx 由 idleT 推导，无需存档）
-  const slot = Math.floor(t / 5);
-  const phase = (t % 5) / 5;         // 0~1 动作内进度
-  const sw = Math.sin(phase * Math.PI * 4);   // 动作内摆动
-  switch (st.def.name) {
-    case '苏雅':   // 安静型：翻书（低头看手）→ 双手背后
-      if (slot % 2 === 0) {
-        ud.armL.rotation.x = -1.1 + sw * 0.12;
-        ud.armR.rotation.x = -1.1 - sw * 0.12;
-      } else {
-        ud.armL.rotation.x = 0.3; ud.armR.rotation.x = 0.3;
-      }
-      break;
-    case '林小天': // 好动型：原地小跳热身 → 拳击摆臂
-      if (slot % 2 === 0) {
-        st.group.position.y = Math.abs(Math.sin(phase * Math.PI * 6)) * 0.12;
-        ud.armL.rotation.x = -0.4; ud.armR.rotation.x = -0.4;
-      } else {
-        ud.armL.rotation.x = -1.5 + sw * 0.5;
-        ud.armR.rotation.x = -1.5 - sw * 0.5;
-      }
-      break;
-    case '婷婷':   // 小圈子中心：聊天手势（单手比划）→ 拍手
-      if (slot % 2 === 0) {
-        ud.armR.rotation.x = -1.0 + sw * 0.4;
-        ud.armL.rotation.x = -0.2;
-      } else {
-        ud.armL.rotation.x = -0.9 + sw * 0.3;
-        ud.armR.rotation.x = -0.9 - sw * 0.3;
-      }
-      break;
-    case '小磊':   // 运动型：踢腿拉伸 → 压腿
-      if (slot % 2 === 0) {
-        ud.legL.rotation.x = -0.5 + sw * 0.2;
-        ud.armL.rotation.x = -0.3;
-      } else {
-        ud.legR.rotation.x = 0.4 + sw * 0.15;
-        ud.armR.rotation.x = -1.2;
-      }
-      break;
-    case '悦悦':   // 文艺型：转圈裙摆（原地慢转）→ 双手交叠
-      if (slot % 2 === 0) {
-        st.group.rotation.y += 0.015;
-        ud.armL.rotation.x = -0.8; ud.armR.rotation.x = -0.8;
-      } else {
-        ud.armL.rotation.x = -0.5 + sw * 0.1;
-        ud.armR.rotation.x = -0.5 - sw * 0.1;
-      }
-      break;
-    case '明轩':   // 均衡型：伸懒腰（双臂上举）→ 叉腰
-      if (slot % 2 === 0) {
-        ud.armL.rotation.x = -Math.PI * 0.85 + sw * 0.08;
-        ud.armR.rotation.x = -Math.PI * 0.85 - sw * 0.08;
-      } else {
-        ud.armL.rotation.x = -0.5; ud.armR.rotation.x = -0.5;
-      }
-      break;
-    case '思思':   // 好奇型：踮脚张望（小幅上蹿）→ 歪头
-      if (slot % 2 === 0) {
-        st.group.position.y = Math.abs(Math.sin(phase * Math.PI * 5)) * 0.05;
-        ud.armL.rotation.x = -0.3; ud.armR.rotation.x = -0.3;
-      } else {
-        ud.armR.rotation.x = -0.6 + sw * 0.2;
-        ud.armL.rotation.x = 0.1;
-      }
-      break;
-    case '浩然':   // 活力型：俯卧撑预备拉伸 → 双手抱头
-      if (slot % 2 === 0) {
-        ud.armL.rotation.x = -1.3 + sw * 0.2;
-        ud.armR.rotation.x = -1.3 - sw * 0.2;
-        ud.legL.rotation.x = -0.2; ud.legR.rotation.x = -0.2;
-      } else {
-        ud.armL.rotation.x = -2.6; ud.armR.rotation.x = -2.6;
-      }
-      break;
-    default:
-      ud.armL.rotation.x = -0.3 + sw * 0.15;
-      ud.armR.rotation.x = -0.3 - sw * 0.15;
-  }
-}
-
-function updateNPCs(dt) {
-  npcs.forEach(st => {
-    // 已经回家的NPC不更新
-    if (st.wentHome) return;
-
-    // 聊天中的NPC停止移动
-    if (chat.active && chat.npc === st) {
-      // 面向玩家
-      const dx = girl.position.x - st.group.position.x;
-      const dz = girl.position.z - st.group.position.z;
-      st.group.rotation.y = Math.atan2(dx, dz);
-      // 站立动画
-      const ud = st.group.userData;
-      ud.legL.rotation.x *= 0.8;
-      ud.legR.rotation.x *= 0.8;
-      ud.armL.rotation.x *= 0.8;
-      ud.armR.rotation.x *= 0.8;
-      return;
-    }
-    if (st.path.length) {
-      const target = st.path[0];
-      const dx = target.x - st.group.position.x;
-      const dz = target.z - st.group.position.z;
-      const d = Math.hypot(dx, dz);
-      if (d < 0.7) {
-        st.path.shift();
-        if (!st.path.length) {
-          st.state = st.arrive;
-          st.baseRot = st.group.rotation.y;   // 待机摆动以当前朝向为基准
-          // 如果到达状态是回家，则让NPC消失
-          if (st.arrive === 'goHome') {
-            st.wentHome = true;
-            st.group.visible = false;
-          }
-        }
-      } else {
-        const v = st.speed * dt;
-        st.group.position.x += (dx / d) * v;
-        st.group.position.z += (dz / d) * v;
-        st.group.position.y = 0;
-        st.group.rotation.y = Math.atan2(dx, dz);
-        st.walkPhase += dt * 7;
-        st.state = 'walk';
-      }
-    }
-    const ud = st.group.userData;
-    if (st.state === 'sit') {
-      ud.legL.rotation.x = -1.2; ud.legR.rotation.x = -1.2;
-      ud.armL.rotation.x = -0.6; ud.armR.rotation.x = -0.6;
-      // 坐姿：同样落到凳面高度（走路分支每帧先归 y=0，此处加偏移不会累积）
-      st.group.position.y = SIT_Y;
-      if (!st.path.length) st.group.rotation.y = Math.PI;
-    } else if (st.state === 'walk') {
-      const s = Math.sin(st.walkPhase);
-      ud.legL.rotation.x = s * 0.5; ud.legR.rotation.x = -s * 0.5;
-      ud.armL.rotation.x = -s * 0.4; ud.armR.rotation.x = s * 0.4;
-    } else {
-      // 大课间（课间操）：面向领操台方向做广播操——伸展/扩胸/体转轮流
-      if (currentPeriod.type === 'exercise' && !st.path.length && !chat.active) {
-        st.idleT = (st.idleT || 0) + dt;
-        const t = st.idleT;
-        // 以操场中心为领操方向
-        const fx = FIELD.cx - st.group.position.x, fz = FIELD.cz - st.group.position.z;
-        st.group.rotation.y = Math.atan2(fx, fz);
-        st.group.position.y = 0;
-        ud.legL.rotation.x *= 0.8; ud.legR.rotation.x *= 0.8;
-        // 四拍一套：上举伸展 → 扩胸 → 体转 → 踏步整队（约 8 秒一循环）
-        const phase = Math.floor(t / 2) % 4;
-        if (phase === 0) {
-          ud.armL.rotation.x = -Math.PI * 0.9 + Math.sin(t * 3) * 0.25;
-          ud.armR.rotation.x = -Math.PI * 0.9 - Math.sin(t * 3) * 0.25;
-        } else if (phase === 1) {
-          ud.armL.rotation.x = -1.4 + Math.sin(t * 3) * 0.3;
-          ud.armR.rotation.x = -1.4 - Math.sin(t * 3) * 0.3;
-        } else if (phase === 2) {
-          ud.armL.rotation.x = -1.0 + Math.sin(t * 2.5) * 0.35;
-          ud.armR.rotation.x = -1.0 - Math.sin(t * 2.5) * 0.35;
-          st.group.rotation.y += Math.sin(t * 1.2) * 0.01;
-        } else {
-          ud.armL.rotation.x = Math.sin(t * 6) * 0.4;
-          ud.armR.rotation.x = -Math.sin(t * 6) * 0.4;
-          ud.legL.rotation.x = Math.sin(t * 6) * 0.35;
-          ud.legR.rotation.x = -Math.sin(t * 6) * 0.35;
-        }
-      } else {
-        ud.legL.rotation.x *= 0.8; ud.legR.rotation.x *= 0.8;
-        ud.armL.rotation.x *= 0.8; ud.armR.rotation.x *= 0.8;
-        // 待机：轻微左右转身 + 呼吸起伏 + 每人专属小动作（翻书/看表/伸懒腰/比划聊天）
-        if (!st.path.length && !chat.active) {
-          st.idleT = (st.idleT || 0) + dt;
-          if (st.baseRot === undefined) st.baseRot = st.group.rotation.y;
-          // 被注视/围观/闲聊圈说话时 alive 系统接管朝向，这里不叠加摆头
-          const gazed = (st.lookT || 0) > 0 || st.chatterGroup;
-          if (!gazed) st.group.rotation.y = st.baseRot + Math.sin(st.idleT * 0.9) * 0.08;
-          st.group.position.y = Math.abs(Math.sin(st.idleT * 1.6)) * 0.03;
-          // 专属小动作：每个 NPC 循环轮换自己的 2~3 个动作（约 5 秒一个）
-          if (!gazed) playIdleAct(st, ud, st.idleT);
-        }
-      }
-    }
-  });
-}
 
 /* ------------------------------------------------------------
    父母接送 / 乘车回家 / 家场景 —— 已抽取到 systems/commute.ts
@@ -2346,12 +1669,7 @@ chat.updateFriendsUI();
 repathAll();
 // 启动：老师按当前节点就位（晨读/上课在讲台，其余在办公室）
 if (teacherNPC) {
-  const t = teacherTargetMode();
-  teacherScheduleMode = teacherMode = t;
-  teacherPath = [];
-  if (t === 'podium') teacherNPC.position.copy(teacherPodiumPos);
-  else if (t === 'office') teacherNPC.position.copy(teacherDeskPos);
-  teacherNPC.visible = t !== 'hidden';
+  sched.placeTeacherBySchedule();
 }
 animate();
 
@@ -2373,7 +1691,7 @@ if (location.hash === '#debug') {
     trip, finale,
     // 验证辅助：手动触发旗标（正/反向文案分支测试用）
     fireFlag(f) { return story.fire(f); },
-    get teacherState() { return { mode: teacherMode, schedule: teacherScheduleMode, visible: teacherNPC ? teacherNPC.visible : false, pos: teacherNPC ? [Math.round(teacherNPC.position.x * 100) / 100, Math.round(teacherNPC.position.z * 100) / 100] : null }; },
+    get teacherState() { return { mode: sched.teacherMode, schedule: sched.teacherScheduleMode, visible: teacherNPC ? teacherNPC.visible : false, pos: teacherNPC ? [Math.round(teacherNPC.position.x * 100) / 100, Math.round(teacherNPC.position.z * 100) / 100] : null }; },
     get skyColor() { return scene.background.getHex(); },
     get carPositions() { return cars.map(c => [Math.round(c.position.x * 100) / 100, Math.round(c.position.z * 100) / 100]); },
     get npcPositions() { return npcs.map(n => [Math.round(n.group.position.x * 100) / 100, Math.round(n.group.position.z * 100) / 100]); },

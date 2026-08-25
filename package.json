@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types scripts/test-pathfinding.ts",
+    "smoke": "node scripts/smoke.mjs",
+    "verify": "node --experimental-strip-types scripts/test-pathfinding.ts && node .claude/verify.mjs",
+    "verify:e2e": "node .claude/verify.mjs"
   },
   "dependencies": {
     "three": "0.160.0"

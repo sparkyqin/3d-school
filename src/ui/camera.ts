@@ -1,0 +1,88 @@
+// ui/camera.ts —— 第三人称相机跟随（含室内/在家边界夹取、跑步 FOV 反馈、跳跃缓冲）
+// 从 main.ts 抽取。相机由独立 camYaw/camPitch 状态驱动，不从相机读回角度，
+// 避免"位置→朝向→位置"正反馈导致绕角色旋转。
+
+import * as THREE from 'three';
+import { HOME } from '../systems/commute';
+import { MAIN, LIB, CAF, GYM, DORM, LAB, ADMIN } from '../world/config';
+
+export interface CameraContext {
+  camera: THREE.PerspectiveCamera;
+  girl: THREE.Object3D;
+  getCamYaw(): number;
+  getCamPitch(): number;
+  getStateLock(): boolean;
+  getCurrentState(): string | null;
+  atHome(): boolean;
+  rideActive(): boolean;
+  getRunning(): boolean;
+  getMoving(): boolean;
+  // 楼顶/电梯楼层状态
+  getFloorLevel(): number;
+  getCurrentRooftop(): any;
+  getCurrentFloorBuilding(): any;
+  // 跳跃缓冲（落地前按跳自动起跳）——由 main 的玩家物理处理
+  getJumpBuffer(): number;
+  setJumpBuffer(v: number): void;
+  getOnGround(): boolean;
+  setYVel(v: number): void;
+  setOnGround(v: boolean): void;
+}
+
+export const CAM_DIST = 8;
+export const CAM_HEIGHT = 5.5;
+
+// 各室内状态对应的建筑（用于把相机限制在室内空间内）
+const indoorBounds = {
+  class: MAIN, library: LIB, canteen: CAF,
+  gym: GYM, dorm: DORM, lab: LAB, admin: ADMIN,
+};
+
+// 复用 scratch 对象，避免每帧分配
+const _back = new THREE.Vector3();
+const _camPos = new THREE.Vector3();
+const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+export function createCameraCtl(ctx: CameraContext) {
+  function updateCamera() {
+    _back.set(Math.sin(ctx.getCamYaw()), 0, Math.cos(ctx.getCamYaw()));
+    _camPos.copy(ctx.girl.position).addScaledVector(_back, CAM_DIST);
+    _camPos.y += CAM_HEIGHT;
+
+    // 在家场景：相机限制在房间内（不穿墙）
+    if (ctx.atHome() && HOME) {
+      const m = 1.5;
+      _camPos.x = Math.max(HOME.cx - HOME.w / 2 + m, Math.min(HOME.cx + HOME.w / 2 - m, _camPos.x));
+      _camPos.z = Math.max(HOME.cz - HOME.d / 2 + m, Math.min(HOME.cz + HOME.d / 2 - m, _camPos.z));
+      _camPos.y = Math.min(_camPos.y, 4.6);
+    }
+    // 建筑内部：把相机限制在室内空间（不穿墙、不穿楼板），视野跟随进入建筑内部
+    const bnd = ctx.getCurrentFloorBuilding() || (ctx.getStateLock() && indoorBounds[ctx.getCurrentState() || '']);
+    if (bnd) {
+      const bx = bnd.cx !== undefined ? bnd.cx : bnd.x;
+      const bz = bnd.cz !== undefined ? bnd.cz : bnd.z;
+      const m = 1.2;
+      _camPos.x = Math.max(bx - bnd.w / 2 + m, Math.min(bx + bnd.w / 2 - m, _camPos.x));
+      _camPos.z = Math.max(bz - bnd.d / 2 + m, Math.min(bz + bnd.d / 2 - m, _camPos.z));
+      // 电梯楼层：相机不高于本层天花板（层高4米）
+      if (ctx.getCurrentFloorBuilding()) _camPos.y = Math.min(_camPos.y, ctx.getFloorLevel() + 3.6);
+      // 校园建筑室内：不高于首层层高
+      else _camPos.y = Math.min(_camPos.y, 5.4);
+    }
+
+    ctx.camera.position.lerp(_camPos, 0.25);
+    ctx.camera.quaternion.setFromEuler(_euler.set(ctx.getCamPitch(), ctx.getCamYaw(), 0));
+    // 跑步 FOV 反馈：冲刺时视野微张（60→66），停下平滑收回，强化速度感
+    const targetFov = (ctx.getRunning() && ctx.getMoving() && !ctx.rideActive()) ? 66 : 60;
+    if (Math.abs(ctx.camera.fov - targetFov) > 0.05) {
+      ctx.camera.fov += (targetFov - ctx.camera.fov) * 0.08;
+      ctx.camera.updateProjectionMatrix();
+    }
+    // 起跳缓冲：落地前 0.15s 内按下跳跃，落地瞬间自动起跳（手感优化）
+    if (ctx.getJumpBuffer() > 0) {
+      ctx.setJumpBuffer(ctx.getJumpBuffer() - 1 / 60);
+      if (ctx.getOnGround() && !ctx.getStateLock()) { ctx.setYVel(9); ctx.setOnGround(false); ctx.setJumpBuffer(0); }
+    }
+  }
+  return { updateCamera };
+}
