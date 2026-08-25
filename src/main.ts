@@ -157,7 +157,8 @@ function applySky() {
   sun.target.position.set(gx, 0, gz);
   sun.target.updateMatrixWorld();
   const n = nightFactor(hourNow(dayTime));
-  lampHeads.forEach(h => { h.material.emissiveIntensity = 0.5 + 3.2 * n; });
+  // 路灯灯头已合并为 InstancedMesh 共享材质（campus.lampHeads[0] 即材质本体）
+  lampHeads.forEach(h => { h.emissiveIntensity = 0.5 + 3.2 * n; });
   // 地铁乘车：压暗环境模拟隧道
   if (commute.rideActive && commute.rideMode === 'subway') {
     scene.background.copy(new THREE.Color(0x05080e));

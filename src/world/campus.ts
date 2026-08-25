@@ -7,6 +7,7 @@ import {
 } from './config';
 import { makeGroundTexture, makeWallTexture, makeCityWindowTexture, makeRoadTexture } from './textures';
 import { addCollider } from './collision';
+import { stdMat } from './matCache';
 import { makeStudent } from './character';
 import { makeCar } from './vehicles';
 
@@ -41,7 +42,7 @@ addCollider(-5, -3, -46.5, -45.6);             // 女厕所前墙-右
 
 // 食堂大门（双开门）
 const cafDoorGroup = new THREE.Group();
-const cafDoorMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.7 });
+const cafDoorMat = stdMat({ color: 0x5d4037, roughness: 0.7 });
 const cafDoorL = new THREE.Mesh(new THREE.BoxGeometry(5, 4, 0.3), cafDoorMat);
 cafDoorL.position.set(-58, 2, 65);
 cafDoorL.castShadow = true;
@@ -51,7 +52,7 @@ cafDoorR.position.set(-52, 2, 65);
 cafDoorR.castShadow = true;
 cafDoorGroup.add(cafDoorR);
 // 门框
-const cafFrameMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.6 });
+const cafFrameMat = stdMat({ color: 0x8d6e63, roughness: 0.6 });
 const cafFrameTop = new THREE.Mesh(new THREE.BoxGeometry(12, 0.6, 0.4), cafFrameMat);
 cafFrameTop.position.set(-55, 4.3, 65);
 cafDoorGroup.add(cafFrameTop);
@@ -62,7 +63,7 @@ const cafFrameR = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4, 0.4), cafFrameMat
 cafFrameR.position.set(-49, 2, 65);
 cafDoorGroup.add(cafFrameR);
 // 门把手
-const cafHandleMat = new THREE.MeshStandardMaterial({ color: 0xffd54f, metalness: 0.6, roughness: 0.3 });
+const cafHandleMat = stdMat({ color: 0xffd54f, metalness: 0.6, roughness: 0.3 });
 const cafHandleL = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), cafHandleMat);
 cafHandleL.position.set(-56, 2, 65.3);
 cafDoorGroup.add(cafHandleL);
@@ -73,21 +74,21 @@ scene.add(cafDoorGroup);
 
 // 主教学楼大门（双开门 + 门框 + 把手）
 const mainDoorGroup = new THREE.Group();
-const mainDoorMat = new THREE.MeshStandardMaterial({ color: 0x4a2c2a, roughness: 0.7 });
+const mainDoorMat = stdMat({ color: 0x4a2c2a, roughness: 0.7 });
 const mainDoorL = new THREE.Mesh(new THREE.BoxGeometry(2.5, 5, 0.3), mainDoorMat);
 mainDoorL.position.set(-1.5, 2.5, -18);
 mainDoorL.castShadow = true; mainDoorGroup.add(mainDoorL);
 const mainDoorR = new THREE.Mesh(new THREE.BoxGeometry(2.5, 5, 0.3), mainDoorMat);
 mainDoorR.position.set(1.5, 2.5, -18);
 mainDoorR.castShadow = true; mainDoorGroup.add(mainDoorR);
-const mainFrameMat = new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.6 });
+const mainFrameMat = stdMat({ color: 0x6d4c41, roughness: 0.6 });
 const mainFrameTop = new THREE.Mesh(new THREE.BoxGeometry(7, 0.6, 0.4), mainFrameMat);
 mainFrameTop.position.set(0, 5.3, -18); mainDoorGroup.add(mainFrameTop);
 const mainFrameL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5, 0.4), mainFrameMat);
 mainFrameL.position.set(-3.2, 2.5, -18); mainDoorGroup.add(mainFrameL);
 const mainFrameR = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5, 0.4), mainFrameMat);
 mainFrameR.position.set(3.2, 2.5, -18); mainDoorGroup.add(mainFrameR);
-const mainHandleMat = new THREE.MeshStandardMaterial({ color: 0xffd54f, metalness: 0.6, roughness: 0.3 });
+const mainHandleMat = stdMat({ color: 0xffd54f, metalness: 0.6, roughness: 0.3 });
 const mainHandleL = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), mainHandleMat);
 mainHandleL.position.set(-0.3, 2.5, -17.8); mainDoorGroup.add(mainHandleL);
 const mainHandleR = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), mainHandleMat);
@@ -96,7 +97,7 @@ scene.add(mainDoorGroup);
 
 // 体育馆大门
 const gymDoorGroup = new THREE.Group();
-const gymDoorMat = new THREE.MeshStandardMaterial({ color: 0x37474f, roughness: 0.6 });
+const gymDoorMat = stdMat({ color: 0x37474f, roughness: 0.6 });
 const gymDoorL = new THREE.Mesh(new THREE.BoxGeometry(3, 5, 0.3), gymDoorMat);
 gymDoorL.position.set(GYM.cx - 1.5, 2.5, GYM.cz + GYM.d / 2 + 0.1);
 gymDoorL.castShadow = true; gymDoorGroup.add(gymDoorL);
@@ -109,7 +110,7 @@ scene.add(gymDoorGroup);
 
 // 宿舍大门
 const dormDoorGroup = new THREE.Group();
-const dormDoorMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.7 });
+const dormDoorMat = stdMat({ color: 0x5d4037, roughness: 0.7 });
 const dormDoorL = new THREE.Mesh(new THREE.BoxGeometry(2, 4, 0.3), dormDoorMat);
 dormDoorL.position.set(DORM.cx - 1, 2, DORM.cz + DORM.d / 2 + 0.1);
 dormDoorL.castShadow = true; dormDoorGroup.add(dormDoorL);
@@ -122,7 +123,7 @@ scene.add(dormDoorGroup);
 
 // 实验楼大门
 const labDoorGroup = new THREE.Group();
-const labDoorMat = new THREE.MeshStandardMaterial({ color: 0x546e7a, roughness: 0.6 });
+const labDoorMat = stdMat({ color: 0x546e7a, roughness: 0.6 });
 const labDoorL = new THREE.Mesh(new THREE.BoxGeometry(2, 4, 0.3), labDoorMat);
 labDoorL.position.set(LAB.cx - 1, 2, LAB.cz + LAB.d / 2 + 0.1);
 labDoorL.castShadow = true; labDoorGroup.add(labDoorL);
@@ -135,7 +136,7 @@ scene.add(labDoorGroup);
 
 // 行政楼大门
 const adminDoorGroup = new THREE.Group();
-const adminDoorMat = new THREE.MeshStandardMaterial({ color: 0x78909c, roughness: 0.6 });
+const adminDoorMat = stdMat({ color: 0x78909c, roughness: 0.6 });
 const adminDoorL = new THREE.Mesh(new THREE.BoxGeometry(2, 4, 0.3), adminDoorMat);
 adminDoorL.position.set(ADMIN.cx - 1, 2, ADMIN.cz + ADMIN.d / 2 + 0.1);
 adminDoorL.castShadow = true; adminDoorGroup.add(adminDoorL);
@@ -182,7 +183,7 @@ scene.add(eastWestPath);
 /* ============================================================
    校园围墙 + 校门
 ============================================================ */
-const wallMat = new THREE.MeshStandardMaterial({ color: 0xd7ccc8, roughness: 0.9 });
+const wallMat = stdMat({ color: 0xd7ccc8, roughness: 0.9 });
 const WALL_H = 3.5;
 function wallSeg(w, d, x, z) {
   const s = new THREE.Mesh(new THREE.BoxGeometry(w, WALL_H, d), wallMat);
@@ -191,7 +192,7 @@ function wallSeg(w, d, x, z) {
 }
 function wallCap(w, d, x, z) {
   const c = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.4, d + 0.2),
-    new THREE.MeshStandardMaterial({ color: 0xa1887f, roughness: 0.85 }));
+    stdMat({ color: 0xa1887f, roughness: 0.85 }));
   c.position.set(x, WALL_H + 0.2, z); c.castShadow = true; return c;
 }
 const wallGroup = new THREE.Group(); scene.add(wallGroup);
@@ -203,7 +204,7 @@ wallGroup.add(wallSeg(sLen, 0.9, -(GATE_HALF + sLen / 2), CAMPUS_HALF_Z), wallCa
 wallGroup.add(wallSeg(sLen, 0.9, (GATE_HALF + sLen / 2), CAMPUS_HALF_Z), wallCap(sLen, 0.9, (GATE_HALF + sLen / 2), CAMPUS_HALF_Z));
 function post(x, z) {
   const p = new THREE.Mesh(new THREE.BoxGeometry(0.9, WALL_H + 0.6, 0.9),
-    new THREE.MeshStandardMaterial({ color: 0xa1887f, roughness: 0.85 }));
+    stdMat({ color: 0xa1887f, roughness: 0.85 }));
   p.position.set(x, (WALL_H + 0.6) / 2, z); p.castShadow = true; return p;
 }
 for (let x = -CAMPUS_HALF_X + 20; x < CAMPUS_HALF_X; x += 20) {
@@ -216,9 +217,9 @@ for (let z = -CAMPUS_HALF_Z + 22; z < CAMPUS_HALF_Z; z += 22) {
 
 // 校门（南门）牌坊 + 双开铁艺大门（z=105）
 const gateGroup = new THREE.Group(); scene.add(gateGroup);
-const pillarMat = new THREE.MeshStandardMaterial({ color: 0xb71c1c, roughness: 0.7 });
-const beamMat = new THREE.MeshStandardMaterial({ color: 0x880e4f, roughness: 0.7 });
-const plinthMat = new THREE.MeshStandardMaterial({ color: 0x9e9e9e, roughness: 0.9 });
+const pillarMat = stdMat({ color: 0xb71c1c, roughness: 0.7 });
+const beamMat = stdMat({ color: 0x880e4f, roughness: 0.7 });
+const plinthMat = stdMat({ color: 0x9e9e9e, roughness: 0.9 });
 function gatePillar(x) {
   const g = new THREE.Group();
   const p = new THREE.Mesh(new THREE.BoxGeometry(3.2, 11, 3.2), pillarMat);
@@ -233,11 +234,11 @@ const gateBeam = new THREE.Mesh(new THREE.BoxGeometry(25, 2.6, 2.6), beamMat);
 gateBeam.position.set(0, 12, GATE_Z); gateBeam.castShadow = true; gateGroup.add(gateBeam);
 [-10.4, 10.4].forEach(x => {
   const ball = new THREE.Mesh(new THREE.SphereGeometry(1.4, 24, 16),
-    new THREE.MeshStandardMaterial({ color: 0xffd54f, metalness: 0.4, roughness: 0.3 }));
+    stdMat({ color: 0xffd54f, metalness: 0.4, roughness: 0.3 }));
   ball.position.set(x, 13.8, GATE_Z); ball.castShadow = true; gateGroup.add(ball);
 });
 // 双开铁艺大门：门扇从门柱向中间延伸，向内（校内）打开约 40°，中门洞可通行
-const gateLeafMat = new THREE.MeshStandardMaterial({ color: 0x3e5034, metalness: 0.5, roughness: 0.5 });
+const gateLeafMat = stdMat({ color: 0x3e5034, metalness: 0.5, roughness: 0.5 });
 function gateLeaf(hingeX, dir) {   // dir: -1 西侧门扇 / +1 东侧门扇
   const leaf = new THREE.Group();
   leaf.position.set(hingeX, 0, GATE_Z);
@@ -287,11 +288,11 @@ function makeBuildingSign(text, w, h, bg, fg) {
 
 // 旗杆
 const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 9, 12),
-  new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 0.6, roughness: 0.3 }));
+  stdMat({ color: 0xdddddd, metalness: 0.6, roughness: 0.3 }));
 flagPole.position.set(FLAG.x, 4.5, FLAG.z); flagPole.castShadow = true; scene.add(flagPole);
 // 旗杆顶端金球
 const flagCap = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12),
-  new THREE.MeshStandardMaterial({ color: 0xffd54f, metalness: 0.8, roughness: 0.25 }));
+  stdMat({ color: 0xffd54f, metalness: 0.8, roughness: 0.25 }));
 flagCap.position.set(FLAG.x, 9.1, FLAG.z); scene.add(flagCap);
 // 国旗：细分平面 + 五星贴图，靠旗杆端固定、自由端做波浪飘动
 function makeFlagTexture() {
@@ -339,7 +340,7 @@ const gradePalette = [
 
 // 地面层：室内教室
 const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(MAIN.w, 0.5, MAIN.d),
-  new THREE.MeshStandardMaterial({ color: 0xe0e0e0, roughness: 0.9 }));
+  stdMat({ color: 0xe0e0e0, roughness: 0.9 }));
 floorSlab.position.set(MAIN.cx, 0.25, MAIN.cz); floorSlab.receiveShadow = true;
 buildGroup.add(floorSlab);
 
@@ -352,7 +353,7 @@ const frontGlass = new THREE.Mesh(new THREE.PlaneGeometry(MAIN.w, 6.6), glassMat
 frontGlass.position.set(MAIN.cx, 3.3 + 0.4, MAIN.cz + MAIN.d / 2 + 0.01); buildGroup.add(frontGlass);
 // 前墙门洞框（|x|<3 处开口）
 const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(6, 6.6, 0.3),
-  new THREE.MeshStandardMaterial({ color: 0x37474f, roughness: 0.7 }));
+  stdMat({ color: 0x37474f, roughness: 0.7 }));
 doorFrame.position.set(MAIN.cx, 3.3 + 0.4, MAIN.cz + MAIN.d / 2); buildGroup.add(doorFrame);
 // 侧墙 + 背墙
 const sideTex = makeWallTexture('#e0e0e0', '#bfe3ff', 4, 2);
@@ -368,33 +369,33 @@ backW.position.set(MAIN.cx, 3.5, MAIN.cz - MAIN.d / 2); backW.castShadow = true;
 buildGroup.add(backW);
 // 黑板
 const blackboard = new THREE.Mesh(new THREE.BoxGeometry(12, 2.8, 0.3),
-  new THREE.MeshStandardMaterial({ color: 0x1b5e20, roughness: 0.6 }));
+  stdMat({ color: 0x1b5e20, roughness: 0.6 }));
 blackboard.position.set(MAIN.cx, 3.2, MAIN.cz - MAIN.d / 2 + 0.25); blackboard.castShadow = true;
 buildGroup.add(blackboard);
 // 讲台
 const podium = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.3, 0.9),
-  new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.8 }));
+  stdMat({ color: 0x6d4c41, roughness: 0.8 }));
 podium.position.set(MAIN.cx, 0.65, MAIN.cz - MAIN.d / 2 + 3); podium.castShadow = true;
 buildGroup.add(podium);
 // 课桌（9 张：中间为玩家座位）+ 椅凳（桌面 y1.15，凳面 y0.45）
 function makeDesk(x, z) {
   const g = new THREE.Group();
   const top = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.7),
-    new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 }));
+    stdMat({ color: 0x8d6e63, roughness: 0.8 }));
   top.position.y = 1.15; top.castShadow = true; g.add(top);
   for (let lx of [-0.55, 0.55]) for (let lz of [-0.2, 0.2]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 6),
-      new THREE.MeshStandardMaterial({ color: 0x795548, roughness: 0.8 }));
+      stdMat({ color: 0x795548, roughness: 0.8 }));
     leg.position.set(lx, 0.55, lz); g.add(leg);
   }
   // 椅凳放在课桌北侧（学生面朝南 rot=π 坐下，臀部对准凳面）
   const stool = new THREE.Group();
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.07, 0.55),
-    new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 }));
+    stdMat({ color: 0x8d6e63, roughness: 0.8 }));
   seat.position.y = 0.45; seat.castShadow = true; stool.add(seat);
   for (let lx of [-0.22, 0.22]) for (let lz of [-0.22, 0.22]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 6),
-      new THREE.MeshStandardMaterial({ color: 0x795548, roughness: 0.8 }));
+      stdMat({ color: 0x795548, roughness: 0.8 }));
     leg.position.set(lx, 0.225, lz); stool.add(leg);
   }
   stool.position.set(0, 0, 0.9);   // 课桌本地 +z（北）侧
@@ -434,13 +435,13 @@ let gatekeeperNPC = null;
   gatekeeperNPC.scale.setScalar(0.92);   // 微驼背的老人家，比学生矮一点
   // 门卫大檐帽（深蓝帽身 + 帽檐），让"门卫"身份一眼可辨
   const inner = gatekeeperNPC.children[0];
-  const capMat = new THREE.MeshStandardMaterial({ color: 0x1f3a5f, roughness: 0.7 });
+  const capMat = stdMat({ color: 0x1f3a5f, roughness: 0.7 });
   const capCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.6, 0.22, 16), capMat);
   capCrown.position.set(0, 2.98, -0.02); capCrown.castShadow = true; inner.add(capCrown);
   const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), capMat);
   capTop.position.set(0, 3.08, -0.02); capTop.castShadow = true; inner.add(capTop);
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.05, 16),
-    new THREE.MeshStandardMaterial({ color: 0x14283f, roughness: 0.7 }));
+    stdMat({ color: 0x14283f, roughness: 0.7 }));
   brim.position.set(0, 2.9, 0.06); brim.scale.z = 1.15; brim.castShadow = true; inner.add(brim);
   gatekeeperNPC.position.set(-17, 0, 101.5);  // 传达室门前，不挡门洞
   gatekeeperNPC.rotation.y = Math.PI;     // 面朝校内（-z）
@@ -452,17 +453,17 @@ let gatekeeperNPC = null;
   const bx = -19.5, bz = 104, bw = 4.4, bd = 3.6, bh = 3;
   const booth = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd),
-    new THREE.MeshStandardMaterial({ color: 0xcfa582, roughness: 0.9 }));
+    stdMat({ color: 0xcfa582, roughness: 0.9 }));
   body.position.y = bh / 2; body.castShadow = true; body.receiveShadow = true; booth.add(body);
   const roof = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.6, 0.35, bd + 0.6),
-    new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.9 }));
+    stdMat({ color: 0x5d4037, roughness: 0.9 }));
   roof.position.y = bh + 0.17; roof.castShadow = true; booth.add(roof);
   // 朝东（门洞方向）的大窗 + 窗框，夜里传达室的灯
   const win = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.3),
     new THREE.MeshStandardMaterial({ color: 0xb3e5fc, emissive: 0x8aacc8, emissiveIntensity: 0.25, roughness: 0.2 }));
   win.rotation.y = Math.PI / 2; win.position.set(bw / 2 + 0.01, 1.8, 0); booth.add(win);
   const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.5, 2.4),
-    new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.8 }));
+    stdMat({ color: 0x5d4037, roughness: 0.8 }));
   winFrame.position.set(bw / 2, 1.8, 0); booth.add(winFrame);
   // 木门（朝南，正对围墙内侧小道）
   const door = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 2.1),
@@ -512,12 +513,12 @@ for (let i = 1; i < MAIN.floors; i++) {
   floor.castShadow = true; floor.receiveShadow = true;
   buildGroup.add(floor);
   const trim = new THREE.Mesh(new THREE.BoxGeometry(MAIN.w + 0.6, 0.5, MAIN.d + 0.6),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }));
+    stdMat({ color: 0xffffff, roughness: 0.7 }));
   trim.position.set(MAIN.cx, y + 0.2, MAIN.cz); trim.castShadow = true;
   buildGroup.add(trim);
 }
 const roof2 = new THREE.Mesh(new THREE.BoxGeometry(MAIN.w + 1.2, 1.2, MAIN.d + 1.2),
-  new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.8 }));
+  stdMat({ color: 0x5d4037, roughness: 0.8 }));
 roof2.position.set(MAIN.cx, MAIN.floors * MAIN.floorH + 0.6, MAIN.cz); roof2.castShadow = true;
 buildGroup.add(roof2);
 // 主楼地面层墙体碰撞已在建筑定义处生成（见上文 376-381，北面门洞 |x|<3）
@@ -531,7 +532,7 @@ function hollowCampusBox(cx, cz, w, d, h, color, win, doorW) {
   const tex = makeWallTexture(color, win, 4, 2);
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, side: THREE.DoubleSide });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, side: THREE.DoubleSide });
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0xbdbdbd, roughness: 0.9 });
+  const floorMat = stdMat({ color: 0xbdbdbd, roughness: 0.9 });
   const th = 0.4, hw = doorW / 2;
   // 窗带高度（高楼开两排窗，矮房开一排）
   const winBands = h >= 10 ? [[2, 5], [6.4, 9.4]] : [[2, Math.min(5, h - 1)]];
@@ -616,7 +617,7 @@ function hollowCampusBox(cx, cz, w, d, h, color, win, doorW) {
 hollowCampusBox(LIB.cx, LIB.cz, LIB.w, LIB.d, 14, '#90a4ae', '#cfd8dc', 6);
 // 图书馆大门
 const libDoorGroup = new THREE.Group();
-const libDoorMat = new THREE.MeshStandardMaterial({ color: 0x4e342e, roughness: 0.7 });
+const libDoorMat = stdMat({ color: 0x4e342e, roughness: 0.7 });
 const libDoorL = new THREE.Mesh(new THREE.BoxGeometry(3, 4, 0.3), libDoorMat);
 libDoorL.position.set(-59, 2, -32);
 libDoorL.castShadow = true;
@@ -626,7 +627,7 @@ libDoorR.position.set(-57, 2, -32);
 libDoorR.castShadow = true;
 libDoorGroup.add(libDoorR);
 // 图书馆门框
-const libFrameMat = new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.6 });
+const libFrameMat = stdMat({ color: 0x6d4c41, roughness: 0.6 });
 const libFrameTop = new THREE.Mesh(new THREE.BoxGeometry(8, 0.6, 0.4), libFrameMat);
 libFrameTop.position.set(-58, 4.3, -32);
 libDoorGroup.add(libFrameTop);
@@ -637,7 +638,7 @@ const libFrameR = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4, 0.4), libFrameMat
 libFrameR.position.set(-55, 2, -32);
 libDoorGroup.add(libFrameR);
 // 图书馆门把手
-const libHandleMat = new THREE.MeshStandardMaterial({ color: 0xffd54f, metalness: 0.6, roughness: 0.3 });
+const libHandleMat = stdMat({ color: 0xffd54f, metalness: 0.6, roughness: 0.3 });
 const libHandleL = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), libHandleMat);
 libHandleL.position.set(-58.5, 2, -31.8);
 libDoorGroup.add(libHandleL);
@@ -650,7 +651,7 @@ scene.add(libDoorGroup);
 function makeBookshelf(x, z, rotY = 0) {
   const g = new THREE.Group();
   // 书架框架
-  const shelfMat = new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.8 });
+  const shelfMat = stdMat({ color: 0x6d4c41, roughness: 0.8 });
   const frame = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 0.6), shelfMat);
   frame.position.y = 1.5;
   frame.castShadow = true;
@@ -691,7 +692,7 @@ libBookshelves.forEach(shelf => scene.add(shelf));
 // 图书馆阅读桌
 const libTable = new THREE.Mesh(
   new THREE.BoxGeometry(2.5, 0.1, 1.5),
-  new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 })
+  stdMat({ color: 0x8d6e63, roughness: 0.8 })
 );
 libTable.position.set(-58, 0.75, -40);
 libTable.castShadow = true;
@@ -700,7 +701,7 @@ scene.add(libTable);
 for (let lx of [-1, 1]) for (let lz of [-0.6, 0.6]) {
   const leg = new THREE.Mesh(
     new THREE.CylinderGeometry(0.06, 0.06, 0.75, 6),
-    new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.8 })
+    stdMat({ color: 0x6d4c41, roughness: 0.8 })
   );
   leg.position.set(-58 + lx, 0.375, -40 + lz);
   scene.add(leg);
@@ -709,7 +710,7 @@ for (let lx of [-1, 1]) for (let lz of [-0.6, 0.6]) {
 // 桌上的书（可交互）
 const bookOnTable = new THREE.Mesh(
   new THREE.BoxGeometry(0.6, 0.08, 0.8),
-  new THREE.MeshStandardMaterial({ color: 0xd32f2f, roughness: 0.6 })
+  stdMat({ color: 0xd32f2f, roughness: 0.6 })
 );
 bookOnTable.position.set(-58, 0.84, -40);
 bookOnTable.castShadow = true;
@@ -742,7 +743,7 @@ gymRoof.position.set(GYM.cx, 10.6, GYM.cz); gymRoof.castShadow = true;
 scene.add(gymRoof);
 // 体育馆室内：木质篮球地板
 const gymFloor = new THREE.Mesh(new THREE.BoxGeometry(GYM.w - 2, 0.08, GYM.d - 2),
-  new THREE.MeshStandardMaterial({ color: 0xc98d5f, roughness: 0.9 }));
+  stdMat({ color: 0xc98d5f, roughness: 0.9 }));
 gymFloor.position.set(GYM.cx, 0.4, GYM.cz); gymFloor.receiveShadow = true; scene.add(gymFloor);
 const gymCircle = new THREE.Mesh(new THREE.CircleGeometry(3, 32),
   new THREE.MeshStandardMaterial({ color: 0xe65100, roughness: 0.8, side: THREE.DoubleSide }));
@@ -753,11 +754,11 @@ hollowCampusBox(LAB.cx, LAB.cz, LAB.w, LAB.d, 21, '#b0bec5', '#eceff1', 4);
 function makeLabTable(x, z) {
   const g = new THREE.Group();
   const top = new THREE.Mesh(new THREE.BoxGeometry(3, 0.12, 1.2),
-    new THREE.MeshStandardMaterial({ color: 0x90a4ae, roughness: 0.6 }));
+    stdMat({ color: 0x90a4ae, roughness: 0.6 }));
   top.position.y = 0.9; top.castShadow = true; g.add(top);
   for (let lx of [-1.2, 1.2]) for (let lz of [-0.4, 0.4]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 6),
-      new THREE.MeshStandardMaterial({ color: 0x546e7a, roughness: 0.8 }));
+      stdMat({ color: 0x546e7a, roughness: 0.8 }));
     leg.position.set(lx, 0.45, lz); g.add(leg);
   }
   // 烧瓶
@@ -772,7 +773,7 @@ function makeLabTable(x, z) {
 const computerRow = new THREE.Group();
 [[-53.5, 3.4], [-53.5, 1.6], [-53.5, -0.2]].forEach(([x, z]) => {
   const desk = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.8),
-    new THREE.MeshStandardMaterial({ color: 0xb0bec5, roughness: 0.7 }));
+    stdMat({ color: 0xb0bec5, roughness: 0.7 }));
   desk.position.set(x, 0.72, z); desk.castShadow = true; computerRow.add(desk);
   const legL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.7),
     new THREE.MeshStandardMaterial({ color: 0x78909c }));
@@ -787,7 +788,7 @@ const computerRow = new THREE.Group();
   stand.position.set(x, 0.83, z - 0.12); computerRow.add(stand);
   // 小键盘
   const kb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.18),
-    new THREE.MeshStandardMaterial({ color: 0xcfd8dc, roughness: 0.6 }));
+    stdMat({ color: 0xcfd8dc, roughness: 0.6 }));
   kb.position.set(x, 0.78, z + 0.18); computerRow.add(kb);
 });
 scene.add(computerRow);
@@ -798,11 +799,11 @@ scene.add(computerRow);
 ============================================================ */
 // 农场泥土地面
 const farmSoil = new THREE.Mesh(new THREE.PlaneGeometry(20, 26),
-  new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 1 }));
+  stdMat({ color: 0x8d6e63, roughness: 1 }));
 farmSoil.rotation.x = -Math.PI / 2; farmSoil.position.set(-80, 0.05, 35);
 farmSoil.receiveShadow = true; scene.add(farmSoil);
 // 白色低矮栅栏围一圈（留北面入口 z≈24）
-const fenceMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f0, roughness: 0.8 });
+const fenceMat = stdMat({ color: 0xf5f5f0, roughness: 0.8 });
 function fenceSeg(x0: number, x1: number, z0: number, z1: number) {
   const horiz = Math.abs(x1 - x0) > Math.abs(z1 - z0);
   const len = horiz ? x1 - x0 : z1 - z0;
@@ -830,18 +831,18 @@ const farmSign = makeBuildingSign('🌾 生态农场', 6, 1.6, '#7cb342', '#ffff
 farmSign.position.set(-70, 2.6, 25); farmSign.rotation.y = Math.PI / 5; scene.add(farmSign);
 [-2, 2].forEach(off => {
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.4, 8),
-    new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.9 }));
+    stdMat({ color: 0x6d4c41, roughness: 0.9 }));
   post.position.set(-70 + off * Math.cos(Math.PI / 5), 1.2, 25 - off * Math.sin(Math.PI / 5));
   post.castShadow = true; scene.add(post);
 });
 // 蔬菜畦（4 条深色土垄 + 绿色作物行）
 [[-80, 42], [-80, 38], [-80, 34], [-80, 30]].forEach(([x, z]) => {
   const bed = new THREE.Mesh(new THREE.BoxGeometry(10, 0.3, 2.4),
-    new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 1 }));
+    stdMat({ color: 0x5d4037, roughness: 1 }));
   bed.position.set(x, 0.15, z); bed.receiveShadow = true; scene.add(bed);
   for (let i = -4; i <= 4; i++) {
     const crop = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6),
-      new THREE.MeshStandardMaterial({ color: 0x66bb6a, roughness: 0.9 }));
+      stdMat({ color: 0x66bb6a, roughness: 0.9 }));
     crop.position.set(x + i * 1.1, 0.42, z); crop.castShadow = true; scene.add(crop);
   }
 });
@@ -867,7 +868,7 @@ scene.add(greenhouse);
 addCollider(-87.7, -81.3, 36.8, 43.2);
 // 关卡1 道具：竹竿 + 测量标尺（农场中部空地）
 const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2, 8),
-  new THREE.MeshStandardMaterial({ color: 0xc8a165, roughness: 0.8 }));
+  stdMat({ color: 0xc8a165, roughness: 0.8 }));
 pole.position.set(-76, 1, 33); pole.castShadow = true; scene.add(pole);
 // 竹竿影子（深色贴地长条，影长 3 米朝南偏西）
 const poleShadow = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 3),
@@ -876,18 +877,18 @@ poleShadow.rotation.x = -Math.PI / 2; poleShadow.rotation.z = 0.5;
 poleShadow.position.set(-75.2, 0.08, 34.2); scene.add(poleShadow);
 // 卷尺标尺（黄色小盒 + 拉出的尺带）
 const tapeBox = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.5),
-  new THREE.MeshStandardMaterial({ color: 0xfdd835, roughness: 0.5 }));
+  stdMat({ color: 0xfdd835, roughness: 0.5 }));
 tapeBox.position.set(-77.2, 0.15, 32.2); tapeBox.castShadow = true; scene.add(tapeBox);
 const tapeBand = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.02, 0.12),
-  new THREE.MeshStandardMaterial({ color: 0xfdd835, roughness: 0.5 }));
+  stdMat({ color: 0xfdd835, roughness: 0.5 }));
 tapeBand.position.set(-75.9, 0.09, 32.2); tapeBand.rotation.y = 0.5; scene.add(tapeBand);
 // 关卡3 道具：研学展板（木架 + 白板面）
 const boardStand = new THREE.Group();
 const bFrame = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.2, 0.12),
-  new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 }));
+  stdMat({ color: 0x8d6e63, roughness: 0.8 }));
 bFrame.position.y = 1.6; bFrame.castShadow = true; boardStand.add(bFrame);
 const bFace = new THREE.Mesh(new THREE.BoxGeometry(3.3, 1.9, 0.06),
-  new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.7 }));
+  stdMat({ color: 0xfafafa, roughness: 0.7 }));
 bFace.position.set(0, 1.6, 0.08); boardStand.add(bFace);
 // 展板上的小色块（成果板块）
 for (const [bx, by, col] of [[-0.8, 2.1, 0x7cb342], [0.8, 2.1, 0x29b6f6], [-0.8, 1.1, 0xffca28], [0.8, 1.1, 0xef5350]] as [number, number, number][]) {
@@ -914,10 +915,10 @@ for (const sx of [-86, -83, -80, -77]) {
 // 周大爷的小木屋（农场西南角，装饰）
 const hutW = 5, hutD = 4, hutH = 3;
 const hutBody = new THREE.Mesh(new THREE.BoxGeometry(hutW, hutH, hutD),
-  new THREE.MeshStandardMaterial({ color: 0xa1887f, roughness: 0.9 }));
+  stdMat({ color: 0xa1887f, roughness: 0.9 }));
 hutBody.position.set(-84.5, hutH / 2, 26.5); hutBody.castShadow = true; hutBody.receiveShadow = true; scene.add(hutBody);
 const hutRoof = new THREE.Mesh(new THREE.ConeGeometry(4.2, 1.6, 4),
-  new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.9 }));
+  stdMat({ color: 0x6d4c41, roughness: 0.9 }));
 hutRoof.rotation.y = Math.PI / 4; hutRoof.position.set(-84.5, hutH + 0.8, 26.5); hutRoof.castShadow = true; scene.add(hutRoof);
 addCollider(-87, -82, 24.5, 28.5);
 
@@ -927,13 +928,13 @@ addCollider(-87, -82, 24.5, 28.5);
 ============================================================ */
 // 舞台基座（木质台面）
 const stageBase = new THREE.Mesh(new THREE.BoxGeometry(24, 1.0, 10),
-  new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.85 }));
+  stdMat({ color: 0x8d6e63, roughness: 0.85 }));
 stageBase.position.set(-28, 0.5, 94); stageBase.castShadow = true; stageBase.receiveShadow = true;
 scene.add(stageBase);
 addCollider(-40, -16, 89, 99.5);
 // 舞台地板（浅色）
 const stageFloor = new THREE.Mesh(new THREE.BoxGeometry(23.4, 0.1, 9.4),
-  new THREE.MeshStandardMaterial({ color: 0xd7ccc8, roughness: 0.7 }));
+  stdMat({ color: 0xd7ccc8, roughness: 0.7 }));
 stageFloor.position.set(-28, 1.05, 94); stageFloor.receiveShadow = true; scene.add(stageFloor);
 // 背景投影幕（大屏，黑板报投影在演出时用；emissive 让它在傍晚也醒目）
 const projScreen = new THREE.Mesh(new THREE.BoxGeometry(16, 7, 0.3),
@@ -942,29 +943,29 @@ projScreen.position.set(-28, 5.2, 98.8); scene.add(projScreen);
 // 两侧幕布（紫红大柱）
 for (const cx of [-37.5, -18.5]) {
   const curtain = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.9, 7.5, 12),
-    new THREE.MeshStandardMaterial({ color: 0xad1457, roughness: 0.9 }));
+    stdMat({ color: 0xad1457, roughness: 0.9 }));
   curtain.position.set(cx, 4.5, 98.5); curtain.castShadow = true; scene.add(curtain);
 }
 // 顶部横幕
 const valance = new THREE.Mesh(new THREE.BoxGeometry(20, 1.4, 0.5),
-  new THREE.MeshStandardMaterial({ color: 0x880e4f, roughness: 0.9 }));
+  stdMat({ color: 0x880e4f, roughness: 0.9 }));
 valance.position.set(-28, 8.6, 98.5); scene.add(valance);
 // 舞台左侧：三角钢琴（苏雅伴奏位）
 const pianoBody = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.9, 1.6),
   new THREE.MeshStandardMaterial({ color: 0x212121, roughness: 0.35, metalness: 0.2 }));
 pianoBody.position.set(-36, 1.55, 95.5); pianoBody.castShadow = true; scene.add(pianoBody);
 const pianoLid = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 1.5),
-  new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.3 }));
+  stdMat({ color: 0x1a1a1a, roughness: 0.3 }));
 pianoLid.position.set(-36, 2.05, 95.3); pianoLid.rotation.y = 0.25; scene.add(pianoLid);
 const pianoKeys = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 0.35),
-  new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.4 }));
+  stdMat({ color: 0xfafafa, roughness: 0.4 }));
 pianoKeys.position.set(-34.8, 1.55, 96.3); scene.add(pianoKeys);
 // 话筒架（林小天领衔位）
 const micPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 8),
-  new THREE.MeshStandardMaterial({ color: 0x9e9e9e, metalness: 0.6, roughness: 0.3 }));
+  stdMat({ color: 0x9e9e9e, metalness: 0.6, roughness: 0.3 }));
 micPole.position.set(-24, 1.85, 94.5); scene.add(micPole);
 const micHead = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8),
-  new THREE.MeshStandardMaterial({ color: 0x424242, metalness: 0.5, roughness: 0.4 }));
+  stdMat({ color: 0x424242, metalness: 0.5, roughness: 0.4 }));
 micHead.position.set(-24, 2.7, 94.5); scene.add(micHead);
 // 舞台灯架 + 暖色射灯（emissive）
 for (const lx of [-36, -28, -20]) {
@@ -978,7 +979,7 @@ for (const lx of [-36, -28, -20]) {
 // 观众席：草坪上的小板凳两排
 for (const rz of [84, 80]) for (const rx of [-36, -30, -24, -18]) {
   const bench = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.35, 0.5),
-    new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.9 }));
+    stdMat({ color: 0x8d6e63, roughness: 0.9 }));
   bench.position.set(rx, 0.2, rz); bench.castShadow = true; scene.add(bench);
 }
 // 舞台木牌（观众席前，双立柱落地）
@@ -986,7 +987,7 @@ const stageSign = makeBuildingSign('🎭 汇演舞台', 6, 1.6, '#7e57c2', '#fff
 stageSign.position.set(-28, 3.4, 88.5); scene.add(stageSign);
 [-2, 2].forEach(off => {
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.6, 8),
-    new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.9 }));
+    stdMat({ color: 0x5d4037, roughness: 0.9 }));
   post.position.set(-28 + off, 1.3, 88.5); post.castShadow = true; scene.add(post);
 });
 
@@ -996,11 +997,11 @@ hollowCampusBox(CAF.cx, CAF.cz, CAF.w, CAF.d, 6, '#ffcc80', '#fff3e0', 12);
 function makeTable(x, z) {
   const g = new THREE.Group();
   const top = new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 1.2),
-    new THREE.MeshStandardMaterial({ color: 0xa1887f, roughness: 0.8 }));
+    stdMat({ color: 0xa1887f, roughness: 0.8 }));
   top.position.y = 0.75; top.castShadow = true; g.add(top);
   for (let lx of [-0.8, 0.8]) for (let lz of [-0.4, 0.4]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.75, 6),
-      new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.8 }));
+      stdMat({ color: 0x6d4c41, roughness: 0.8 }));
     leg.position.set(lx, 0.4, lz); g.add(leg);
   }
   g.position.set(x, 0, z);
@@ -1011,12 +1012,12 @@ function makeTable(x, z) {
 [[-55, 50], [-55, 54], [-55, 58], [-58, 56], [-52, 56]].forEach(([x, z]) => {
   for (const dz of [-1.0, 1.0]) {
     const bench = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.07, 0.4),
-      new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 }));
+      stdMat({ color: 0x8d6e63, roughness: 0.8 }));
     bench.position.set(x, 0.45, z + dz); bench.castShadow = true;
     scene.add(bench);
     for (const lx of [-0.75, 0.75]) {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 6),
-        new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.8 }));
+        stdMat({ color: 0x6d4c41, roughness: 0.8 }));
       leg.position.set(x + lx, 0.225, z + dz);
       scene.add(leg);
     }
@@ -1027,13 +1028,13 @@ hollowCampusBox(DORM.cx, DORM.cz, DORM.w, DORM.d, 28, '#ffab91', '#ffe0e0', 4);
 // 宿舍内部：上下铺床位
 function makeBed(x, z, rotY = 0) {
   const g = new THREE.Group();
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 });
+  const frameMat = stdMat({ color: 0x8d6e63, roughness: 0.8 });
   for (let lvl of [0, 1]) {
     const y = lvl * 1.5;
     const frame = new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 0.9), frameMat);
     frame.position.y = y + 0.55; frame.castShadow = true; g.add(frame);
     const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.35),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }));
+      stdMat({ color: 0xffffff, roughness: 0.9 }));
     pillow.position.set(0.55, y + 0.65, 0); g.add(pillow);
     for (let px of [-0.8, 0.8]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.15, 0.08), frameMat);
@@ -1048,11 +1049,11 @@ function makeBed(x, z, rotY = 0) {
 hollowCampusBox(ADMIN.cx, ADMIN.cz, ADMIN.w, ADMIN.d, 14, '#e0e0e0', '#b3e5fc', 4);
 // 行政楼内部：前台桌
 const adminDesk = new THREE.Mesh(new THREE.BoxGeometry(4, 0.1, 1.4),
-  new THREE.MeshStandardMaterial({ color: 0xa1887f, roughness: 0.8 }));
+  stdMat({ color: 0xa1887f, roughness: 0.8 }));
 adminDesk.position.set(ADMIN.cx, 0.75, ADMIN.cz); adminDesk.castShadow = true; scene.add(adminDesk);
 for (let lx of [-1.6, 1.6]) for (let lz of [-0.5, 0.5]) {
   const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.75, 6),
-    new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.8 }));
+    stdMat({ color: 0x6d4c41, roughness: 0.8 }));
   leg.position.set(ADMIN.cx + lx, 0.375, ADMIN.cz + lz); scene.add(leg);
 }
 
@@ -1072,7 +1073,7 @@ function makeToilet(x, z, color, signColor, name) {
   }
   // 地板
   const floor = new THREE.Mesh(new THREE.BoxGeometry(7, 0.3, 7),
-    new THREE.MeshStandardMaterial({ color: 0xd0d0d0, roughness: 0.9 }));
+    stdMat({ color: 0xd0d0d0, roughness: 0.9 }));
   floor.position.set(x, 0.15, z); floor.receiveShadow = true; grp.add(floor);
   // 北墙 + 东西墙 + 南墙（留门洞）+ 门楣
   seg(xL, xR, zN, zN + th, 0, h, wallMat);                 // 北墙
@@ -1083,7 +1084,7 @@ function makeToilet(x, z, color, signColor, name) {
   seg(x - halfW, x + halfW, zS - th, zS, 4, h, wallMat);   // 门楣（门高 4，角色约 3.6 高）
   // 屋顶（保留原圆锥造型）
   const roof = new THREE.Mesh(new THREE.ConeGeometry(6, 2, 4),
-    new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.8 }));
+    stdMat({ color: 0x6d4c41, roughness: 0.8 }));
   roof.rotation.y = Math.PI / 4; roof.position.set(x, 6, z); roof.castShadow = true;
   grp.add(roof);
   // 门（门洞处）
@@ -1122,14 +1123,14 @@ buildingSigns.forEach(s => {
 ============================================================ */
 // 跑道 + 足球场
 const trackOuter = new THREE.Mesh(new THREE.RingGeometry(FIELD.r - 5, FIELD.r, 60, 1, 0, Math.PI * 2),
-  new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.95 }));
+  stdMat({ color: 0xc0392b, roughness: 0.95 }));
 trackOuter.rotation.x = -Math.PI / 2; trackOuter.position.set(FIELD.cx, 0.06, FIELD.cz); trackOuter.receiveShadow = true;
 scene.add(trackOuter);
 const lane = new THREE.Mesh(new THREE.RingGeometry(FIELD.r - 5.1, FIELD.r - 4.9, 60, 1, 0, Math.PI * 2),
-  new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }));
+  stdMat({ color: 0xffffff, roughness: 1 }));
 lane.rotation.x = -Math.PI / 2; lane.position.set(FIELD.cx, 0.07, FIELD.cz); scene.add(lane);
 const infield = new THREE.Mesh(new THREE.CircleGeometry(FIELD.r - 5, 60),
-  new THREE.MeshStandardMaterial({ color: 0x66bb6a, roughness: 1 }));
+  stdMat({ color: 0x66bb6a, roughness: 1 }));
 infield.rotation.x = -Math.PI / 2; infield.position.set(FIELD.cx, 0.05, FIELD.cz); infield.receiveShadow = true;
 scene.add(infield);
 const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff });
@@ -1143,7 +1144,7 @@ const FR = FIELD.r - 5;
 function fieldRect(x0, z0, x1, z1) { fieldLinePts([[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]); }
 fieldRect(-11, -7, -8, 7); fieldRect(11, -7, 8, 7);
 function goal(x) {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.3, roughness: 0.4 });
+  const m = stdMat({ color: 0xffffff, metalness: 0.3, roughness: 0.4 });
   const g = new THREE.Group();
   const l1 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4, 8), m); l1.position.set(-3, 2, 0); g.add(l1);
   const l2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4, 8), m); l2.position.set(3, 2, 0); g.add(l2);
@@ -1154,7 +1155,7 @@ function goal(x) {
 goal(-11); goal(11);
 
 // 篮球场
-const courtMat = new THREE.MeshStandardMaterial({ color: 0xd7a25e, roughness: 0.95 });
+const courtMat = stdMat({ color: 0xd7a25e, roughness: 0.95 });
 const court = new THREE.Mesh(new THREE.BoxGeometry(COURT.w, 0.15, COURT.d), courtMat);
 court.position.set(COURT.cx, 0.08, COURT.cz); court.receiveShadow = true; scene.add(court);
 const courtLineMat = new THREE.LineBasicMaterial({ color: 0xffffff });
@@ -1171,14 +1172,14 @@ courtLine(COURT.cx - COURT.w / 2, COURT.cz, COURT.cx + COURT.w / 2, COURT.cz);
 const hoopPos = new THREE.Vector3(COURT.cx, 4, COURT.cz - COURT.d / 2 + 3); // 篮筐位置
 // 篮球架
 const hoopGroup = new THREE.Group(); scene.add(hoopGroup);
-const postMat = new THREE.MeshStandardMaterial({ color: 0x616161, metalness: 0.5, roughness: 0.5 });
+const postMat = stdMat({ color: 0x616161, metalness: 0.5, roughness: 0.5 });
 const postM = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 5, 10), postMat);
 postM.position.set(hoopPos.x, 2.5, hoopPos.z + 0.8); postM.castShadow = true; hoopGroup.add(postM);
 const board2 = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 0.1),
-  new THREE.MeshStandardMaterial({ color: 0xeceff1, roughness: 0.6 }));
+  stdMat({ color: 0xeceff1, roughness: 0.6 }));
 board2.position.set(hoopPos.x, 4.5, hoopPos.z - 0.05); board2.castShadow = true; hoopGroup.add(board2);
 const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.05, 8, 24),
-  new THREE.MeshStandardMaterial({ color: 0xff7043, metalness: 0.4, roughness: 0.4 }));
+  stdMat({ color: 0xff7043, metalness: 0.4, roughness: 0.4 }));
 ring.rotation.x = Math.PI / 2; ring.position.set(hoopPos.x, hoopPos.y, hoopPos.z); hoopGroup.add(ring);
 const net = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.3, 0.6, 12, 1, true),
   new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, side: THREE.DoubleSide }));
@@ -1187,7 +1188,7 @@ net.position.set(hoopPos.x, hoopPos.y - 0.3, hoopPos.z); hoopGroup.add(net);
 // 游乐设施（滑梯 / 秋千 / 跷跷板）
 function makeSlide() {
   const g = new THREE.Group();
-  const ladderMat = new THREE.MeshStandardMaterial({ color: 0xfdd835, metalness: 0.3, roughness: 0.5 });
+  const ladderMat = stdMat({ color: 0xfdd835, metalness: 0.3, roughness: 0.5 });
   for (let i = -1.5; i <= 1.5; i += 1.5) {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.15, 4, 0.15), ladderMat);
     rail.position.set(i, 2, -1); rail.castShadow = true; g.add(rail);
@@ -1197,7 +1198,7 @@ function makeSlide() {
     rung.position.set(0, h, -1); g.add(rung);
   }
   const plat = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.2, 2),
-    new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 }));
+    stdMat({ color: 0x8d6e63, roughness: 0.8 }));
   plat.position.set(0, 3.6, 0); plat.castShadow = true; g.add(plat);
   const slideMat = new THREE.MeshStandardMaterial({ color: 0xef5350, roughness: 0.5, side: THREE.DoubleSide });
   for (let i = 0; i < 12; i++) {
@@ -1212,7 +1213,7 @@ function makeSlide() {
 }
 function makeSwing() {
   const g = new THREE.Group();
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1976d2, metalness: 0.4, roughness: 0.5 });
+  const frameMat = stdMat({ color: 0x1976d2, metalness: 0.4, roughness: 0.5 });
   for (let sx of [-2, 2]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4, 8), frameMat);
     leg.position.set(sx, 2, 5); leg.rotation.z = sx > 0 ? 0.2 : -0.2; leg.castShadow = true; g.add(leg);
@@ -1220,9 +1221,9 @@ function makeSwing() {
   }
   const topbar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4.5, 8), frameMat);
   topbar.rotation.z = Math.PI / 2; topbar.position.set(0, 4, 6); g.add(topbar);
-  const ropeMat = new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.9 });
+  const ropeMat = stdMat({ color: 0x6d4c41, roughness: 0.9 });
   const seat = new THREE.Mesh(new THREE.BoxGeometry(1, 0.1, 0.6),
-    new THREE.MeshStandardMaterial({ color: 0xff7043, roughness: 0.7 }));
+    stdMat({ color: 0xff7043, roughness: 0.7 }));
   seat.position.set(0, 1.8, 6); seat.castShadow = true; g.add(seat);
   for (let rx of [-0.4, 0.4]) {
     const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 6), ropeMat);
@@ -1234,10 +1235,10 @@ function makeSwing() {
 function makeSeesaw() {
   const g = new THREE.Group();
   const board = new THREE.Mesh(new THREE.BoxGeometry(6, 0.2, 0.6),
-    new THREE.MeshStandardMaterial({ color: 0x66bb6a, roughness: 0.7 }));
+    stdMat({ color: 0x66bb6a, roughness: 0.7 }));
   board.position.set(0, 1.2, 10); board.castShadow = true; g.add(board);
   const pivot = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.2, 4),
-    new THREE.MeshStandardMaterial({ color: 0xfdd835, roughness: 0.6 }));
+    stdMat({ color: 0xfdd835, roughness: 0.6 }));
   pivot.position.set(0, 0.6, 10); pivot.castShadow = true; g.add(pivot);
   for (let hx of [-2.5, 2.5]) {
     const h = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 6),
@@ -1255,7 +1256,7 @@ const seesaw = makeSeesaw(); seesaw.position.z = 3; seesaw.position.x = 1; playG
 // 喷泉
 const fountainGroup = new THREE.Group();
 const fountainBase = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, 1.2, 24),
-  new THREE.MeshStandardMaterial({ color: 0x9e9e9e, roughness: 0.7 }));
+  stdMat({ color: 0x9e9e9e, roughness: 0.7 }));
 fountainBase.position.set(FOUNTAIN.x, 0.6, FOUNTAIN.z); fountainBase.castShadow = true; fountainGroup.add(fountainBase);
 const fountainWater = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.2, 24),
   new THREE.MeshStandardMaterial({ color: 0x4fc3f7, roughness: 0.15, transparent: true, opacity: 0.85 }));
@@ -1297,10 +1298,10 @@ scene.add(fountainGroup);
 function flowerBed(x, z) {
   const g = new THREE.Group();
   const base = new THREE.Mesh(new THREE.BoxGeometry(4, 0.5, 2.4),
-    new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.9 }));
+    stdMat({ color: 0x6d4c41, roughness: 0.9 }));
   base.position.y = 0.25; base.castShadow = true; g.add(base);
   const soil = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.1, 1.8),
-    new THREE.MeshStandardMaterial({ color: 0x4e342e, roughness: 1 }));
+    stdMat({ color: 0x4e342e, roughness: 1 }));
   soil.position.y = 0.52; g.add(soil);
   for (let i = 0; i < 7; i++) {
     const fx = -1.4 + (i % 4) * 0.9, fz = (Math.random() - 0.5) * 1;
@@ -1318,12 +1319,12 @@ flowerBed(GARDEN.x - 5, GARDEN.z - 2);
 // 长椅
 function makeBench(x, z, rot) {
   const g = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8 });
+  const wood = stdMat({ color: 0x8d6e63, roughness: 0.8 });
   const seat = new THREE.Mesh(new THREE.BoxGeometry(2, 0.12, 0.6), wood);
   seat.position.y = 0.6; seat.castShadow = true; g.add(seat);
   const back = new THREE.Mesh(new THREE.BoxGeometry(2, 0.7, 0.1), wood);
   back.position.set(0, 0.95, -0.28); back.castShadow = true; g.add(back);
-  const legMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.9 });
+  const legMat = stdMat({ color: 0x5d4037, roughness: 0.9 });
   for (let lx of [-0.7, 0.7]) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.6, 0.6), legMat);
     leg.position.set(lx, 0.3, 0); g.add(leg);
@@ -1337,48 +1338,69 @@ makeBench(70, -14, 1.5);
 makeBench(-60, 35, 0.6);
 
 /* ============================================================
-   树木 + 路灯
+   树木 + 路灯 —— InstancedMesh 实例化
+   18 棵树 × 2 Mesh + 14 盏路灯 × 2 Mesh = 64 个 draw call → 4 个。
+   树干/树冠/灯柱用非均匀 scale 表达树的随机大小差异；
+   灯头单独留独立材质（昼夜 emissiveIntensity 要动态调，不能共享缓存）。
 ============================================================ */
-function makeTree(x, z, scale = 1) {
-  const g = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * scale, 0.5 * scale, 3 * scale, 8),
-    new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.9 }));
-  trunk.position.y = 1.5 * scale; trunk.castShadow = true; g.add(trunk);
-  const leaves = new THREE.Mesh(new THREE.SphereGeometry(2 * scale, 12, 10),
-    new THREE.MeshStandardMaterial({ color: 0x558b2f, roughness: 0.9 }));
-  leaves.position.y = (3 + 1.6) * scale; leaves.castShadow = true; g.add(leaves);
-  g.position.set(x, 0, z); scene.add(g);
+{
+  const treeSpots = [
+    [-28, -50], [-40, -25], [16, 50], [-18, -10], [28, -8], [-42, 12],
+    [42, -12], [-40, -45], [40, 45], [0, 58], [0, -58], [-20, 60], [20, -60],
+    [50, 68], [-50, 20], [30, -40], [-30, 68], [68, 30],
+  ];
+  const n = treeSpots.length;
+  const trunkGeo = new THREE.CylinderGeometry(0.35, 0.5, 3, 8);
+  const leavesGeo = new THREE.SphereGeometry(2, 12, 10);
+  const trunkInst = new THREE.InstancedMesh(trunkGeo, stdMat({ color: 0x6d4c41, roughness: 0.9 }), n);
+  const leavesInst = new THREE.InstancedMesh(leavesGeo, stdMat({ color: 0x558b2f, roughness: 0.9 }), n);
+  trunkInst.castShadow = leavesInst.castShadow = true;
+  const _m = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) {
+    const [x, z] = treeSpots[i];
+    const s = 0.9 + Math.random() * 0.4;
+    _m.makeScale(s, s, s); _m.setPosition(x, 1.5 * s, z);
+    trunkInst.setMatrixAt(i, _m);
+    _m.makeScale(s, s, s); _m.setPosition(x, (3 + 1.6) * s, z);
+    leavesInst.setMatrixAt(i, _m);
+  }
+  scene.add(trunkInst, leavesInst);
 }
-const treeSpots = [
-  [-28, -50], [-40, -25], [16, 50], [-18, -10], [28, -8], [-42, 12],
-  [42, -12], [-40, -45], [40, 45], [0, 58], [0, -58], [-20, 60], [20, -60],
-  [50, 68], [-50, 20], [30, -40], [-30, 68], [68, 30],
-];
-treeSpots.forEach(([x, z]) => makeTree(x, z, 0.9 + Math.random() * 0.4));
 
 const lampHeads = [];
-function makeLamp(x, z) {
-  const g = new THREE.Group();
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 5, 8),
-    new THREE.MeshStandardMaterial({ color: 0x555555, metalness: 0.7, roughness: 0.4 }));
-  post.position.y = 2.5; post.castShadow = true; g.add(post);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 10),
-    new THREE.MeshStandardMaterial({ color: 0xfff59d, emissive: 0xffe082, emissiveIntensity: 0.6 }));
-  head.position.y = 5; g.add(head);
-  g.position.set(x, 0, z); scene.add(g);
-  lampHeads.push(head);
+{
+  const lampSpots: [number, number][] = [];
+  [24, 40, 56, 72, 90].forEach(z => { lampSpots.push([-6, z], [6, z]); });
+  [-70, -20, 30, 70].forEach(x => lampSpots.push([x, 10]));
+  const n = lampSpots.length;
+  const postGeo = new THREE.CylinderGeometry(0.12, 0.16, 5, 8);
+  const headGeo = new THREE.SphereGeometry(0.4, 12, 10);
+  const postInst = new THREE.InstancedMesh(postGeo, stdMat({ color: 0x555555, metalness: 0.7, roughness: 0.4 }), n);
+  postInst.castShadow = true;
+  // 灯头材质独立（main.applySky 每帧调 emissiveIntensity，不能进共享缓存）
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xfff59d, emissive: 0xffe082, emissiveIntensity: 0.6 });
+  const headInst = new THREE.InstancedMesh(headGeo, headMat, n);
+  const _m = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) {
+    const [x, z] = lampSpots[i];
+    _m.identity().setPosition(x, 2.5, z);
+    postInst.setMatrixAt(i, _m);
+    _m.identity().setPosition(x, 5, z);
+    headInst.setMatrixAt(i, _m);
+  }
+  scene.add(postInst, headInst);
+  // 昼夜系统按材质统一调亮度（原来遍历每个 head mesh，现在一个材质搞定）
+  lampHeads.push(headMat as any);
 }
-[24, 40, 56, 72, 90].forEach(z => { makeLamp(-6, z); makeLamp(6, z); });
-[-70, -20, 30, 70].forEach(x => makeLamp(x, 10));
 
 // 停车场（宿舍东侧空地）：混凝土停车坪 + 车位白线 + 静态车辆
 {
   const lotX = 70, lotZ = 74, lotW = 26, lotD = 16;   // 宿舍东侧空地，x∈[57,83]，避开操场跑道（跑道外缘 x=85）
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(lotW, lotD),
-    new THREE.MeshStandardMaterial({ color: 0x9e9e9e, roughness: 1 }));
+    stdMat({ color: 0x9e9e9e, roughness: 1 }));
   pad.rotation.x = -Math.PI / 2; pad.position.set(lotX, 0.05, lotZ); pad.receiveShadow = true; scene.add(pad);
   // 车位白线（3 个车位，车头朝西一列排开）
-  const lineMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.9 });
+  const lineMat = stdMat({ color: 0xf5f5f5, roughness: 0.9 });
   for (const cz of [lotZ - 5, lotZ, lotZ + 5]) {
     [-1, 1].forEach(s => {
       const line = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 6.5), lineMat);
@@ -1447,7 +1469,7 @@ roadMesh(6, 18, 0, CAMPUS_HALF_Z + ROAD_W / 2, true);
 
 // 斑马线（校门口横穿南环路）
 function crosswalk(x, z, horizontal) {
-  const cwMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.8 });
+  const cwMat = stdMat({ color: 0xf5f5f5, roughness: 0.8 });
   for (let i = 0; i < 6; i++) {
     const stripe = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 3), cwMat);
     stripe.rotation.x = -Math.PI / 2;
@@ -1485,7 +1507,7 @@ function makeCityBuilding(x, z, w, d, h, style) {
     top.position.y = h + 0.3; top.castShadow = true; grp.add(top);
     if (Math.random() > 0.5) {
       const ac = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 2),
-        new THREE.MeshStandardMaterial({ color: 0x90a4ae, roughness: 0.8 }));
+        stdMat({ color: 0x90a4ae, roughness: 0.8 }));
       ac.position.set(w * 0.2, h + 1, d * 0.2); ac.castShadow = true; grp.add(ac);
     }
   } else if (style === 'antenna') {
@@ -1500,7 +1522,7 @@ function makeCityBuilding(x, z, w, d, h, style) {
     bulb.position.y = h + 6.5; grp.add(bulb);
   } else if (style === 'dome') {
     const dome = new THREE.Mesh(new THREE.SphereGeometry(Math.min(w, d) * 0.45, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: 0xb0bec5, metalness: 0.4, roughness: 0.5 }));
+      stdMat({ color: 0xb0bec5, metalness: 0.4, roughness: 0.5 }));
     dome.position.y = h; dome.castShadow = true; grp.add(dome);
   }
   grp.position.set(x, 0, z);
@@ -1558,7 +1580,7 @@ accessibleBuildings.forEach(b => {
   addCollider(b.x - b.w / 2, b.x - 2, b.z - b.d / 2, b.z - b.d / 2 + 0.9);              // 南墙-左（门洞）
   addCollider(b.x + 2, b.x + b.w / 2, b.z - b.d / 2, b.z - b.d / 2 + 0.9);              // 南墙-右（门洞）
   // 每层楼板（玩家乘电梯到楼层后有地面可站）
-  const slabMat = new THREE.MeshStandardMaterial({ color: 0x90a4ae, roughness: 0.9 });
+  const slabMat = stdMat({ color: 0x90a4ae, roughness: 0.9 });
   for (let fi = 1; fi <= Math.floor(b.h / 4); fi++) {
     const slab = new THREE.Mesh(new THREE.BoxGeometry(b.w - 0.8, 0.2, b.d - 0.8), slabMat);
     slab.position.set(b.x, fi * 4 - 0.1, b.z);
@@ -1570,7 +1592,7 @@ accessibleBuildings.forEach(b => {
   door.position.set(b.x, 2, b.z - b.d / 2 - 0.2);
   door.castShadow = true; scene.add(door);
   // 门牌
-  const signMat = new THREE.MeshStandardMaterial({ color: 0xfff8e1, roughness: 0.4 });
+  const signMat = stdMat({ color: 0xfff8e1, roughness: 0.4 });
   const sign = new THREE.Mesh(new THREE.BoxGeometry(3, 0.8, 0.1), signMat);
   sign.position.set(b.x, 5.5, b.z - b.d / 2 - 0.15);
   scene.add(sign);
@@ -1587,7 +1609,7 @@ accessibleBuildings.forEach(b => {
   }
   // 楼顶地砖
   const roofFloor = new THREE.Mesh(new THREE.BoxGeometry(b.w - 0.6, 0.1, b.d - 0.6),
-    new THREE.MeshStandardMaterial({ color: 0x78909c, roughness: 0.9 }));
+    stdMat({ color: 0x78909c, roughness: 0.9 }));
   roofFloor.position.set(b.x, b.h + 0.05, b.z);
   roofFloor.receiveShadow = true; scene.add(roofFloor);
   b.entry = new THREE.Vector3(b.x, 0, b.z - b.d / 2 - 3);
