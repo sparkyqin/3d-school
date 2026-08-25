@@ -1203,8 +1203,6 @@ const moveVel = new THREE.Vector3();
 let yaw = 0;
 let camYaw = 0;
 let camPitch = -0.35;
-let idleCamT = 0;       // 静止运镜：玩家静止且未动镜头的累计秒数
-let lastCamYaw = camYaw;
 const CAM_DIST = 8;
 const CAM_HEIGHT = 5.5;
 const SPEED = 8;
@@ -1232,45 +1230,9 @@ const indoorBounds = {
   gym: GYM, dorm: DORM, lab: LAB, admin: ADMIN,
 };
 function updateCamera() {
-  // 静止运镜：静止且未手动转视角 6s 后，相机极缓环绕（BotW/原神待机感）；
-  // 任何移动/操作立即交还控制权
-  if (moving || camYaw !== lastCamYaw || stateLock || commute.rideActive) idleCamT = 0;
-  else idleCamT += 1 / 60;
-  lastCamYaw = camYaw;
-  const idleYaw = idleCamT > 6 ? (idleCamT - 6) * 0.012 : 0;   // 缓到几乎察觉不到
-  const effYaw = camYaw + idleYaw;
-  const back = new THREE.Vector3(Math.sin(effYaw), 0, Math.cos(effYaw));
+  const back = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw));
   const camPos = girl.position.clone().addScaledVector(back, CAM_DIST);
   camPos.y += CAM_HEIGHT;
-
-  // 相机防穿墙：从目标头顶向相机做 2D 碰撞检测，撞到 collider 就把相机拉到墙前
-  // （室内已有 bounds 限制，这里只处理户外的建筑外墙/围墙）
-  if (!commute.atHome && !currentFloorBuilding && !currentRooftop && !(stateLock && indoorBounds[currentState])) {
-    const fromX = girl.position.x, fromZ = girl.position.z;
-    const dx = camPos.x - fromX, dz = camPos.z - fromZ;
-    const dist = Math.hypot(dx, dz);
-    let clipped = dist;
-    if (dist > 0.001) {
-      const ux = dx / dist, uz = dz / dist;
-      for (const c of colliders) {
-        // 线段与 AABB 的 2D slab 相交测试
-        let tmin = 0, tmax = clipped;
-        let hit = true;
-        for (const [o, u, lo, hi] of [[fromX, ux, c.x0, c.x1], [fromZ, uz, c.z0, c.z1]] as const) {
-          if (Math.abs(u) < 1e-6) { if (o < lo || o > hi) { hit = false; break; } continue; }
-          let t1 = (lo - o) / u, t2 = (hi - o) / u;
-          if (t1 > t2) { const tt = t1; t1 = t2; t2 = tt; }
-          tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
-          if (tmin > tmax) { hit = false; break; }
-        }
-        if (hit && tmin > 0.5) clipped = Math.min(clipped, tmin - 0.4);  // 留 0.4 缓冲
-      }
-    }
-    if (clipped < dist) {
-      camPos.x = fromX + dx * (clipped / dist);
-      camPos.z = fromZ + dz * (clipped / dist);
-    }
-  }
 
   // 在家场景：相机限制在房间内（不穿墙）
   if (commute.atHome && HOME) {
@@ -1294,7 +1256,7 @@ function updateCamera() {
   }
 
   camera.position.lerp(camPos, 0.25);
-  camera.quaternion.setFromEuler(new THREE.Euler(camPitch, effYaw, 0, 'YXZ'));
+  camera.quaternion.setFromEuler(new THREE.Euler(camPitch, camYaw, 0, 'YXZ'));
   // 跑步 FOV 反馈：冲刺时视野微张（60→66），停下平滑收回，强化速度感
   const targetFov = (running && moving && !commute.rideActive) ? 66 : 60;
   if (Math.abs(camera.fov - targetFov) > 0.05) {
@@ -1309,44 +1271,6 @@ function updateCamera() {
 }
 
 const promptEl = document.getElementById('prompt');
-/* 交互反馈高亮：脚下呼吸光环（塞尔达/原神的"可以交互了"信号）
-   平放地面，靠近可交互物时淡入，脉冲缩放 */
-const ringTex = (() => {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
-  const ctx = cv.getContext('2d')!;
-  ctx.strokeStyle = 'rgba(255,235,120,0.95)';
-  ctx.lineWidth = 8;
-  ctx.beginPath(); ctx.arc(64, 64, 52, 0, Math.PI * 2); ctx.stroke();
-  ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(64, 64, 40, 0, Math.PI * 2); ctx.stroke();
-  return new THREE.CanvasTexture(cv);
-})();
-const interactRing = new THREE.Mesh(
-  new THREE.PlaneGeometry(2.4, 2.4),
-  new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, opacity: 0, depthWrite: false })
-);
-interactRing.rotation.x = -Math.PI / 2;
-interactRing.position.y = 0.06;
-interactRing.renderOrder = 5;
-scene.add(interactRing);
-let ringFade = 0;
-function updateInteractRing() {
-  // 与 updatePrompt 同一套检测：interactables 命中或 NPC 在旁即显示
-  const touchR = IS_TOUCH ? 1.5 : 1;
-  let avail = false;
-  for (const it of interactables) {
-    if (girl.position.distanceTo(it.pos) < it.radius * touchR) { avail = true; break; }
-  }
-  if (!avail && chat.cooldown <= 0) avail = !!chat.npcNearby();
-  ringFade += ((avail ? 1 : 0) - ringFade) * 0.15;
-  const mat = interactRing.material as THREE.MeshBasicMaterial;
-  mat.opacity = ringFade * (0.55 + Math.sin(elapsed * 4) * 0.2);
-  const s = 1 + Math.sin(elapsed * 4) * 0.07;           // 呼吸缩放
-  interactRing.scale.setScalar(s);
-  // 光环跟在玩家脚下（跟随楼层高度，楼顶/乘梯也正确贴地）
-  interactRing.position.set(girl.position.x, girl.position.y + 0.06, girl.position.z);
-  interactRing.visible = ringFade > 0.02;
-}
 function updatePrompt() {
   if (quiz.state.active) { promptEl.style.display = 'none'; return; }
   if (firstDay.uiActive) { promptEl.style.display = 'none'; return; }
@@ -1934,7 +1858,6 @@ function update(dt) {
   applySky();
   updateCamera();
   updatePrompt();
-  updateInteractRing();
 }
 
 function routeStudentAll() {
