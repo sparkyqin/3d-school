@@ -28,6 +28,7 @@ import { createJobs } from './systems/jobs';
 import { createTyping } from './systems/typing';
 import { createReading } from './systems/reading';
 import { createTrip } from './systems/trip';
+import { createAliveSystem } from './npc/alive';
 import { createFinale } from './systems/finale';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -204,7 +205,8 @@ interface NPCState {
   path: THREE.Vector3[]; state: string; arrive: string;
   walkPhase: number; speed: number; zoneKey: any; idx: number; idleT: number;
   following?: boolean; followDelay?: number; wentHome?: boolean;
-  chatPause?: boolean; baseRot?: number;
+  chatPause?: boolean; baseRot?: number; wanderT?: number;
+  lookT?: number; greetCool?: number; activity?: any; activityT?: number; chatterGroup?: any;
 }
 const npcs: NPCState[] = npcDefs.map((def, i) => {
   const grp = makeStudent(def);
@@ -294,6 +296,18 @@ function updateFriendFollow(dt) {
 }
 
 // 好友 UI 已抽取到 ui/chat.ts（chat.updateFriendsUI）
+/* ============================================================
+   NPC 活人感系统（感知/性格决策/小圈子闲聊）：npc/alive.ts
+   每帧 updateNPCs 之后调用 alive.update(dt)；时段切换重路由时调 alive.onReroute()
+============================================================ */
+const alive = createAliveSystem({
+  npcs,
+  girl,
+  friendships,
+  getPeriodType: () => currentPeriod.type,
+  isFreeTime: () => freeTime(),
+  findPath,
+});
 // 加载时先让所有人去教室（早读）
 function repathAll() {
   npcs.forEach(st => {
@@ -741,7 +755,7 @@ const { bball, ballMat, shootBall, removeBall, updateBall } = createBasketball({
   getPlayer: () => girl,
   getCam: () => ({ yaw: camYaw, pitch: camPitch }),
   hoopPos,
-  onScore: updateBballHUD,
+  onScore: () => { updateBballHUD(); alive.onBasketScored(); },
 });
 
 /* ============================================================
@@ -1818,6 +1832,7 @@ function update(dt) {
   // NPC 更新（接送家长 / 乘车由 commute.tick 自维护，已在上方调用）
   updateNPCs(dt);
   updateFriendFollow(dt);
+  alive.update(dt);
   updateTeacher(dt);
   updateGatekeeper(dt);
 
@@ -1856,6 +1871,7 @@ function update(dt) {
 }
 
 function routeStudentAll() {
+  alive.onReroute();   // 时段切换：清掉自主活动/闲聊圈，避免与重路由打架
   npcs.forEach(st => { st.zoneKey = currentPeriod.type; routeStudent(st, currentPeriod.type); });
 }
 
@@ -2051,6 +2067,93 @@ function updateGatekeeper(dt) {
   ud.legL.rotation.x *= 0.9; ud.legR.rotation.x *= 0.9;
 }
 
+/* ------------------------------------------------------------
+   专属待机小动作：按 NPC 名字分派，每个动作一段独立小循环。
+   动作设计基于人物性格（GDD §3 群像），只动四肢/位置，
+   与走路/坐姿分支互斥（只在 idle 待机时被调用）。
+------------------------------------------------------------ */
+function playIdleAct(st, ud, t) {
+  // 每 5 秒换一个动作（idx 由 idleT 推导，无需存档）
+  const slot = Math.floor(t / 5);
+  const phase = (t % 5) / 5;         // 0~1 动作内进度
+  const sw = Math.sin(phase * Math.PI * 4);   // 动作内摆动
+  switch (st.def.name) {
+    case '苏雅':   // 安静型：翻书（低头看手）→ 双手背后
+      if (slot % 2 === 0) {
+        ud.armL.rotation.x = -1.1 + sw * 0.12;
+        ud.armR.rotation.x = -1.1 - sw * 0.12;
+      } else {
+        ud.armL.rotation.x = 0.3; ud.armR.rotation.x = 0.3;
+      }
+      break;
+    case '林小天': // 好动型：原地小跳热身 → 拳击摆臂
+      if (slot % 2 === 0) {
+        st.group.position.y = Math.abs(Math.sin(phase * Math.PI * 6)) * 0.12;
+        ud.armL.rotation.x = -0.4; ud.armR.rotation.x = -0.4;
+      } else {
+        ud.armL.rotation.x = -1.5 + sw * 0.5;
+        ud.armR.rotation.x = -1.5 - sw * 0.5;
+      }
+      break;
+    case '婷婷':   // 小圈子中心：聊天手势（单手比划）→ 拍手
+      if (slot % 2 === 0) {
+        ud.armR.rotation.x = -1.0 + sw * 0.4;
+        ud.armL.rotation.x = -0.2;
+      } else {
+        ud.armL.rotation.x = -0.9 + sw * 0.3;
+        ud.armR.rotation.x = -0.9 - sw * 0.3;
+      }
+      break;
+    case '小磊':   // 运动型：踢腿拉伸 → 压腿
+      if (slot % 2 === 0) {
+        ud.legL.rotation.x = -0.5 + sw * 0.2;
+        ud.armL.rotation.x = -0.3;
+      } else {
+        ud.legR.rotation.x = 0.4 + sw * 0.15;
+        ud.armR.rotation.x = -1.2;
+      }
+      break;
+    case '悦悦':   // 文艺型：转圈裙摆（原地慢转）→ 双手交叠
+      if (slot % 2 === 0) {
+        st.group.rotation.y += 0.015;
+        ud.armL.rotation.x = -0.8; ud.armR.rotation.x = -0.8;
+      } else {
+        ud.armL.rotation.x = -0.5 + sw * 0.1;
+        ud.armR.rotation.x = -0.5 - sw * 0.1;
+      }
+      break;
+    case '明轩':   // 均衡型：伸懒腰（双臂上举）→ 叉腰
+      if (slot % 2 === 0) {
+        ud.armL.rotation.x = -Math.PI * 0.85 + sw * 0.08;
+        ud.armR.rotation.x = -Math.PI * 0.85 - sw * 0.08;
+      } else {
+        ud.armL.rotation.x = -0.5; ud.armR.rotation.x = -0.5;
+      }
+      break;
+    case '思思':   // 好奇型：踮脚张望（小幅上蹿）→ 歪头
+      if (slot % 2 === 0) {
+        st.group.position.y = Math.abs(Math.sin(phase * Math.PI * 5)) * 0.05;
+        ud.armL.rotation.x = -0.3; ud.armR.rotation.x = -0.3;
+      } else {
+        ud.armR.rotation.x = -0.6 + sw * 0.2;
+        ud.armL.rotation.x = 0.1;
+      }
+      break;
+    case '浩然':   // 活力型：俯卧撑预备拉伸 → 双手抱头
+      if (slot % 2 === 0) {
+        ud.armL.rotation.x = -1.3 + sw * 0.2;
+        ud.armR.rotation.x = -1.3 - sw * 0.2;
+        ud.legL.rotation.x = -0.2; ud.legR.rotation.x = -0.2;
+      } else {
+        ud.armL.rotation.x = -2.6; ud.armR.rotation.x = -2.6;
+      }
+      break;
+    default:
+      ud.armL.rotation.x = -0.3 + sw * 0.15;
+      ud.armR.rotation.x = -0.3 - sw * 0.15;
+  }
+}
+
 function updateNPCs(dt) {
   npcs.forEach(st => {
     // 已经回家的NPC不更新
@@ -2108,14 +2211,47 @@ function updateNPCs(dt) {
       ud.legL.rotation.x = s * 0.5; ud.legR.rotation.x = -s * 0.5;
       ud.armL.rotation.x = -s * 0.4; ud.armR.rotation.x = s * 0.4;
     } else {
-      ud.legL.rotation.x *= 0.8; ud.legR.rotation.x *= 0.8;
-      ud.armL.rotation.x *= 0.8; ud.armR.rotation.x *= 0.8;
-      // 待机：轻微左右转身 + 呼吸起伏，显得有生气
-      if (!st.path.length && !chat.active) {
+      // 大课间（课间操）：面向领操台方向做广播操——伸展/扩胸/体转轮流
+      if (currentPeriod.type === 'exercise' && !st.path.length && !chat.active) {
         st.idleT = (st.idleT || 0) + dt;
-        if (st.baseRot === undefined) st.baseRot = st.group.rotation.y;
-        st.group.rotation.y = st.baseRot + Math.sin(st.idleT * 0.9) * 0.08;
-        st.group.position.y = Math.abs(Math.sin(st.idleT * 1.6)) * 0.03;
+        const t = st.idleT;
+        // 以操场中心为领操方向
+        const fx = FIELD.cx - st.group.position.x, fz = FIELD.cz - st.group.position.z;
+        st.group.rotation.y = Math.atan2(fx, fz);
+        st.group.position.y = 0;
+        ud.legL.rotation.x *= 0.8; ud.legR.rotation.x *= 0.8;
+        // 四拍一套：上举伸展 → 扩胸 → 体转 → 踏步整队（约 8 秒一循环）
+        const phase = Math.floor(t / 2) % 4;
+        if (phase === 0) {
+          ud.armL.rotation.x = -Math.PI * 0.9 + Math.sin(t * 3) * 0.25;
+          ud.armR.rotation.x = -Math.PI * 0.9 - Math.sin(t * 3) * 0.25;
+        } else if (phase === 1) {
+          ud.armL.rotation.x = -1.4 + Math.sin(t * 3) * 0.3;
+          ud.armR.rotation.x = -1.4 - Math.sin(t * 3) * 0.3;
+        } else if (phase === 2) {
+          ud.armL.rotation.x = -1.0 + Math.sin(t * 2.5) * 0.35;
+          ud.armR.rotation.x = -1.0 - Math.sin(t * 2.5) * 0.35;
+          st.group.rotation.y += Math.sin(t * 1.2) * 0.01;
+        } else {
+          ud.armL.rotation.x = Math.sin(t * 6) * 0.4;
+          ud.armR.rotation.x = -Math.sin(t * 6) * 0.4;
+          ud.legL.rotation.x = Math.sin(t * 6) * 0.35;
+          ud.legR.rotation.x = -Math.sin(t * 6) * 0.35;
+        }
+      } else {
+        ud.legL.rotation.x *= 0.8; ud.legR.rotation.x *= 0.8;
+        ud.armL.rotation.x *= 0.8; ud.armR.rotation.x *= 0.8;
+        // 待机：轻微左右转身 + 呼吸起伏 + 每人专属小动作（翻书/看表/伸懒腰/比划聊天）
+        if (!st.path.length && !chat.active) {
+          st.idleT = (st.idleT || 0) + dt;
+          if (st.baseRot === undefined) st.baseRot = st.group.rotation.y;
+          // 被注视/围观/闲聊圈说话时 alive 系统接管朝向，这里不叠加摆头
+          const gazed = (st.lookT || 0) > 0 || st.chatterGroup;
+          if (!gazed) st.group.rotation.y = st.baseRot + Math.sin(st.idleT * 0.9) * 0.08;
+          st.group.position.y = Math.abs(Math.sin(st.idleT * 1.6)) * 0.03;
+          // 专属小动作：每个 NPC 循环轮换自己的 2~3 个动作（约 5 秒一个）
+          if (!gazed) playIdleAct(st, ud, st.idleT);
+        }
       }
     }
   });
@@ -2236,6 +2372,9 @@ if (location.hash === '#debug') {
     get skyColor() { return scene.background.getHex(); },
     get carPositions() { return cars.map(c => [Math.round(c.position.x * 100) / 100, Math.round(c.position.z * 100) / 100]); },
     get npcPositions() { return npcs.map(n => [Math.round(n.group.position.x * 100) / 100, Math.round(n.group.position.z * 100) / 100]); },
+    // 活人感系统验证辅助：NPC 自主活动/注视/闲聊圈状态 + 手动触发投篮欢呼
+    get aliveStates() { return npcs.map(n => ({ name: n.def.name, activity: n.activity?.label || null, lookT: +(n.lookT || 0).toFixed(2), chatter: !!n.chatterGroup })); },
+    alive: { cheer: () => alive.onBasketScored() },
     // 验证：起点→终点的 A* 路径是否穿越某矩形（世界坐标），供穿墙回归测试
     pathCrossesRect(x0, z0, x1, z1, rx0, rz0, rx1, rz1) {
       const p = findPath(x0, z0, x1, z1);

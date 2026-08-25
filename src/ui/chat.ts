@@ -159,6 +159,7 @@ export function createChat(ctx: ChatContext) {
     chatActive = false;
     const st = chatNPC;             // 先留存对象：onChatEnd 钩子要在置空后仍可拿到
     chatNPC = null;
+    if (st && st.chatPause !== undefined) st.chatPause = false;   // 解除行走暂停（NPC 恢复自主活动）
     chatEl.style.display = 'none';
     chatCooldown = 1.5;
     ctx.onLockHint();
