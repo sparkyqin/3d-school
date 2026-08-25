@@ -79,7 +79,7 @@ export function makeStudent(o: StudentOptions = {}) {
       new THREE.MeshStandardMaterial({ color: 0xd84a7a, roughness: 0.6 }));
     mouth.position.set(0, 2.4, 0.53); inner.add(mouth);
   }
-  g.userData = { legL: legs[0], legR: legs[1], armL: arms[0], armR: arms[1], tails, head, torso, inner, armL0: arms[0].rotation.x, armR0: arms[1].rotation.x };
+  g.userData = { legL: legs[0], legR: legs[1], armL: arms[0], armR: arms[1], tails };
   return g;
 }
 

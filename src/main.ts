@@ -29,9 +29,6 @@ import { createTyping } from './systems/typing';
 import { createReading } from './systems/reading';
 import { createTrip } from './systems/trip';
 import { createFinale } from './systems/finale';
-import { createSky } from './world/skyenv';
-import { windTimeUniform } from './world/vegetation';
-import { createFireflies, createFallenLeaves, createRain } from './world/particles';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -53,9 +50,6 @@ renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd6ff);
 scene.fog = new THREE.Fog(0x9fd6ff, 220, 560);
-
-// 程序化天空穹顶（昼夜渐变 + 太阳/月亮 + 星空）+ PMREM 环境反射
-const sky = createSky(scene, renderer);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1600);
 
@@ -125,24 +119,12 @@ function applySky() {
   sun.target.updateMatrixWorld();
   const n = nightFactor(hourNow(dayTime));
   lampHeads.forEach(h => { h.material.emissiveIntensity = 0.5 + 3.2 * n; });
-  // 天空穹顶：地平线色取雾色（与远景融合），天顶色由昼→夜加深
-  const topColor = s.sky.clone().multiplyScalar(n > 0 ? 1 - n * 0.35 : 1)
-    .lerp(new THREE.Color(0x0a1428), n * 0.8);
-  const sunDir = new THREE.Vector3(s.dir[0], Math.max(s.dir[1], 0.06), s.dir[2]).normalize();
-  sky.mesh.position.set(girl ? girl.position.x : 0, 0, girl ? girl.position.z : 0);
-  sky.update({
-    top: topColor, horizon: s.fog, sunColor: s.sunC,
-    sunDir, night: n, time: performance.now() * 0.001,
-  });
   // 地铁乘车：压暗环境模拟隧道
   if (commute.rideActive && commute.rideMode === 'subway') {
     scene.background.copy(new THREE.Color(0x05080e));
     scene.fog.color.copy(new THREE.Color(0x05080e));
     sun.intensity = 0.05;
     hemi.intensity = 0.12;
-    sky.mesh.visible = false;
-  } else {
-    sky.mesh.visible = true;
   }
 }
 let gy = 0;
@@ -252,13 +234,23 @@ function updateFriendFollow(dt) {
       st.group.rotation.y = Math.atan2(dx, dz);
       st.walkPhase += dt * 7;
       st.state = 'walk';
-      // 走路动画（升级版共用）
-      animateCharacter(st.group, st.walkPhase, false, 0, true, 0);
+      // 走路动画
+      const ud = st.group.userData;
+      const s = Math.sin(st.walkPhase);
+      ud.legL.rotation.x = s * 0.5;
+      ud.legR.rotation.x = -s * 0.5;
+      ud.armL.rotation.x = -s * 0.4;
+      ud.armR.rotation.x = s * 0.4;
     } else if (dist < 3) {
-      // 太近了，停下（呼吸待机由 updateNPCs 的 idle 分支统一驱动）
+      // 太近了，停下
       st.state = 'idle';
       st.group.rotation.y = Math.atan2(dx, dz);
       st.group.position.y = 0;
+      const ud = st.group.userData;
+      ud.legL.rotation.x *= 0.8;
+      ud.legR.rotation.x *= 0.8;
+      ud.armL.rotation.x *= 0.8;
+      ud.armR.rotation.x *= 0.8;
     } else {
       // 在合适距离，面向玩家但不动
       st.group.rotation.y = Math.atan2(dx, dz);
@@ -1429,51 +1421,7 @@ function maybeSpeakPrompt() {
    动画主循环
 ============================================================ */
 const loopClock = new THREE.Clock();
-let elapsed = 0;
 let walkPhase = 0;
-let playerIdleT = 0;
-
-/* ------------------------------------------------------------
-   程序化角色动画升级（玩家 + NPC 共用）：
-   - 走路：躯干上下起伏 + 侧向重心转移 + 双臂摆动相位差（非纯镜像）
-   - 待机：呼吸（躯干轻微缩放起伏）+ 头部周期性张望
-   speed: 步频相位；idleT: 待机累计时间（驱动张望）
------------------------------------------------------------- */
-function animateCharacter(grp: any, phase: number, running: boolean, idleT: number, moving: boolean, headYaw: number) {
-  const ud = grp.userData;
-  if (!ud.inner) return;
-  const s = Math.sin(phase), c = Math.cos(phase);
-  if (moving) {
-    const amp = running ? 0.75 : 0.55;
-    ud.legL.rotation.x = s * amp;
-    ud.legR.rotation.x = -s * amp;
-    ud.armL.rotation.x = -s * amp * 0.8;
-    ud.armR.rotation.x = s * amp * 0.8;
-    // 躯干起伏 + 侧向重心：随步伐左右微倾
-    ud.inner.position.y = 0.53 + Math.abs(s) * (running ? 0.09 : 0.055);
-    ud.inner.rotation.z = c * 0.04;
-    ud.torso.rotation.y = s * 0.08;             // 躯干轻微扭转（走路自然带肩）
-    ud.head.rotation.y *= 0.85;                 // 走路时头部回正
-    ud.head.rotation.z = c * 0.03;              // 头部随步伐轻微点头侧倾
-  } else {
-    // 待机：呼吸起伏 + 手臂缓落
-    ud.legL.rotation.x *= 0.85; ud.legR.rotation.x *= 0.85;
-    ud.armL.rotation.x = ud.armL0 + (ud.armL.rotation.x - ud.armL0) * 0.9;
-    ud.armR.rotation.x = ud.armR0 + (ud.armR.rotation.x - ud.armR0) * 0.9;
-    const breath = Math.sin(idleT * 2.2) * 0.012;
-    ud.inner.position.y = 0.53 + breath;
-    ud.inner.rotation.z *= 0.9;
-    ud.torso.rotation.y *= 0.9;
-    // 待机张望：每 ~6 秒随机看向一侧（有 headYaw 输入则优先注视目标）
-    if (headYaw !== 0) {
-      ud.head.rotation.y += (headYaw - ud.head.rotation.y) * 0.12;
-    } else {
-      const look = Math.sin(idleT * 0.35) * Math.sin(idleT * 0.13 + 1.2) * 0.55; // 慢速伪随机左右张望
-      ud.head.rotation.y += (look - ud.head.rotation.y) * 0.08;
-    }
-    ud.head.rotation.z *= 0.9;
-  }
-}
 let statTicker = 0;
 
 function update(dt) {
@@ -1694,21 +1642,23 @@ function update(dt) {
     }
   }
 
-  // 走路 / 坐下动画（升级版：躯干起伏 + 重心转移 + 待机呼吸张望）
+  // 走路 / 坐下动画
   if (moving && onGround) {
-    animateCharacter(girl, walkPhase, running, 0, true, 0);
-    // 走路整体起伏：抬腿瞬间身体微升（仅地面行走；滑梯/乘车由各自逻辑覆盖 y）
-    if (slidePhase < 0 && !commute.rideActive) girl.position.y = floorLevel + Math.abs(Math.sin(walkPhase)) * 0.06;
-    playerIdleT = 0;
+    const s = Math.sin(walkPhase);
+    legL.rotation.x = s * 0.6;
+    legR.rotation.x = -s * 0.6;
+    armL.rotation.x = -s * 0.5;
+    armR.rotation.x = s * 0.5;
+    // 走路微起伏：抬腿瞬间身体微升，消除"踩泥"感（仅地面行走；滑梯/乘车由各自逻辑覆盖 y）
+    if (slidePhase < 0 && !commute.rideActive) girl.position.y = floorLevel + Math.abs(s) * 0.06;
   } else if (girl.userData.sitting && !girl.userData.path) {
     legL.rotation.x = -1.2; legR.rotation.x = -1.2;
     armL.rotation.x = -0.6; armR.rotation.x = -0.6;
     // 坐下时臀部落在凳面高度（重力分支每帧先归位 floorLevel，此处再加偏移不会累积）
     girl.position.y = floorLevel + SIT_Y;
-    girl.userData.inner.rotation.z *= 0.9;
   } else {
-    playerIdleT += dt;
-    animateCharacter(girl, walkPhase, false, playerIdleT, false, 0);
+    legL.rotation.x *= 0.8; legR.rotation.x *= 0.8;
+    armL.rotation.x *= 0.8; armR.rotation.x *= 0.8;
   }
 
   // 马尾飘动
@@ -1810,12 +1760,6 @@ function update(dt) {
   // 喷泉水花
   updateFountain(dt);
 
-  // 氛围粒子：萤火虫（夜）/ 落叶（随风）/ 雨（天气）
-  const nF = nightFactor(hourNow(dayTime));
-  fireflies.update(elapsed, nF, girl.position.x, girl.position.z);
-  leaves.update(dt, girl.position.x, girl.position.z, 0.4 + Math.sin(elapsed * 0.3) * 0.5);
-  updateWeather(dt, nF);
-
   // NPC 更新（接送家长 / 乘车由 commute.tick 自维护，已在上方调用）
   updateNPCs(dt);
   updateFriendFollow(dt);
@@ -1862,34 +1806,6 @@ function routeStudentAll() {
 
 // 喷泉水花粒子 + 水柱脉动 + 水面涟漪
 const fountainTime0 = performance.now();
-/* ------------------------------------------------------------
-   氛围粒子系统 + 天气（雨）
-   天气规则：每天随机决定是否下雨（~25% 概率，午后开始），强度渐入渐出
------------------------------------------------------------- */
-const fireflies = createFireflies(scene, 60);
-const leaves = createFallenLeaves(scene, 80);
-const rain = createRain(scene, 900);
-// 天气状态：dayCount → 当日是否雨天
-const rainyDays = new Set<number>();
-let rainTarget = 0;
-function updateWeather(_dt: number, _n: number) {
-  if (!rainyDays.has(dayCount)) {
-    if (Math.random() < 0.0015) rainyDays.add(dayCount);   // 低频率随机触发当日转雨
-  }
-  const isRainyDay = rainyDays.has(dayCount);
-  const h = hourNow(dayTime);
-  // 午后 14~17 点下雨，傍晚渐停（避免夜间+雨天过暗）
-  rainTarget = isRainyDay && h > 14 && h < 17.5 ? 1 : 0;
-  const cur = rain.intensity;
-  rain.setIntensity(cur + (rainTarget - cur) * Math.min(1, _dt * 0.4));
-  rain.update(_dt, girl.position.x, girl.position.z);
-  // 雨天：地面/道路变暗变光滑（粗糙度降低反射天空，配合 scene.environment 出湿地效果）
-  const wet = rain.intensity;
-  ground.material.roughness = 1 - wet * 0.55;
-  ground.material.metalness = wet * 0.15;
-  sun.intensity *= (1 - wet * 0.55);
-  hemi.intensity *= (1 - wet * 0.3);
-}
 function updateFountain(dt: number) {
   const time = (performance.now() - fountainTime0) * 0.001;
   // 水柱脉动
@@ -2133,15 +2049,18 @@ function updateNPCs(dt) {
       st.group.position.y = SIT_Y;
       if (!st.path.length) st.group.rotation.y = Math.PI;
     } else if (st.state === 'walk') {
-      // 升级版走路：躯干起伏 + 重心转移（与玩家共用 animateCharacter）
-      animateCharacter(st.group, st.walkPhase, false, 0, true, 0);
+      const s = Math.sin(st.walkPhase);
+      ud.legL.rotation.x = s * 0.5; ud.legR.rotation.x = -s * 0.5;
+      ud.armL.rotation.x = -s * 0.4; ud.armR.rotation.x = s * 0.4;
     } else {
-      // 待机：呼吸 + 张望（animateCharacter），叠加轻微左右转身显得有生气
-      st.idleT = (st.idleT || 0) + dt;
-      animateCharacter(st.group, st.walkPhase, false, st.idleT, false, 0);
+      ud.legL.rotation.x *= 0.8; ud.legR.rotation.x *= 0.8;
+      ud.armL.rotation.x *= 0.8; ud.armR.rotation.x *= 0.8;
+      // 待机：轻微左右转身 + 呼吸起伏，显得有生气
       if (!st.path.length && !chat.active) {
+        st.idleT = (st.idleT || 0) + dt;
         if (st.baseRot === undefined) st.baseRot = st.group.rotation.y;
         st.group.rotation.y = st.baseRot + Math.sin(st.idleT * 0.9) * 0.08;
+        st.group.position.y = Math.abs(Math.sin(st.idleT * 1.6)) * 0.03;
       }
     }
   });
@@ -2163,8 +2082,6 @@ const homeInteractables = [
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(loopClock.getDelta(), 0.05);
-  elapsed += dt;
-  windTimeUniform.value += dt;          // 植被风摆时钟
   update(dt);
   composer.render();
 }

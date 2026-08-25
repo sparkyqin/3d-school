@@ -9,8 +9,6 @@ import { makeGroundTexture, makeWallTexture, makeCityWindowTexture, makeRoadText
 import { addCollider } from './collision';
 import { makeStudent } from './character';
 import { makeCar } from './vehicles';
-import { plantTrees, scatterGrass, windTimeUniform } from './vegetation';
-import * as _pathfinding from '../systems/pathfinding';
 
 export function buildCampus(scene) {
 // 围墙（南面留大门缺口）
@@ -1286,36 +1284,24 @@ makeBench(70, -14, 1.5);
 makeBench(-60, 35, 0.6);
 
 /* ============================================================
-   树木 + 路灯（树已升级：分层叶团 + InstancedMesh + 风摆，见 vegetation.ts）
+   树木 + 路灯
 ============================================================ */
-const treeSpots: [number, number][] = [
+function makeTree(x, z, scale = 1) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * scale, 0.5 * scale, 3 * scale, 8),
+    new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.9 }));
+  trunk.position.y = 1.5 * scale; trunk.castShadow = true; g.add(trunk);
+  const leaves = new THREE.Mesh(new THREE.SphereGeometry(2 * scale, 12, 10),
+    new THREE.MeshStandardMaterial({ color: 0x558b2f, roughness: 0.9 }));
+  leaves.position.y = (3 + 1.6) * scale; leaves.castShadow = true; g.add(leaves);
+  g.position.set(x, 0, z); scene.add(g);
+}
+const treeSpots = [
   [-28, -50], [-40, -25], [16, 50], [-18, -10], [28, -8], [-42, 12],
   [42, -12], [-40, -45], [40, 45], [0, 58], [0, -58], [-20, 60], [20, -60],
   [50, 68], [-50, 20], [30, -40], [-30, 68], [68, 30],
-  // 围墙沿线补植，遮挡校园矩形边界
-  [-75, -80], [75, -80], [-78, 30], [78, -20], [-60, 88], [60, 90],
-  [-80, -40], [80, 60], [-35, -85], [35, -90],
 ];
-plantTrees(scene, treeSpots);
-
-// 草簇/花簇：落在校园草地内、避开路径/建筑/操场（用寻路网格开放格近似判断）
-{
-  const { PATH, PCOLS, pidx, isOpen } = _pathfinding;
-  const isGrass = (x: number, z: number) => {
-    // 主路/横路/广场/停车场范围不长草（这些区域寻路格也是开的，需显式排除）
-    if (Math.abs(x) < 6 && z > -15 && z < 108) return false;        // 中央主路
-    if (Math.abs(z + 12) < 5 && Math.abs(x) < 72) return false;     // 横路
-    if (Math.abs(x) < 32 && Math.abs(z - 40) < 32) return false;    // 校门广场+喷泉+花园
-    if (x > 55 && x < 85 && z > 64 && z < 84) return false;         // 停车场
-    const FIELD_R = 24, COURT = { cx: 62, cz: 44, w: 14, d: 24 };
-    const dx = x - 63, dz = z - 8;
-    if (dx * dx + dz * dz < FIELD_R * FIELD_R) return false;        // 操场跑道内
-    if (Math.abs(x - COURT.cx) < COURT.w / 2 + 1 && Math.abs(z - COURT.cz) < COURT.d / 2 + 1) return false;
-    const i = pidx(x, z);
-    return i >= 0 && isOpen(i);                                     // 建筑覆盖处不长草
-  };
-  scatterGrass(scene, isGrass, { count: 2600, flowers: 320, radius: 100 });
-}
+treeSpots.forEach(([x, z]) => makeTree(x, z, 0.9 + Math.random() * 0.4));
 
 const lampHeads = [];
 function makeLamp(x, z) {
