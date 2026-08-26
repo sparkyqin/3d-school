@@ -19,6 +19,7 @@ import { createQuiz } from './ui/quiz';
 import { createChat } from './ui/chat';
 import { createElevator } from './systems/elevator';
 import { createCanteen } from './systems/canteenMenu';
+import { createCanteenGames } from './systems/canteenGames';
 import { createCommute, HOME, HOME_DOOR, homeEatPt, homeWorkPt, homePlayPt, homeSleepPt } from './systems/commute';
 import { createFirstDay } from './systems/firstDay';
 import { createTimetable } from './systems/timetable';
@@ -365,6 +366,8 @@ const interactables: Interactable[] = [
   { name: '花园',   pos: new THREE.Vector3(GARDEN.x, 0, GARDEN.z + 2), radius: 4, prompt: '按 <b>E</b> <b>逛花园</b>', state: 'garden' },
   // 猫窝（操场东南角）：撸猫心情 +
   { name: '猫窝',   pos: new THREE.Vector3(84, 0, 97), radius: 4, prompt: '按 <b>E</b> <b>撸猫</b>🐱', state: 'cat' },
+  // 分餐台（食堂南墙内侧）：错峰分餐小知识 + 高峰排队体验（第二批）
+  { name: '分餐台', pos: new THREE.Vector3(CAF.cx, 0, CAF.cz - CAF.d / 2 + 2.6), radius: 3.5, prompt: '按 <b>E</b> 去<b>分餐台</b>取餐 🍽', state: 'servery' },
   // 音乐教室（苏雅怯场支线，阶段3）：放学后可在此陪苏雅练琴/看她的微型演出
   { name: '音乐教室', pos: new THREE.Vector3(GYM.cx + 6, 0, GYM.cz + GYM.d / 2 + 3), radius: 5, prompt: '按 <b>E</b> 进<b>音乐教室</b>🎹', state: 'music' },
   // 生态农场（第三幕研学副本，阶段5）：西南空地，北面入口 x∈[-78,-74]
@@ -480,6 +483,8 @@ function tryInteract() {
   if (commute.pickupActive) { commute.closePickupUI(); return; }
   // 点菜面板中：按 E 关闭
   if (canteen.menuActive) { canteen.closeMenu(); return; }
+  // 剥蛋 QTE / 错峰分餐面板中：按 E 关闭
+  if (canteenGames.active) { canteenGames.close(); return; }
   // 黑板报编排中：按 E 关闭
   if (blackboard.active) { blackboard.close(); return; }
   // 苏雅支线面板中：按 E 关闭
@@ -561,6 +566,8 @@ function tryInteract() {
       }
       // 食堂：先点菜，选完自动入座用餐
       if (it.state === 'canteen') { canteen.openMenu(); return; }
+      // 分餐台：错峰分餐体验（高峰排队 / 错峰顺畅 + 规则讲解）
+      if (it.state === 'servery') { canteenGames.openQueueLesson(); return; }
       enterState(it.state, it); return;
     }
   }
@@ -800,6 +807,24 @@ const canteen = createCanteen({
   onLockHint: () => showLockHint(!isLockedNow()),
 });
 
+// 食堂日常小游戏（第二批）：剥蛋 QTE（入座随机触发）+ 错峰分餐（分餐台交互）
+const canteenGames = createCanteenGames({
+  fire: (f) => story.fire(f),
+  has: (f) => story.has(f),
+  getHour: () => hourNow(dayTime),
+  isSeatedEating: () => currentState === 'canteen' && !!girl.userData.sitting && !girl.userData.path,
+  getDay: () => dayCount,
+  isAct1Day1: () => actOf(dayCount).id === 'act1' && dayCount === 1,
+  addStats(s) {
+    if (s.energy) stats.energy += s.energy;
+    if (s.mood) stats.mood += s.mood;
+    if (s.knowledge) stats.knowledge += s.knowledge;
+    clampStats(); updateStatsUI();
+  },
+  speak: (t) => speakText(t),
+  isTouch: () => isTouch(),
+});
+
 const commute = createCommute({
   scene, girl, stats,
   promptEl: document.getElementById('prompt') as HTMLElement,
@@ -917,7 +942,7 @@ const input = createInput({
   getCamPitch: () => camPitch,
   setCamPitch: (v) => { camPitch = v; },
   isStateLock: () => stateLock,
-  isAnyPanelOpen: () => !!(quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0 || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active),
+  isAnyPanelOpen: () => !!(quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0 || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active || canteenGames.active),
   atHome: () => commute.atHome,
   onInteract: () => tryInteract(),
   onJumpOrShoot: () => { if (bball.active) shootBall(); else if (onGround) { yVel = 9; onGround = false; } },
@@ -930,6 +955,7 @@ const input = createInput({
     if (elev.active) elev.close();
     if (commute.pickupActive) commute.closePickupUI();
     if (canteen.menuActive) canteen.closeMenu();
+    if (canteenGames.active) canteenGames.close();
     if (firstDay.uiActive) firstDay.closePanel();
     if (blackboard.active) blackboard.close();
     if (suya.active) suya.close();
@@ -1108,6 +1134,12 @@ function updatePrompt() {
             : story.has('trip_l1') ? '关卡 2 · 古诗断句' : '关卡 1 · 影长测量') + '）'
           : '研学农场还没开门，下周再来吧';
     }
+    // 分餐台：按错峰时段动态换提示（高峰=排队体验 / 错峰=顺畅取餐）
+    if (found.state === 'servery') {
+      t = canteenGames.isStaggeredNow()
+        ? '按 <b>E</b> 走<b>错峰通道</b>取餐 🍽（现在不挤）'
+        : '按 <b>E</b> 去<b>分餐台</b>排队取餐 🍽（高峰时段）';
+    }
     // 汇演舞台：按进度动态换提示（阶段5 舞台剧终局）
     if (found.state === 'stage') {
       t = story.has('finale_done')
@@ -1223,7 +1255,7 @@ function update(dt) {
   }
 
   // 状态计时（答题中不自动退出，由答题流程结束状态；点菜面板打开时暂停计时）
-  if (!canteen.menuActive && !firstDay.uiActive && !blackboard.active) stateTimer += dt;
+  if (!canteen.menuActive && !firstDay.uiActive && !blackboard.active && !canteenGames.active) stateTimer += dt;
   const def = currentState ? stateDefs[currentState] : null;
   if (stateLock && def && def.time > 0 && stateTimer > def.time && !quiz.state.active) {
     exitState();
@@ -1244,6 +1276,7 @@ function update(dt) {
   // 聊天冷却 / 食堂用餐 / 接送家长 / 乘车（模块自维护）
   chat.tickCooldown(dt);
   canteen.updateDishEating(dt);
+  canteenGames.tick();
   commute.tick(dt);
   firstDay.tick(dt);
   timetable.tick();
@@ -1267,7 +1300,7 @@ function update(dt) {
   }
   const path = girl.userData.path;
   moving = false; running = false;
-  if (fadePhase > 0 || chat.active || commute.pickupActive || readingBook || commute.rideActive || canteen.menuActive || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active) {
+  if (fadePhase > 0 || chat.active || commute.pickupActive || readingBook || commute.rideActive || canteen.menuActive || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active || canteenGames.active) {
     // 淡入淡出 / 聊天 / 阅读 / 接送 / 乘车 / 开学日事件面板 / 黑板报编排 / 支线与小游戏面板期间禁止自由移动
     // （到家后允许走动去吃饭/写作业/玩耍/睡觉，位置由下方 HOME 边界夹住）
   } else if (commute.pickupWalkHome) {
