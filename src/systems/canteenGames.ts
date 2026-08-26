@@ -28,6 +28,8 @@ export interface CanteenGamesContext {
   isTouch(): boolean;
   /** 播放一次音效提示（可选，main 里接 playBell 之外的轻提示） */
   onQueueTick?(): void;
+  /** 是否当选"午餐管理员"（job_lunch）：入座时触发餐盘调配小互动 */
+  isLunchManager?(): boolean;
 }
 
 // ---- 剥蛋 QTE 步骤（GDD 系统 D：剥蛋是剥虾的姊妹挑战） ----------------------
@@ -47,6 +49,7 @@ const STAGGER_SPLIT = 12.667;   // ≈ 12:40
 export function createCanteenGames(ctx: CanteenGamesContext) {
   let eggActive = false;
   let queueActive = false;
+  let managerActive = false;
   let stepIdx = 0;
   let misses = 0;
   /** 今天是否已经玩过一次剥蛋（内存态，重进午餐不重复触发） */
@@ -80,13 +83,14 @@ export function createCanteenGames(ctx: CanteenGamesContext) {
     if (panel) panel.style.display = 'none';
     eggActive = false;
     queueActive = false;
+    managerActive = false;
   }
 
   /* ============================================================
      剥蛋 QTE（日常版剥虾）
   ============================================================ */
   function tryStartEgg() {
-    if (eggActive || queueActive) return;
+    if (eggActive || queueActive || managerActive) return;
     // 开学日是剥虾专场；之后每次入座按概率触发一次/天
     if (ctx.isAct1Day1()) return;
     if (eggPlayedDay === ctx.getDay()) return;
@@ -155,7 +159,7 @@ export function createCanteenGames(ctx: CanteenGamesContext) {
   }
 
   function openQueueLesson() {
-    if (eggActive) return;
+    if (eggActive || managerActive) return;
     queueActive = true;
     show();
     const staggered = isStaggeredNow();
@@ -218,11 +222,92 @@ export function createCanteenGames(ctx: CanteenGamesContext) {
   }
 
   /* ============================================================
-     主循环：入座时尝试触发剥蛋
+     午餐管理员的"餐盘调配"（job_lunch 岗位联动）
+     入座时低频触发：巡视一圈，帮同学把餐盘搭配得更均衡
+  ============================================================ */
+  function tryStartManagerRound() {
+    if (eggActive || queueActive || managerActive) return;
+    if (!ctx.isLunchManager || !ctx.isLunchManager()) return;
+    if (Math.random() > 0.35) return;    // 每次入座 35% 触发（岗位日常，不必每次）
+    managerActive = true;
+    show();
+    renderManagerIntro();
+  }
+
+  // 三个"调配"场景：每个两选一（分寸感教学，同 jobs 的竞选题风格）
+  const MANAGER_CASES = [
+    {
+      intro: '同桌的餐盘里堆了满满的肉肉，青菜一口都没要。',
+      q: '作为午餐管理员，你会？',
+      opts: [
+        { text: '告诉他「吃多少打多少」，帮他先少打一点', good: true, fb: '他眨眨眼点点头：「那……青菜也来一勺吧！」' },
+        { text: '盯着他必须全部吃完才能走', good: false, fb: '他苦着脸把肉硬塞完，撑得直打嗝……好像有点过头了。' },
+      ],
+    },
+    {
+      intro: '一年级的弟弟端着餐盘站在打菜口前，够不着台子。',
+      q: '作为午餐管理员，你会？',
+      opts: [
+        { text: '帮他递一下餐盘，请阿姨给他打个够吃的量', good: true, fb: '弟弟咧嘴一笑：「谢谢哥哥/姐姐！」' },
+        { text: '让他自己踮脚试试，锻炼锻炼', good: false, fb: '他踮了半天脚，餐盘差点打翻……下次还是帮一把吧。' },
+      ],
+    },
+    {
+      intro: '有位同学只打了一勺米饭，说「不饿」。',
+      q: '作为午餐管理员，你会？',
+      opts: [
+        { text: '问问他是不是不舒服，请阿姨给他盛碗汤', good: true, fb: '原来是有点着凉没胃口，一碗热汤下肚，脸色好多了。' },
+        { text: '随他去，不饿就不吃呗', good: false, fb: '下午的课他饿得肚子咕咕叫……多留意一下会更好。' },
+      ],
+    },
+  ];
+  let mgrCase = 0;
+
+  function renderManagerIntro() {
+    mgrCase = Math.floor(Math.random() * MANAGER_CASES.length);
+    const c0 = MANAGER_CASES[mgrCase];
+    bodyEl!.innerHTML =
+      '<div style="font-size:18px;font-weight:bold;margin-bottom:6px">🍱 午餐管理员 · 餐盘调配</div>' +
+      '<div style="margin-bottom:10px;color:#9a7b3f">趁大家吃饭，你戴上小袖章巡视了一圈——</div>' +
+      '<div style="background:#f5efe0;border-radius:10px;padding:10px 14px;margin-bottom:10px;text-align:left">' + c0.intro + '</div>' +
+      '<div style="font-size:15px;margin-bottom:14px">' + c0.q + '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:8px">' +
+      c0.opts.map((o, i) =>
+        '<button data-i="' + i + '" style="font-size:14px;padding:10px 18px;border-radius:10px;border:none;cursor:pointer;' +
+        'background:#ffe0b2;color:#5d2f00">' + o.text + '</button>'
+      ).join('') +
+      '</div>';
+    bodyEl!.querySelectorAll<HTMLButtonElement>('button').forEach(btn => {
+      btn.onclick = () => {
+        const o = c0.opts[+btn.dataset.i];
+        bodyEl!.innerHTML =
+          '<div style="font-size:18px;font-weight:bold;margin-bottom:8px">🍱 调配完成</div>' +
+          '<div style="margin-bottom:10px">' + o.fb + '</div>' +
+          (o.good
+            ? '<div style="color:#67c23a">张老师远远看到了：「有分寸，真是个好管理员。」心情 +4</div>'
+            : '<div style="color:#e67e22">下次换个方式试试。心情 +1</div>') +
+          '<div style="margin-top:14px"><button id="cg-mgr-ok" style="font-size:14px;padding:8px 28px;border-radius:999px;' +
+          'border:none;background:#ffb84d;color:#5d2f00;font-weight:bold;cursor:pointer">继续吃饭</button></div>';
+        (bodyEl!.querySelector('#cg-mgr-ok') as HTMLButtonElement).onclick = () => {
+          hide();
+          ctx.addStats(o.good ? { mood: 4 } : { mood: 1 });
+          if (o.good && ctx.fire('job_lunch_duty')) {
+            ctx.speak('午餐管理员当得有模有样');
+          }
+        };
+      };
+    });
+  }
+
+  /* ============================================================
+     主循环：入座时尝试触发剥蛋 / 管理员巡视
   ============================================================ */
   function tick() {
-    if (eggActive || queueActive) return;
-    if (ctx.isSeatedEating()) tryStartEgg();
+    if (eggActive || queueActive || managerActive) return;
+    if (ctx.isSeatedEating()) {
+      tryStartEgg();
+      if (!eggActive) tryStartManagerRound();
+    }
   }
 
   return {
@@ -231,7 +316,8 @@ export function createCanteenGames(ctx: CanteenGamesContext) {
     close: hide,
     get eggActive() { return eggActive; },
     get queueActive() { return queueActive; },
-    get active() { return eggActive || queueActive; },
+    get managerActive() { return managerActive; },
+    get active() { return eggActive || queueActive || managerActive; },
     /** 分餐台交互点提示用：是否错峰时段 */
     isStaggeredNow,
   };

@@ -18,6 +18,8 @@ export interface BlackboardContext {
   onReward(kind: 'flower' | 'partial'): void;  // main 发小红花/加心情
   speak(text: string): void;
   isTouch(): boolean;
+  /** 是否当选"黑板美容师"（job_blackboard）：重复出刊奖励从 partial 升级为 flower */
+  isBoardArtist?(): boolean;
 }
 
 // 出版流程的正确顺序（index 0 → 4 依次点击）
@@ -146,9 +148,16 @@ export function createBlackboard(ctx: BlackboardContext) {
       ? '黑板报完成得又快又好，老师奖励一朵小红花！🌸'
       : '黑板报完成啦！大家都很喜欢 🌈';
     msgEl!.textContent = '';
-    // 首次完成：发奖 + 记旗标；重复游玩只给心情小幅加成
+    // 首次完成：发奖 + 记旗标；重复游玩只给心情小幅加成。
+    // 黑板美容师（job_blackboard）：重复出刊也按"本职工作"给小红花（岗位联动）
+    const isArtist = ctx.isBoardArtist ? ctx.isBoardArtist() : false;
     if (ctx.fire('act2_blackboard')) {
       ctx.onReward('flower');
+    } else if (isArtist) {
+      ctx.onReward('flower');
+      doneEl!.textContent = perfect
+        ? '身为黑板美容师，这期黑板报又快又好！本职工作，再得一朵小红花 🌸'
+        : '身为黑板美容师，出刊就是本职！再得一朵小红花 🌸';
     } else {
       ctx.onReward('partial');
     }

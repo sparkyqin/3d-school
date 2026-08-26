@@ -20,6 +20,7 @@ import { createChat } from './ui/chat';
 import { createElevator } from './systems/elevator';
 import { createCanteen } from './systems/canteenMenu';
 import { createCanteenGames } from './systems/canteenGames';
+import { createDetective } from './systems/detective';
 import { createCommute, HOME, HOME_DOOR, homeEatPt, homeWorkPt, homePlayPt, homeSleepPt } from './systems/commute';
 import { createFirstDay } from './systems/firstDay';
 import { createTimetable } from './systems/timetable';
@@ -485,6 +486,8 @@ function tryInteract() {
   if (canteen.menuActive) { canteen.closeMenu(); return; }
   // 剥蛋 QTE / 错峰分餐面板中：按 E 关闭
   if (canteenGames.active) { canteenGames.close(); return; }
+  // 好人好事发现记录面板中：按 E 关闭
+  if (detective.active) { detective.close(); return; }
   // 黑板报编排中：按 E 关闭
   if (blackboard.active) { blackboard.close(); return; }
   // 苏雅支线面板中：按 E 关闭
@@ -823,6 +826,18 @@ const canteenGames = createCanteenGames({
   },
   speak: (t) => speakText(t),
   isTouch: () => isTouch(),
+  isLunchManager: () => story.has('job_lunch'),
+});
+
+// 好人好事发现员日常（job_detective 岗位联动）：课间低频"发现"事件
+const detective = createDetective({
+  fire: (f) => story.fire(f),
+  has: (f) => story.has(f),
+  isDetective: () => story.has('job_detective'),
+  getPeriodType: () => currentPeriod.type,
+  addMood: (n) => { stats.mood = Math.max(0, Math.min(100, stats.mood + n)); updateStatsUI(); },
+  speak: (t) => speakText(t),
+  isTouch: () => isTouch(),
 });
 
 const commute = createCommute({
@@ -929,6 +944,7 @@ const blackboard = createBlackboard({
   },
   speak: (t) => speakText(t),
   isTouch: () => isTouch(),
+  isBoardArtist: () => story.has('job_blackboard'),
 });
 
 /* ============================================================
@@ -942,7 +958,7 @@ const input = createInput({
   getCamPitch: () => camPitch,
   setCamPitch: (v) => { camPitch = v; },
   isStateLock: () => stateLock,
-  isAnyPanelOpen: () => !!(quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0 || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active || canteenGames.active),
+  isAnyPanelOpen: () => !!(quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0 || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active || canteenGames.active || detective.active),
   atHome: () => commute.atHome,
   onInteract: () => tryInteract(),
   onJumpOrShoot: () => { if (bball.active) shootBall(); else if (onGround) { yVel = 9; onGround = false; } },
@@ -956,6 +972,7 @@ const input = createInput({
     if (commute.pickupActive) commute.closePickupUI();
     if (canteen.menuActive) canteen.closeMenu();
     if (canteenGames.active) canteenGames.close();
+    if (detective.active) detective.close();
     if (firstDay.uiActive) firstDay.closePanel();
     if (blackboard.active) blackboard.close();
     if (suya.active) suya.close();
@@ -1255,7 +1272,7 @@ function update(dt) {
   }
 
   // 状态计时（答题中不自动退出，由答题流程结束状态；点菜面板打开时暂停计时）
-  if (!canteen.menuActive && !firstDay.uiActive && !blackboard.active && !canteenGames.active) stateTimer += dt;
+  if (!canteen.menuActive && !firstDay.uiActive && !blackboard.active && !canteenGames.active && !detective.active) stateTimer += dt;
   const def = currentState ? stateDefs[currentState] : null;
   if (stateLock && def && def.time > 0 && stateTimer > def.time && !quiz.state.active) {
     exitState();
@@ -1277,6 +1294,7 @@ function update(dt) {
   chat.tickCooldown(dt);
   canteen.updateDishEating(dt);
   canteenGames.tick();
+  detective.tick(dt);
   commute.tick(dt);
   firstDay.tick(dt);
   timetable.tick();
@@ -1300,7 +1318,7 @@ function update(dt) {
   }
   const path = girl.userData.path;
   moving = false; running = false;
-  if (fadePhase > 0 || chat.active || commute.pickupActive || readingBook || commute.rideActive || canteen.menuActive || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active || canteenGames.active) {
+  if (fadePhase > 0 || chat.active || commute.pickupActive || readingBook || commute.rideActive || canteen.menuActive || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active || canteenGames.active || detective.active) {
     // 淡入淡出 / 聊天 / 阅读 / 接送 / 乘车 / 开学日事件面板 / 黑板报编排 / 支线与小游戏面板期间禁止自由移动
     // （到家后允许走动去吃饭/写作业/玩耍/睡觉，位置由下方 HOME 边界夹住）
   } else if (commute.pickupWalkHome) {
