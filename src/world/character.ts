@@ -28,11 +28,11 @@ export function makeStudent(o: StudentOptions = {}) {
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 16), skinMat);
   head.position.y = 2.55; head.castShadow = true; inner.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.6, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.75), hairMat);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.6, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.49), hairMat);
   hair.position.set(0, 2.6, -0.05); hair.castShadow = true; inner.add(hair);
   [-0.2, 0.2].forEach(x => {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), eyeMat);
-    eye.position.set(x, 2.58, 0.5); inner.add(eye);
+    eye.position.set(x, 2.54, 0.52); inner.add(eye);
   });
 
   const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.9, 12), topMat);
@@ -47,7 +47,7 @@ export function makeStudent(o: StudentOptions = {}) {
     upper.position.y = -0.35; upper.castShadow = true; leg.add(upper);
     const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.6, 8), skinMat);
     lower.position.y = -0.95; lower.castShadow = true; leg.add(lower);
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.45), shoeMat);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.19, 0.5), shoeMat);
     shoe.position.set(0, -1.3, 0.08); shoe.castShadow = true; leg.add(shoe);
     leg.position.set(side * 0.22, 0.85, 0);
     return leg;

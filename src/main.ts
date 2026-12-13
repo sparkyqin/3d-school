@@ -1,3 +1,5 @@
+import {autumn} from './world/autumn'
+import {createRadio} from './systems/radio'
 
 // 类型声明：调试钩子（#debug 时挂到 window 供自动化验证）
 declare global {
@@ -181,8 +183,11 @@ let fastForward = false;
 /* ============================================================
    玩家
 ============================================================ */
-const girl = makeStudent({ top: 0xe91e63, bottom: 0xe91e63, ponytails: true, mouth: true });
+const girl = makeStudent({ top: 0xc93b35, bottom: 0x223553, ponytails: true, mouth: true });
 scene.add(girl);
+const season = autumn(scene,girl,sun,hemi)
+const radio = createRadio(scene,girl,camera,()=>{dayTime=resumeTime;currentPeriod=periodAt(hourNow(dayTime));repathAll();res.cards++;saveNow()})
+
 const legL = girl.userData.legL, legR = girl.userData.legR;
 const armL = girl.userData.armL, armR = girl.userData.armR;
 const ponytails = girl.userData.tails;
@@ -470,6 +475,7 @@ function clampStats() {
   stats.knowledge = Math.max(0, Math.min(100, stats.knowledge));
 }
 function tryInteract() {
+  if (!stateLock && !chat.active && !quiz.state.active && !elev.active && !readingBook && !commute.atHome && !commute.rideActive && radio.interact()) return;
   // 开学日事件面板打开：按 E 关闭面板
   if (firstDay.uiActive) { firstDay.closePanel(); return; }
   // 答题中：按 E 结束/退出
@@ -627,6 +633,7 @@ const nodeTimerEl = document.getElementById('node-timer') as HTMLElement;
    存档（localStorage）：自动保存 + 启动读档
 ============================================================ */
 function doSave() {
+  if(radio.active)return;
   saveGame({
     dayCount, dayTime,
     stats: { ...stats },
@@ -916,7 +923,7 @@ const firstDay = createFirstDay({
   has: (f) => story.has(f),
   fire: (f) => story.fire(f),
   getDay: () => dayCount,
-  isAct1: () => actOf(dayCount).id === 'act1',
+  isAct1: () => !radio.active && actOf(dayCount).id === 'act1',
   isSeatedEating: () => currentState === 'canteen' && !!girl.userData.sitting && !girl.userData.path,
   speak: (t) => speakText(t),
   // 四个事件全部完成：开学日结课，发一朵小红花（GDD 资源经济：课堂表现 → 小红花）
@@ -958,14 +965,15 @@ const input = createInput({
   getCamPitch: () => camPitch,
   setCamPitch: (v) => { camPitch = v; },
   isStateLock: () => stateLock,
-  isAnyPanelOpen: () => !!(quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0 || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active || canteenGames.active || detective.active),
+  isAnyPanelOpen: () => !!(radio.open || quiz.state.active || chat.active || commute.pickupActive || readingBook || fadePhase > 0 || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active || canteenGames.active || detective.active),
   atHome: () => commute.atHome,
   onInteract: () => tryInteract(),
-  onJumpOrShoot: () => { if (bball.active) shootBall(); else if (onGround) { yVel = 9; onGround = false; } },
-  onToggleFF: () => { fastForward = !fastForward; updateFFUI(); },
-  onToggleTimetable: () => timetable.toggle(),
-  onReset: () => resetGirl(),
+  onJumpOrShoot: () => { if(radio.open)return; if (bball.active) shootBall(); else if (onGround) { yVel = 9; onGround = false; } },
+  onToggleFF: () => { if(radio.active)return; fastForward = !fastForward; updateFFUI(); },
+  onToggleTimetable: () => {if(!radio.active)timetable.toggle()},
+  onReset: () => {if(!radio.open)resetGirl()},
   onEscapes: () => {
+    if(radio.open){radio.close();return}
     if (chat.active) chat.closeChat();
     if (readingBook) closeBookUI();
     if (elev.active) elev.close();
@@ -1225,7 +1233,9 @@ let statTicker = 0;
 
 function update(dt) {
   // 大课间（局域限时节点）：时钟冻结，只走真实倒计时
-  if (bigBreakActive) {
+  if (radio.active) {
+    // Hold the afternoon while the radio episode is running.
+  } else if (bigBreakActive) {
     bigBreakLeft -= dt;
     updateNodeTimerUI();
     if (bigBreakLeft <= 0) {
@@ -1300,7 +1310,7 @@ function update(dt) {
   timetable.tick();
 
   // 体力缓慢消耗（跑动更费体力）
-  stats.energy -= (keys['ShiftLeft'] || keys['ShiftRight'] ? 0.3 : 0.1) * dt;
+  if(!radio.active)stats.energy -= (keys['ShiftLeft'] || keys['ShiftRight'] ? 0.3 : 0.1) * dt;
   clampStats();
   statTicker += dt;
   if (statTicker > 0.25) { statTicker = 0; updateStatsUI(); updateStateUI(); }
@@ -1318,7 +1328,7 @@ function update(dt) {
   }
   const path = girl.userData.path;
   moving = false; running = false;
-  if (fadePhase > 0 || chat.active || commute.pickupActive || readingBook || commute.rideActive || canteen.menuActive || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active || canteenGames.active || detective.active) {
+  if (radio.open || fadePhase > 0 || chat.active || commute.pickupActive || readingBook || commute.rideActive || canteen.menuActive || firstDay.uiActive || blackboard.active || suya.active || jobs.active || typing.active || reading.active || reading.albumActive || trip.active || finale.active || canteenGames.active || detective.active) {
     // 淡入淡出 / 聊天 / 阅读 / 接送 / 乘车 / 开学日事件面板 / 黑板报编排 / 支线与小游戏面板期间禁止自由移动
     // （到家后允许走动去吃饭/写作业/玩耍/睡觉，位置由下方 HOME 边界夹住）
   } else if (commute.pickupWalkHome) {
@@ -1605,7 +1615,9 @@ function update(dt) {
 
   applySky();
   updateCamera();
-  updatePrompt();
+  if(radio.open)promptEl.style.display="none";else updatePrompt();
+  season(dt,camera,radio.active);
+  radio.tick(dt,camYaw);
 }
 
 // 时段切换的重路由 = alive.onReroute（清自主活动/闲聊圈）+ 全班重路由
@@ -1675,7 +1687,7 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(loopClock.getDelta(), 0.05);
   update(dt);
-  composer.render();
+  if (PERF === "low") renderer.render(scene,camera); else composer.render();
   trackPerf(dt);
 }
 
@@ -1735,6 +1747,12 @@ addEventListener('keydown', e => {
   }
 });
 
+const resumeTime=dayTime
+girl.position.copy(START_POS)
+girl.position.x=2
+yaw=Math.PI;camPitch=-.19
+camera.position.set(2,4.8,63)
+if(radio.active){dayTime=376;currentPeriod=periodAt(hourNow(dayTime))}
 // 启动：状态 UI + 属性 UI + NPC 初始路由
 updateStateUI();
 updateStatsUI();
