@@ -285,7 +285,7 @@ export const visits: Record<string, [string, number, number, number, number?]> =
   books: ['街角书店', -16, 129, Math.PI],
   cafe: ['梧桐咖啡', 16, 129, Math.PI],
   study: ['教室内', 9.8, -21, -0.42],
-  coffee: ['咖啡馆内', 15, 136, Math.PI + 0.72],
+  coffee: ['咖啡馆内', 16.85, 136, Math.PI + 0.64],
   lobby: ['南街公寓', 0, 129, Math.PI],
 };
 export const spaces: { x: number; z: number; hw: number; hd: number; top: number }[] = [];
