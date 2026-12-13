@@ -1,3 +1,4 @@
+import {explore} from './ui/explore'
 import {autumn} from './world/autumn'
 import {createRadio} from './systems/radio'
 
@@ -133,7 +134,7 @@ scene.add(sun.target);
 
 // 校园世界搭建（围墙 / 建筑 / 绿地 / 街景 / 云）
 const soundscape=campusSound()
-const { ground, entrance,cars, hoopPos, accessibleBuildings, swing, seesaw, flag, fountain, lampHeads,
+const { ground, updateBuildings,cars, hoopPos, accessibleBuildings, swing, seesaw, flag, fountain, lampHeads,
   npcDeskPos, teacherNPC, gatekeeperNPC, subjectBoard, drawSubjectBoard, libraryBooks,
   ringZ1, ringZ2, ringX1, ringX2, nextMorningReading } = buildCampus(scene);
 
@@ -601,7 +602,7 @@ function leaveRooftop() {
   currentRooftop = null;
   currentFloorBuilding = null;
   elev.floor = 1;
-  if (b) girl.position.set(b.entry.x, 0, b.entry.z);
+  if (b) girl.position.set(b.x,0,b.z-b.d/2-2);
   girl.position.y = 0; onGround = true; yVel = 0;
 }
 function startFade(action) {
@@ -1430,6 +1431,11 @@ function update(dt) {
   } else if (boundaryBuilding) {
     const b = boundaryBuilding;
     const m = 0.8;
+    if(currentFloorBuilding&&floorLevel>0){
+      const dz=girl.position.z-b.z
+      if(Math.abs(dz-1)<2.94)girl.position.x=Math.min(girl.position.x,b.x+b.w/2-2.55)
+      if(Math.abs(dz)<3)girl.position.x=Math.max(girl.position.x,b.x-b.w/2+2.36)
+    }
     girl.position.x = Math.max(b.x - b.w / 2 + m, Math.min(b.x + b.w / 2 - m, girl.position.x));
     girl.position.z = Math.max(b.z - b.d / 2 + m, Math.min(b.z + b.d / 2 - m, girl.position.z));
   } else if (commute.atHome) {
@@ -1490,12 +1496,7 @@ function update(dt) {
   const step=onGround&&moving?Math.floor((walkPhase+1.57)/Math.PI):-1
   const px=girl.position.x,pz=girl.position.z
   soundscape(FOUNTAIN.x-px,FOUNTAIN.z-pz,camYaw,step,Math.abs(px)<5||(Math.abs(px)<30&&pz>10&&pz<70)||!!stateLock)
-  const slide=Math.abs(pz+18)<5.4&&Math.abs(px)<4&&floorLevel===0?2.83:0
-  for(const [i,sign,base] of [[0,-1,1.5],[1,1,1.5],[5,-1,.3],[6,1,.3]]){
-    const door=entrance.children[i]
-    door.position.x+=(sign*(slide+base)-door.position.x)*(1-Math.exp(-dt*11))
-  }
-
+  updateBuildings(dt, occupants)
   // 马尾飘动
   const t = performance.now() * 0.005;
   if (ponytails.length) {
@@ -1613,14 +1614,14 @@ function update(dt) {
   cars.forEach(c => {
     const r = c.userData;
     r.t += r.speed * r.dir * dt * 60;
-    if (r.road === 'S') { c.position.set(r.t, 0, ringZ1); c.rotation.y = r.dir > 0 ? 0 : Math.PI; }
-    else if (r.road === 'N') { c.position.set(r.t, 0, ringZ2); c.rotation.y = r.dir > 0 ? 0 : Math.PI; }
-    else if (r.road === 'E') { c.position.set(ringX1, 0, r.t); c.rotation.y = r.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
-    else if (r.road === 'W') { c.position.set(ringX2, 0, r.t); c.rotation.y = r.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
-    else if (r.road === 'Oz170') { c.position.set(r.t, 0, 170); c.rotation.y = r.dir > 0 ? 0 : Math.PI; }
-    else if (r.road === 'Oz-170') { c.position.set(r.t, 0, -170); c.rotation.y = r.dir > 0 ? 0 : Math.PI; }
-    else if (r.road === 'Ox165') { c.position.set(165, 0, r.t); c.rotation.y = r.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
-    else if (r.road === 'Ox-165') { c.position.set(-165, 0, r.t); c.rotation.y = r.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
+    if (r.road === 'S') { c.position.set(r.t, 0, ringZ1+r.dir*3.5); c.rotation.y = r.dir > 0 ? 0 : Math.PI; }
+    else if (r.road === 'N') { c.position.set(r.t, 0, ringZ2+r.dir*3.5); c.rotation.y = r.dir > 0 ? 0 : Math.PI; }
+    else if (r.road === 'E') { c.position.set(ringX1-r.dir*3.5, 0, r.t); c.rotation.y = r.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
+    else if (r.road === 'W') { c.position.set(ringX2-r.dir*3.5, 0, r.t); c.rotation.y = r.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
+    else if (r.road === 'Oz170') { c.position.set(r.t, 0, 170+r.dir*3.5); c.rotation.y = r.dir > 0 ? 0 : Math.PI; }
+    else if (r.road === 'Oz-170') { c.position.set(r.t, 0, -170+r.dir*3.5); c.rotation.y = r.dir > 0 ? 0 : Math.PI; }
+    else if (r.road === 'Ox165') { c.position.set(165-r.dir*3.5, 0, r.t); c.rotation.y = r.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
+    else if (r.road === 'Ox-165') { c.position.set(-165-r.dir*3.5, 0, r.t); c.rotation.y = r.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
     if (r.t > 185) r.t = -185;
     if (r.t < -185) r.t = 185;
   });
@@ -1630,6 +1631,7 @@ function update(dt) {
   if(radio.open)promptEl.style.display="none";else updatePrompt();
   season(dt,camera,radio.active);
   radio.tick(dt,camYaw);
+  tour.tick(camYaw,camPitch,floorLevel,radio.open||commute.atHome||commute.rideActive||!!currentRooftop,!!girl.userData.sitting)
 }
 
 // 时段切换的重路由 = alive.onReroute（清自主活动/闲聊圈）+ 全班重路由
@@ -1698,7 +1700,7 @@ const homeInteractables = [
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(loopClock.getDelta(), 0.05);
-  update(dt);
+  if(!tour.open)update(dt);
   if (PERF === "low") renderer.render(scene,camera); else composer.render();
   trackPerf(dt);
 }
@@ -1759,12 +1761,20 @@ addEventListener('keydown', e => {
   }
 });
 
+const occupants=[girl,...npcs.map(n=>n.group)]
 const resumeTime=dayTime
 girl.position.copy(START_POS)
 girl.position.x=2
 yaw=girl.rotation.y=Math.PI;camPitch=-.197
 camera.position.set(2,3.98,64.4)
 if(radio.active){dayTime=376;currentPeriod=periodAt(hourNow(dayTime))}
+const tour=explore(camera,girl,([_,x,z,angle])=>{
+  resetGirl()
+  girl.position.set(x,0,z);girl.userData.path=null;girl.userData.tapArrive=false
+  camYaw=angle;camPitch=-.115;girl.rotation.y=yaw=angle+Math.PI
+  camera.position.set(x+Math.sin(angle)*9.4,3.98,z+Math.cos(angle)*9.4)
+  Object.keys(keys).forEach(k=>keys[k]=false)
+},()=>!!(stateLock||radio.open||elev.active||commute.rideActive||commute.atHome||fadePhase||chat.active||quiz.state.active||firstDay.uiActive||commute.pickupActive||readingBook||canteen.menuActive||reading.active||trip.active||typing.active||detective.active||jobs.active||blackboard.active||suya.active||finale.active))
 // 启动：状态 UI + 属性 UI + NPC 初始路由
 updateStateUI();
 updateStatsUI();

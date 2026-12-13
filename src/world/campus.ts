@@ -1,3 +1,4 @@
+import {architecture} from './architecture';
 import {masonry,stoneGeometry,lawn,elevation} from './surfaces';
 // world/campus.ts —— 校园场景搭建（围墙 / 建筑 / 绿地 / 街景 / 云）
 
@@ -14,7 +15,7 @@ import { stdMat } from './matCache';
 /** buildCampus 返回的场景句柄（main.ts 装配层消费） */
 export interface CampusHandles {
   ground: THREE.Mesh;
-  entrance: THREE.Group;
+  updateBuildings:ReturnType<typeof architecture>;
   cars: THREE.Group[];
   hoopPos: THREE.Vector3;
   accessibleBuildings: any[];
@@ -67,112 +68,6 @@ addCollider(-10, -8, -46.5, -45.6);            // 女厕所前墙-左（留门�
 addCollider(-5, -3, -46.5, -45.6);             // 女厕所前墙-右
 // 食堂墙体碰撞由 hollowCampusBox 统一生成（北面大开口对应双开门）
 
-// 食堂大门（双开门）
-const cafDoorGroup = new THREE.Group();
-const cafDoorMat = stdMat({ color: 0x5d4037, roughness: 0.7 });
-const cafDoorL = new THREE.Mesh(new THREE.BoxGeometry(5, 4, 0.3), cafDoorMat);
-cafDoorL.position.set(-58, 2, 65);
-cafDoorL.castShadow = true;
-cafDoorGroup.add(cafDoorL);
-const cafDoorR = new THREE.Mesh(new THREE.BoxGeometry(5, 4, 0.3), cafDoorMat);
-cafDoorR.position.set(-52, 2, 65);
-cafDoorR.castShadow = true;
-cafDoorGroup.add(cafDoorR);
-// 门框
-const cafFrameMat = stdMat({ color: 0x8d6e63, roughness: 0.6 });
-const cafFrameTop = new THREE.Mesh(new THREE.BoxGeometry(12, 0.6, 0.4), cafFrameMat);
-cafFrameTop.position.set(-55, 4.3, 65);
-cafDoorGroup.add(cafFrameTop);
-const cafFrameL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4, 0.4), cafFrameMat);
-cafFrameL.position.set(-61, 2, 65);
-cafDoorGroup.add(cafFrameL);
-const cafFrameR = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4, 0.4), cafFrameMat);
-cafFrameR.position.set(-49, 2, 65);
-cafDoorGroup.add(cafFrameR);
-// 门把手
-const cafHandleMat = stdMat({ color: 0xffd54f, metalness: 0.6, roughness: 0.3 });
-const cafHandleL = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), cafHandleMat);
-cafHandleL.position.set(-56, 2, 65.3);
-cafDoorGroup.add(cafHandleL);
-const cafHandleR = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), cafHandleMat);
-cafHandleR.position.set(-54, 2, 65.3);
-cafDoorGroup.add(cafHandleR);
-scene.add(cafDoorGroup);
-
-// 主教学楼大门（双开门 + 门框 + 把手）
-const mainDoorGroup = new THREE.Group();
-const mainDoorMat = stdMat({ color: 0x4a2c2a, roughness: 0.7 });
-const mainDoorL = new THREE.Mesh(new THREE.BoxGeometry(2.5, 5, 0.3), mainDoorMat);
-mainDoorL.position.set(-1.5, 2.5, -18);
-mainDoorL.castShadow = true; mainDoorGroup.add(mainDoorL);
-const mainDoorR = new THREE.Mesh(new THREE.BoxGeometry(2.5, 5, 0.3), mainDoorMat);
-mainDoorR.position.set(1.5, 2.5, -18);
-mainDoorR.castShadow = true; mainDoorGroup.add(mainDoorR);
-const mainFrameMat = stdMat({ color: 0x6d4c41, roughness: 0.6 });
-const mainFrameTop = new THREE.Mesh(new THREE.BoxGeometry(7, 0.6, 0.4), mainFrameMat);
-mainFrameTop.position.set(0, 5.3, -18); mainDoorGroup.add(mainFrameTop);
-const mainFrameL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5, 0.4), mainFrameMat);
-mainFrameL.position.set(-3.2, 2.5, -18); mainDoorGroup.add(mainFrameL);
-const mainFrameR = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5, 0.4), mainFrameMat);
-mainFrameR.position.set(3.2, 2.5, -18); mainDoorGroup.add(mainFrameR);
-const mainHandleMat = stdMat({ color: 0xffd54f, metalness: 0.6, roughness: 0.3 });
-const mainHandleL = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), mainHandleMat);
-mainHandleL.position.set(-0.3, 2.5, -17.8); mainDoorGroup.add(mainHandleL);
-const mainHandleR = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), mainHandleMat);
-mainHandleR.position.set(0.3, 2.5, -17.8); mainDoorGroup.add(mainHandleR);
-scene.add(mainDoorGroup);
-
-// 体育馆大门
-const gymDoorGroup = new THREE.Group();
-const gymDoorMat = stdMat({ color: 0x37474f, roughness: 0.6 });
-const gymDoorL = new THREE.Mesh(new THREE.BoxGeometry(3, 5, 0.3), gymDoorMat);
-gymDoorL.position.set(GYM.cx - 1.5, 2.5, GYM.cz + GYM.d / 2 + 0.1);
-gymDoorL.castShadow = true; gymDoorGroup.add(gymDoorL);
-const gymDoorR = new THREE.Mesh(new THREE.BoxGeometry(3, 5, 0.3), gymDoorMat);
-gymDoorR.position.set(GYM.cx + 1.5, 2.5, GYM.cz + GYM.d / 2 + 0.1);
-gymDoorR.castShadow = true; gymDoorGroup.add(gymDoorR);
-const gymFrameTop = new THREE.Mesh(new THREE.BoxGeometry(8, 0.6, 0.4), mainFrameMat);
-gymFrameTop.position.set(GYM.cx, 5.3, GYM.cz + GYM.d / 2 + 0.1); gymDoorGroup.add(gymFrameTop);
-scene.add(gymDoorGroup);
-
-// 宿舍大门
-const dormDoorGroup = new THREE.Group();
-const dormDoorMat = stdMat({ color: 0x5d4037, roughness: 0.7 });
-const dormDoorL = new THREE.Mesh(new THREE.BoxGeometry(2, 4, 0.3), dormDoorMat);
-dormDoorL.position.set(DORM.cx - 1, 2, DORM.cz + DORM.d / 2 + 0.1);
-dormDoorL.castShadow = true; dormDoorGroup.add(dormDoorL);
-const dormDoorR = new THREE.Mesh(new THREE.BoxGeometry(2, 4, 0.3), dormDoorMat);
-dormDoorR.position.set(DORM.cx + 1, 2, DORM.cz + DORM.d / 2 + 0.1);
-dormDoorR.castShadow = true; dormDoorGroup.add(dormDoorR);
-const dormFrameTop = new THREE.Mesh(new THREE.BoxGeometry(6, 0.5, 0.4), mainFrameMat);
-dormFrameTop.position.set(DORM.cx, 4.3, DORM.cz + DORM.d / 2 + 0.1); dormDoorGroup.add(dormFrameTop);
-scene.add(dormDoorGroup);
-
-// 实验楼大门
-const labDoorGroup = new THREE.Group();
-const labDoorMat = stdMat({ color: 0x546e7a, roughness: 0.6 });
-const labDoorL = new THREE.Mesh(new THREE.BoxGeometry(2, 4, 0.3), labDoorMat);
-labDoorL.position.set(LAB.cx - 1, 2, LAB.cz + LAB.d / 2 + 0.1);
-labDoorL.castShadow = true; labDoorGroup.add(labDoorL);
-const labDoorR = new THREE.Mesh(new THREE.BoxGeometry(2, 4, 0.3), labDoorMat);
-labDoorR.position.set(LAB.cx + 1, 2, LAB.cz + LAB.d / 2 + 0.1);
-labDoorR.castShadow = true; labDoorGroup.add(labDoorR);
-const labFrameTop = new THREE.Mesh(new THREE.BoxGeometry(6, 0.5, 0.4), mainFrameMat);
-labFrameTop.position.set(LAB.cx, 4.3, LAB.cz + LAB.d / 2 + 0.1); labDoorGroup.add(labFrameTop);
-scene.add(labDoorGroup);
-
-// 行政楼大门
-const adminDoorGroup = new THREE.Group();
-const adminDoorMat = stdMat({ color: 0x78909c, roughness: 0.6 });
-const adminDoorL = new THREE.Mesh(new THREE.BoxGeometry(2, 4, 0.3), adminDoorMat);
-adminDoorL.position.set(ADMIN.cx - 1, 2, ADMIN.cz + ADMIN.d / 2 + 0.1);
-adminDoorL.castShadow = true; adminDoorGroup.add(adminDoorL);
-const adminDoorR = new THREE.Mesh(new THREE.BoxGeometry(2, 4, 0.3), adminDoorMat);
-adminDoorR.position.set(ADMIN.cx + 1, 2, ADMIN.cz + ADMIN.d / 2 + 0.1);
-adminDoorR.castShadow = true; adminDoorGroup.add(adminDoorR);
-const adminFrameTop = new THREE.Mesh(new THREE.BoxGeometry(6, 0.5, 0.4), mainFrameMat);
-adminFrameTop.position.set(ADMIN.cx, 4.3, ADMIN.cz + ADMIN.d / 2 + 0.1); adminDoorGroup.add(adminFrameTop);
-scene.add(adminDoorGroup);
 // 喷泉基座（近似方形）
 addCollider(FOUNTAIN.x - 3.4, FOUNTAIN.x + 3.4, FOUNTAIN.z - 3.4, FOUNTAIN.z + 3.4);
 /* ============================================================
@@ -491,7 +386,7 @@ function trim(x,y,z,w,h,d,color=0x36434a){framing.push([x,y,z,w,h,d,color])}
 // 地面层：室内教室
 const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(MAIN.w, 0.5, MAIN.d),
   stdMat({ color: 0xe0e0e0, roughness: 0.9 }));
-floorSlab.position.set(MAIN.cx, 0.25, MAIN.cz); floorSlab.receiveShadow = true;
+floorSlab.position.set(MAIN.cx, -0.20, MAIN.cz); floorSlab.receiveShadow = true;
 buildGroup.add(floorSlab);
 
 // 前墙玻璃（南面，留门洞）
@@ -512,15 +407,22 @@ trim(0,5.78,-16.5,10,.39,3.6,0x31454c)
 trim(0,5.55,-16.45,9.7,.1,3.3,0xc8a781)
 trim(0,6.42,-18,38,1.14,.5,0xe3d7c3)
 // 侧墙 + 背墙
-const sideTex = makeWallTexture('#e0e0e0', '#bfe3ff', 4, 2);
-sideTex.repeat.set(1, 1);
-const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 7, MAIN.d),
-  new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.85 }));
-sideL.position.set(MAIN.cx - MAIN.w / 2, 3.5, MAIN.cz); sideL.castShadow = true; sideL.receiveShadow = true;
-buildGroup.add(sideL);
-const sideR = sideL.clone(); sideR.position.x = MAIN.cx + MAIN.w / 2; buildGroup.add(sideR);
+for(const side of [-1,1]){
+  const x=side*MAIN.w/2
+  trim(x,1,MAIN.cz,.4,2,MAIN.d,0xe2ddce)
+  trim(x,6.23,MAIN.cz,.4,1.54,MAIN.d,0xe2ddce)
+  for(let i=0;i<6;i++){
+    const z=MAIN.cz-10+i*4
+    const pane=new THREE.Mesh(new THREE.BoxGeometry(.1,3.5,3.6),glassMat)
+    pane.position.set(x,3.73,z);buildGroup.add(pane)
+    trim(x,3.73,z-1.8,.43,3.5,.4,0xe2ddce)
+    trim(x,3.73,z,.17,3.5,.09)
+    trim(x,4.76,z,.18,.1,3.6)
+    trim(x,2,z,.87,.14,4,0xcbb69e)
+  }
+}
 const backW = new THREE.Mesh(new THREE.BoxGeometry(MAIN.w, 7, 0.4),
-  new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.85 }));
+  new THREE.MeshStandardMaterial({ color: 0xe5e2d7, roughness: 0.85 }));
 backW.position.set(MAIN.cx, 3.5, MAIN.cz - MAIN.d / 2); backW.castShadow = true; backW.receiveShadow = true;
 buildGroup.add(backW);
 // 黑板
@@ -535,18 +437,22 @@ podium.position.set(MAIN.cx, 0.65, MAIN.cz - MAIN.d / 2 + 3); podium.castShadow 
 buildGroup.add(podium);
 // 课桌（9 张：中间为玩家座位）+ 椅凳（桌面 y1.15，凳面 y0.45）
 function makeDesk(x, z) {
+  if(x!==0)addCollider(x-1.28,x+1.28,z-.56,z+.56,1.82)
   const g = new THREE.Group();
-  const top = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.7),
+  const top = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.11, 1.17),
     stdMat({ color: 0x8d6e63, roughness: 0.8 }));
-  top.position.y = 1.15; top.castShadow = true; g.add(top);
-  for (let lx of [-0.55, 0.55]) for (let lz of [-0.2, 0.2]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 6),
+  top.position.y = 1.67; top.castShadow = true; g.add(top);
+  for (let lx of [-1.08, 1.08]) for (let lz of [-0.43, 0.43]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.64, 6),
       stdMat({ color: 0x795548, roughness: 0.8 }));
-    leg.position.set(lx, 0.55, lz); g.add(leg);
+    leg.position.set(lx, 0.82, lz); g.add(leg);
   }
   // 椅凳放在课桌北侧（学生面朝南 rot=π 坐下，臀部对准凳面）
   const stool = new THREE.Group();
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.07, 0.55),
+  const book=new THREE.Mesh(new THREE.BoxGeometry(.93,.085,.68),stdMat({color:0x547674}));book.position.set(.4,1.78,0);g.add(book)
+  const paper=new THREE.Mesh(new THREE.BoxGeometry(.87,.018,.62),stdMat({color:0xf4efdb}));paper.position.set(.4,1.84,0);g.add(paper)
+  const back=new THREE.Mesh(new THREE.BoxGeometry(1.07,.89,.11),stdMat({color:0x8c6042}));back.position.set(0,1.19,.47);stool.add(back)
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.07, 0.09, .88),
     stdMat({ color: 0x8d6e63, roughness: 0.8 }));
   seat.position.y = 0.45; seat.castShadow = true; stool.add(seat);
   for (let lx of [-0.22, 0.22]) for (let lz of [-0.22, 0.22]) {
@@ -887,7 +793,7 @@ function hollowCampusBox(cx, cz, w, d, h, color, win, doorW) {
   }
   // 地板
   const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), floorMat);
-  floor.position.set(cx, 0.15, cz); floor.receiveShadow = true; scene.add(floor);
+  floor.position.set(cx, -.1, cz); floor.receiveShadow = true; scene.add(floor);
   // 北墙（留门洞，两侧墙段同样开窗带）+ 南/西/东墙 + 屋顶
   {
     let ny = 0;
@@ -966,62 +872,32 @@ function hollowCampusBox(cx, cz, w, d, h, color, win, doorW) {
 // 图书馆（含门，可进入）
 hollowCampusBox(LIB.cx, LIB.cz, LIB.w, LIB.d, 14, '#90a4ae', '#cfd8dc', 6);
 // 图书馆大门
-const libDoorGroup = new THREE.Group();
-const libDoorMat = stdMat({ color: 0x4e342e, roughness: 0.7 });
-const libDoorL = new THREE.Mesh(new THREE.BoxGeometry(3, 4, 0.3), libDoorMat);
-libDoorL.position.set(-59, 2, -32);
-libDoorL.castShadow = true;
-libDoorGroup.add(libDoorL);
-const libDoorR = new THREE.Mesh(new THREE.BoxGeometry(3, 4, 0.3), libDoorMat);
-libDoorR.position.set(-57, 2, -32);
-libDoorR.castShadow = true;
-libDoorGroup.add(libDoorR);
-// 图书馆门框
-const libFrameMat = stdMat({ color: 0x6d4c41, roughness: 0.6 });
-const libFrameTop = new THREE.Mesh(new THREE.BoxGeometry(8, 0.6, 0.4), libFrameMat);
-libFrameTop.position.set(-58, 4.3, -32);
-libDoorGroup.add(libFrameTop);
-const libFrameL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4, 0.4), libFrameMat);
-libFrameL.position.set(-61, 2, -32);
-libDoorGroup.add(libFrameL);
-const libFrameR = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4, 0.4), libFrameMat);
-libFrameR.position.set(-55, 2, -32);
-libDoorGroup.add(libFrameR);
-// 图书馆门把手
-const libHandleMat = stdMat({ color: 0xffd54f, metalness: 0.6, roughness: 0.3 });
-const libHandleL = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), libHandleMat);
-libHandleL.position.set(-58.5, 2, -31.8);
-libDoorGroup.add(libHandleL);
-const libHandleR = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), libHandleMat);
-libHandleR.position.set(-57.5, 2, -31.8);
-libDoorGroup.add(libHandleR);
-scene.add(libDoorGroup);
-
 // 图书馆内部书架和书籍
 function makeBookshelf(x, z, rotY = 0) {
   const g = new THREE.Group();
   // 书架框架
   const shelfMat = stdMat({ color: 0x6d4c41, roughness: 0.8 });
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 0.6), shelfMat);
-  frame.position.y = 1.5;
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 0.1), shelfMat);
+  frame.position.set(0,1.72,-.24);
+  for(const side of [-1,1]){const post=new THREE.Mesh(new THREE.BoxGeometry(.12,3.15,.67),shelfMat);post.position.set(1.46*side,1.72,0);g.add(post)}
   frame.castShadow = true;
   g.add(frame);
   // 书架层板
   for (let i = 0; i < 4; i++) {
     const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.08, 0.5), shelfMat);
-    shelf.position.set(0, 0.4 + i * 0.7, 0);
+    shelf.position.set(0, 0.4 + i * 0.7, .06);
     g.add(shelf);
   }
   // 书籍
-  const bookColors = [0xe53935, 0x1e88e5, 0x43a047, 0xfdd835, 0x8e24aa, 0xff8f00];
+  const bookColors = [0x963e33, 0x365e78, 0x4c6955, 0xc5a469, 0x7b4e46, 0xede0be];
   for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 6; col++) {
+    for (let col = 0; col < 14; col++) {
       const bookColor = bookColors[(row * 6 + col) % bookColors.length];
       const book = new THREE.Mesh(
-        new THREE.BoxGeometry(0.15, 0.5, 0.4),
+        new THREE.BoxGeometry(0.168, 0.43 + .035*((row+col)%5), 0.4),
         new THREE.MeshStandardMaterial({ color: bookColor, roughness: 0.6 })
       );
-      book.position.set(-1.2 + col * 0.4, 0.55 + row * 0.7, 0);
+      book.position.set(-1.2 + col * 0.183, 0.69 + row * 0.7, .065);
       book.castShadow = true;
       g.add(book);
     }
@@ -1037,7 +913,11 @@ libBookshelves.push(makeBookshelf(-63, -42, 0));
 libBookshelves.push(makeBookshelf(-63, -38, 0));
 libBookshelves.push(makeBookshelf(-53, -42, 0));
 libBookshelves.push(makeBookshelf(-53, -38, 0));
-libBookshelves.forEach(shelf => scene.add(shelf));
+libBookshelves.forEach(shelf => {
+  scene.add(shelf)
+  const {x,z}=shelf.position
+  addCollider(x-1.5,x+1.5,z-.33,z+.33)
+});
 
 // 图书馆阅读桌
 const libTable = new THREE.Mesh(
@@ -1579,25 +1459,6 @@ function makeToilet(x, z, color, signColor, name) {
 makeToilet(-15.5, -50, '#bcaaa4', 0x42a5f5, '男厕');
 makeToilet(-6.5, -50, '#d7ccc8', 0xec407a, '女厕');
 
-// 建筑标识牌（挂在各建筑大门上方，面向玩家来路）
-const buildingSigns = [
-  { text: '主教学楼', x: MAIN.cx, y: 7.9, z: MAIN.cz + MAIN.d / 2 + 0.3, w: 12 },
-  { text: '图书馆',   x: LIB.cx,   y: 6.6, z: LIB.cz + LIB.d / 2 + 0.2,   w: 10 },
-  { text: '体育馆',   x: GYM.cx,   y: 6.6, z: GYM.cz + GYM.d / 2 + 0.2,   w: 10 },
-  { text: '实验楼',   x: LAB.cx,   y: 6.6, z: LAB.cz + LAB.d / 2 + 0.2,   w: 9 },
-  { text: '食堂',     x: CAF.cx,   y: 5.0, z: CAF.cz + CAF.d / 2 + 0.2,   w: 6 },
-  { text: '宿舍',     x: DORM.cx,  y: 6.6, z: DORM.cz + DORM.d / 2 + 0.2, w: 9 },
-  { text: '行政楼',   x: ADMIN.cx, y: 6.6, z: ADMIN.cz + ADMIN.d / 2 + 0.2, w: 9 },
-];
-buildingSigns.forEach(s => {
-  const m = makeBuildingSign(s.text, s.w, s.w / 4, '#37474f', '#ffd966');
-  m.position.set(s.x, s.y, s.z);
-  scene.add(m);
-});
-
-/* ============================================================
-   运动场 / 篮球场 / 游乐区 / 喷泉 / 花园 / 长椅
-============================================================ */
 // 跑道 + 足球场
 const trackOuter = new THREE.Mesh(new THREE.RingGeometry(FIELD.r - 5, FIELD.r, 60, 1, 0, Math.PI * 2),
   stdMat({ color: 0xc0392b, roughness: 0.95 }));
@@ -2027,10 +1888,10 @@ addRoadRect(ringX2 - ROAD_W / 2, ringX1 - ROAD_W / 2, WEST_GATE.z - 3, WEST_GATE
 
 function roadMesh(w, d, x, z, horizontal) {
   const tex = makeRoadTexture(horizontal);
-  tex.repeat.set(Math.max(1, w / 8), Math.max(1, d / 8));
+  tex.repeat.set(horizontal?w/10:1,horizontal?1:d/10);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
     new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
-  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.03, z); m.receiveShadow = true;
+  m.rotation.x = -Math.PI / 2; m.position.set(x, horizontal?.081:.073, z); m.receiveShadow = true;
   scene.add(m);
 }
 // 环路（紧贴围墙外侧）
@@ -2043,19 +1904,14 @@ roadMesh(CITY_MAX * 2, ROAD_W, 0, 170, true);
 roadMesh(CITY_MAX * 2, ROAD_W, 0, -170, true);
 roadMesh(ROAD_W, CITY_MAX * 2, 165, 0, false);
 roadMesh(ROAD_W, CITY_MAX * 2, -165, 0, false);
-// 校门前出校引道（南门·机动车道，加宽至 10）
-roadMesh(10, 18, 0, CAMPUS_HALF_Z + ROAD_W / 2, true);
-// 西门（行人门）出校引道：横穿西环路
-roadMesh(18, 6, ringX2, WEST_GATE.z, false);
-
 // 斑马线（校门口横穿南环路 + 西门口横穿西环路）
 function crosswalk(x, z, horizontal) {
   const cwMat = stdMat({ color: 0xf5f5f5, roughness: 0.8 });
-  for (let i = 0; i < 6; i++) {
-    const stripe = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 3), cwMat);
+  for (let i = 0; i < 12; i++) {
+    const stripe = new THREE.Mesh(new THREE.PlaneGeometry(6, .79), cwMat);
     stripe.rotation.x = -Math.PI / 2;
-    if (horizontal) { stripe.position.set(x - 3.6 + i * 1.4, 0.05, z); }
-    else { stripe.rotation.z = Math.PI / 2; stripe.position.set(x, 0.05, z - 3.6 + i * 1.4); }
+    if (horizontal) stripe.position.set(x,.095,z-8.25+i*1.5);
+    else {stripe.rotation.z=Math.PI/2;stripe.position.set(x-8.25+i*1.5,.095,z);}
     stripe.receiveShadow = true; scene.add(stripe);
   }
 }
@@ -2078,7 +1934,7 @@ crosswalk(ringX2, WEST_GATE.z, false);
   const gridTex = new THREE.CanvasTexture(gridCv);
   const grid = new THREE.Mesh(new THREE.PlaneGeometry(10, 6),
     new THREE.MeshBasicMaterial({ map: gridTex, transparent: true, depthWrite: false }));
-  grid.rotation.x = -Math.PI / 2; grid.position.set(0, 0.055, 113);
+  grid.rotation.x = -Math.PI / 2; grid.position.set(0, 0.055, 104);
   scene.add(grid);
 
   // 白色导向箭头（指向校门，Canvas）
@@ -2113,7 +1969,7 @@ crosswalk(ringX2, WEST_GATE.z, false);
     pole.position.y = 1.5; pole.castShadow = true; sg.add(pole);
     const board = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6),
       new THREE.MeshStandardMaterial({ map: signTex, side: THREE.DoubleSide, roughness: 0.6 }));
-    board.position.y = 3.4; board.castShadow = true; sg.add(board);
+    board.rotation.y=Math.PI;board.position.y = 3.4; board.castShadow = true; sg.add(board);
     sg.position.set(sxc, 0, 112);
     scene.add(sg);
   }
@@ -2134,7 +1990,7 @@ crosswalk(ringX2, WEST_GATE.z, false);
   // 排队接送车辆 ×3（引道西侧排队，车头朝门）+ 一名已下车的小学生
   for (let i = 0; i < 3; i++) {
     const car = makeCar(0x546e7a + i * 0x10101);
-    car.position.set(-4.5, 0, 113 + i * 5);
+    car.position.set(-14.5-i*5, 0, 112);
     car.rotation.y = Math.PI;                       // 车头朝校门（-z）
     scene.add(car);
   }
@@ -2142,7 +1998,7 @@ crosswalk(ringX2, WEST_GATE.z, false);
     skin: 0xf5cba0, hair: 0x212121, top: 0xff7043, bottom: 0x37474f, shoe: 0x212121,
     ponytails: false,
   });
-  dropKid.position.set(-2.5, 0, 114);
+  dropKid.position.set(-10, 0, 112);
   dropKid.rotation.y = Math.PI / 2;                 // 朝校内走
   scene.add(dropKid);
 }
@@ -2154,7 +2010,7 @@ function makeCityBuilding(x, z, w, d, h, style) {
   const baseColor = cityPalette[Math.floor(Math.random() * cityPalette.length)];
   const lit = Math.random() > 0.5;
   const tex = makeCityWindowTexture(baseColor, lit);
-  tex.repeat.set(Math.max(1, Math.floor(w / 5)), Math.max(1, Math.floor(h / 8)));
+  tex.repeat.set(Math.max(1, Math.floor(w / 20)), Math.max(1, Math.floor(h / 30)));
   const grp = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
     new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide }));
@@ -2199,37 +2055,26 @@ const styles = ['flat', 'tiered', 'antenna', 'dome'];
 function intersectsRoad(x0, x1, z0, z1) {
   return roadRects.some(r => x0 < r[1] && x1 > r[0] && z0 < r[3] && z1 > r[2]);
 }
-let cityBuildingCount = 0;
-for (let bx = -CITY_MAX + 25; bx < CITY_MAX - 25; bx += 42) {
-  for (let bz = -CITY_MAX + 25; bz < CITY_MAX - 25; bz += 42) {
-    // 校园 + 环路带不建房
-    if (Math.abs(bx) < CAMPUS_HALF_X + ROAD_W + 14 && Math.abs(bz) < CAMPUS_HALF_Z + ROAD_W + 14) continue;
-    const cnt = 1 + Math.floor(Math.random() * 2);
-    for (let k = 0; k < cnt; k++) {
-      const w = 9 + Math.random() * 9;
-      const d = 9 + Math.random() * 9;
-      const h = 12 + Math.random() * 55;
-      const ox = bx + (Math.random() - 0.5) * 18;
-      const oz = bz + (Math.random() - 0.5) * 18;
-      if (intersectsRoad(ox - w / 2, ox + w / 2, oz - d / 2, oz + d / 2)) continue;
-      makeCityBuilding(ox, oz, w, d, h, styles[Math.floor(Math.random() * styles.length)]);
-      addCollider(ox - w / 2, ox + w / 2, oz - d / 2, oz + d / 2);
-      cityBuildingCount++;
+// The outer blocks use a regular street line. Keep the south and west plots for retail.
+for (const side of [-1,1]) {
+  for(let i=0;i<9;i++){
+    const x=(i-4)*21
+    const z=side*191
+    const h=21+(i*13+31*side+62)%41
+    makeCityBuilding(x,z,18,17,h,i%3?'flat':'tiered')
+    addCollider(x-9,x+9,z-8.5,z+8.5)
+    for(const xx of [side*184,...(side>0?[132]:[])]){
+      if(Math.abs(x)<16&&xx===132)continue
+      makeCityBuilding(xx,x,16,18,h*.74,'flat')
+      addCollider(xx-8,xx+8,x-9,x+9)
     }
   }
 }
-// 角落地标高楼
-const cornerSkyscrapers: [number, number, number, number, number, string][] = [
-  [120, 120, 18, 18, 75, 'antenna'], [-120, 120, 16, 20, 60, 'tiered'],
-  [120, -120, 20, 16, 70, 'dome'], [-120, -120, 18, 18, 55, 'tiered'],
-];
-cornerSkyscrapers.forEach(([x, z, w, d, h, st]) => {
-  if (!intersectsRoad(x - w / 2, x + w / 2, z - d / 2, z + d / 2)) {
-    makeCityBuilding(x, z, w, d, h, st);
-    addCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
-  }
-});
-
+for(let i=0;i<8;i++){
+ const x=-77+i*22
+ makeCityBuilding(x,-145,19,18,27+i%3*6,'flat')
+ addCollider(x-9.5,x+9.5,-154,-136)
+}
 // 可上楼的城市建筑（带门 + 楼顶护栏）
 const accessibleBuildings = [
   { x: 0,    z: 140, w: 14, d: 14, h: 30, name: '南街公寓',   entry: new THREE.Vector3(0, 0, 140 - 7 - 1) },
@@ -2239,30 +2084,13 @@ const accessibleBuildings = [
   { x: -130, z: 0,   w: 14, d: 14, h: 32, name: '西城酒店',   entry: new THREE.Vector3(-130, 0, 0 - 7 - 1) },
 ];
 accessibleBuildings.forEach(b => {
-  makeCityBuilding(b.x, b.z, b.w, b.d, b.h, 'flat');
+  b.h = Math.max(5,Math.round(b.h/5)*5);
   // 外墙（南面留门洞 |dx|<2，玩家可走进楼内）
   addCollider(b.x - b.w / 2, b.x + b.w / 2, b.z + b.d / 2 - 0.9, b.z + b.d / 2);        // 北墙
   addCollider(b.x - b.w / 2, b.x - b.w / 2 + 0.9, b.z - b.d / 2, b.z + b.d / 2);        // 西墙
   addCollider(b.x + b.w / 2 - 0.9, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2);        // 东墙
   addCollider(b.x - b.w / 2, b.x - 2, b.z - b.d / 2, b.z - b.d / 2 + 0.9);              // 南墙-左（门洞）
   addCollider(b.x + 2, b.x + b.w / 2, b.z - b.d / 2, b.z - b.d / 2 + 0.9);              // 南墙-右（门洞）
-  // 每层楼板（玩家乘电梯到楼层后有地面可站）
-  const slabMat = stdMat({ color: 0x90a4ae, roughness: 0.9 });
-  for (let fi = 1; fi <= Math.floor(b.h / 4); fi++) {
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(b.w - 0.8, 0.2, b.d - 0.8), slabMat);
-    slab.position.set(b.x, fi * 4 - 0.1, b.z);
-    slab.receiveShadow = true; scene.add(slab);
-  }
-  // 门（朝向校园一侧）
-  const doorMat = new THREE.MeshStandardMaterial({ color: 0x263238, roughness: 0.6, metalness: 0.2 });
-  const door = new THREE.Mesh(new THREE.BoxGeometry(2.4, 4, 0.3), doorMat);
-  door.position.set(b.x, 2, b.z - b.d / 2 - 0.2);
-  door.castShadow = true; scene.add(door);
-  // 门牌
-  const signMat = stdMat({ color: 0xfff8e1, roughness: 0.4 });
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(3, 0.8, 0.1), signMat);
-  sign.position.set(b.x, 5.5, b.z - b.d / 2 - 0.15);
-  scene.add(sign);
   // 楼顶护栏
   const railMat = new THREE.MeshStandardMaterial({ color: 0xb0bec5, roughness: 0.5, metalness: 0.3 });
   const railH = 1.2;
@@ -2279,9 +2107,10 @@ accessibleBuildings.forEach(b => {
     stdMat({ color: 0x78909c, roughness: 0.9 }));
   roofFloor.position.set(b.x, b.h + 0.05, b.z);
   roofFloor.receiveShadow = true; scene.add(roofFloor);
-  b.entry = new THREE.Vector3(b.x, 0, b.z - b.d / 2 - 3);
+  b.entry = new THREE.Vector3(b.x, 0, b.z + b.d / 2 - 2.4);
 });
 
+const updateBuildings=architecture(scene,accessibleBuildings)
 // 行驶车辆（全部在校园范围之外的道路上）
 const carColors = [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0xfafafa, 0x6d4c41];
 const cars = [];
@@ -2314,7 +2143,7 @@ spawnCar('Ox-165', 1); spawnCar('Ox-165', -1);
     frames.setColorAt(i,new THREE.Color(color))
   })
   frames.castShadow=frames.receiveShadow=true;scene.add(frames)
-  return { ground, entrance:mainDoorGroup, cars, hoopPos, accessibleBuildings, swing, seesaw, flag, fountain: { base: fountainBase, water: fountainWater, jet: fountainJet, drops: fountainDrops },
+  return { ground, updateBuildings, cars, hoopPos, accessibleBuildings, swing, seesaw, flag, fountain: { base: fountainBase, water: fountainWater, jet: fountainJet, drops: fountainDrops },
     lampHeads,
     npcDeskPos, teacherNPC, gatekeeperNPC, subjectBoard, drawSubjectBoard, morningReadings, libraryBooks,
     ringZ1, ringZ2, ringX1, ringX2, nextMorningReading };

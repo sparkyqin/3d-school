@@ -356,7 +356,9 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
     };
     show();
   }
+  let suspended=false;
   function interact() {
+    if(document.body.classList.contains('exploring'))return false;
     if (s.step === 'free') return false;
     if (open) return true;
     if (girl.position.distanceTo(marker.position) > 4 || s.step === 'run') return false;
@@ -458,6 +460,17 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
     close,
     tick(dt: number, yaw: number) {
       if (s.step === 'free') return;
+      if(document.body.classList.contains('exploring')){
+        suspended=true;
+        marker.visible=tape.visible=slip.visible=mic.visible=false;
+        return;
+      }
+      if(suspended){
+        suspended=false;
+        tape.visible=s.step==='listen';
+        slip.visible=s.step==='run';
+        mic.visible=s.step==='record';
+      }
       time += dt;
       const p = girl.position,
         m = marker.position,

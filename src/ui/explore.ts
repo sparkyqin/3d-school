@@ -1,0 +1,80 @@
+import { visits, spaces } from '../world/architecture';
+import './explore.css';
+import * as T from 'three';
+export function explore(
+  camera: T.PerspectiveCamera,
+  girl: T.Group,
+  travel: (point: (typeof visits)[string]) => void,
+  blocked: () => boolean,
+) {
+  const nav = document.createElement('button'),
+    dialog = document.createElement('dialog');
+  nav.id = 'districts';
+  nav.textContent = '地点  ↗';
+  dialog.id = 'places';
+  dialog.innerHTML =
+    '<form method="dialog"><button>关闭 ×</button></form><h2>校园与街区</h2><p>选择地点直接前往。靠近玻璃门会自动开门，走进室内切换到第一人称。</p><section></section><button id="viewmode"></button>';
+  document.body.append(nav, dialog);
+  let first = false;
+  const toggle = dialog.querySelector<HTMLButtonElement>('#viewmode')!;
+  const label = () => (toggle.textContent = first ? '恢复室外跟随镜头' : '室外也用第一人称');
+  label();
+  toggle.onclick = () => {
+    first = !first;
+    label();
+    dialog.close();
+  };
+  const move = (key: string) => {
+    if (!Object.hasOwn(visits, key)) return;
+    travel(visits[key]);
+    document.body.classList.toggle('exploring', key !== 'campus');
+  };
+  for (const [key, [name]] of Object.entries(visits)) {
+    const button = document.createElement('button');
+    button.textContent = name;
+    button.onclick = () => {
+      move(key);
+      dialog.close();
+    };
+    dialog.querySelector('section')!.append(button);
+  }
+  nav.onclick = () => {
+    if (!blocked()) {
+      if (document.pointerLockElement) document.exitPointerLock();
+      dialog.showModal();
+    }
+  };
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.code === 'KeyM' && !e.repeat) {
+        if (dialog.open) dialog.close();
+        else nav.click();
+        return;
+      }
+      if (dialog.open) e.stopImmediatePropagation();
+    },
+    true,
+  );
+  move(new URLSearchParams(location.search).get('visit') || '');
+  const look = new T.Euler(0, 0, 0, 'YXZ');
+  return {
+    get open() {
+      return dialog.open;
+    },
+    tick(yaw: number, pitch: number, ground: number, exempt: boolean, resting: boolean) {
+      const p = girl.position;
+      const inside = spaces.find(
+        (s) => Math.abs(p.x - s.x) < s.hw && Math.abs(p.z - s.z) < s.hd && p.y < s.top - 0.1,
+      );
+      nav.hidden = blocked();
+      if (!exempt && (first || inside)) {
+        camera.position.copy(p);
+        camera.position.y = Math.min(p.y + 3.05, ground + (inside ? Math.min(inside.top - 0.36, 4.45) : 8));
+        camera.quaternion.setFromEuler(look.set(pitch, yaw, 0));
+        girl.visible = false;
+      } else if (!exempt) girl.visible = true;
+      if (resting && inside) camera.position.y = Math.max(ground + 2.1, camera.position.y);
+    },
+  };
+}

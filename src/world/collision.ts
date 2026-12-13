@@ -3,9 +3,9 @@
 // 可进入的建筑（主楼/图书馆/食堂）用墙体分段并留门洞。
 import { WORLD_MIN, WORLD_MAX } from './config';
 
-export interface Collider { x0: number; x1: number; z0: number; z1: number; }
+export interface Collider { x0: number; x1: number; z0: number; z1: number; height?: number; }
 export const colliders: Collider[] = [];
-export function addCollider(x0: number, x1: number, z0: number, z1: number): void { colliders.push({ x0, x1, z0, z1 }); }
+export function addCollider(x0: number, x1: number, z0: number, z1: number, height=10): void { colliders.push({ x0, x1, z0, z1, height }); }
 export const girlRadius = 0.6;
 export function collidePlayer(pos: { x: number; z: number }) {
   const r = girlRadius;

@@ -71,7 +71,7 @@ function protectView(player: THREE.Vector3, eye: THREE.Vector3) {
     if (player.x < c.x0 - 12 || player.x > c.x1 + 12 || player.z < c.z0 - 12 || player.z > c.z1 + 12)
       continue;
     box.min.set(c.x0 - 0.08, 0, c.z0 - 0.08);
-    box.max.set(c.x1 + 0.08, 10, c.z1 + 0.08);
+    box.max.set(c.x1 + 0.08, c.height ?? 10, c.z1 + 0.08);
     clip(box);
   }
   for (const tree of treeBounds) clip(tree);

@@ -42,6 +42,8 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     [30, -40],
     [-30, 68],
     [68, 30],
+    [-24,129.9],[41,129.9],[-41,129.9],[64,129.9],
+    [-109.9,64],[-109.9,34],[-109.9,-27],[-109.9,-61],
   ])
     trees.push([x, z, 7 + rand() * 4]);
   for (const [x, z, h] of trees)

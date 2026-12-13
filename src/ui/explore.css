@@ -1,0 +1,81 @@
+#districts,
+#places button {
+  border: 1px solid #ffffff52;
+  background: #122d37ed;
+  padding: 9px 15px;
+  border-radius: 8px;
+  color: #fff;
+  font: 600 14px system-ui;
+  cursor: pointer;
+}
+#districts {
+  position: fixed;
+  top: max(env(safe-area-inset-top), 15px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 28;
+}
+#places {
+  width: min(550px, 84vw);
+  padding: 20px;
+  background: #122931;
+  color: white;
+  max-height: 76dvh;
+  overflow: auto;
+  border: 1px solid #b4ceca65;
+  border-radius: 16px;
+}
+#places::backdrop {
+  background: #0a1b25af;
+}
+#places h2 {
+  margin: 0;
+}
+#places p {
+  font: 14px/1.6 system-ui;
+  color: #c7dddd;
+}
+#places form {
+  float: right;
+}
+#places section {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+#places section button {
+  background: #21424a;
+  padding: 10px 3px;
+}
+#places #viewmode {
+  margin-top: 12px;
+  color: #ffdc84;
+}
+#places button:hover {
+  color: #162932;
+  background: #ffce62;
+}
+.exploring:not(.talking) #radio :is(#brief, #signal, canvas),
+.talking #districts {
+  display: none;
+}
+.exploring #keysHint:empty {
+  display: none;
+}
+@media (max-width: 580px) {
+  #districts {
+    top: 111px;
+    left: auto;
+    right: 12px;
+    transform: none;
+  }
+  #places {
+    padding: 13px;
+  }
+  #places section button {
+    font-size: 12px;
+  }
+}
+.exploring :is(#ui, #friends, #help, #lockhint, #crosshair, #encore) {
+  display: none !important;
+}

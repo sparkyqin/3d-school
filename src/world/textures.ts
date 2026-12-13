@@ -50,17 +50,20 @@ export function makeCityWindowTexture(baseColor, lit = false) {
 }
 export function makeRoadTexture(horizontal = true) {
   const c = document.createElement('canvas');
-  if (horizontal) { c.width = 64; c.height = 256; }
-  else { c.width = 256; c.height = 64; }
-  const x = c.getContext('2d');
-  x.fillStyle = '#33373d'; x.fillRect(0, 0, c.width, c.height);
-  for (let i = 0; i < 1500; i++) {
-    const g = 40 + Math.floor(Math.random() * 30);
-    x.fillStyle = `rgb(${g},${g},${g + 2})`;
-    x.fillRect(Math.random() * c.width, Math.random() * c.height, 2, 2);
+  c.width=c.height=256
+  const ctx=c.getContext('2d')!
+  ctx.fillStyle='#43484b';ctx.fillRect(0,0,256,256)
+  for(let i=0;i<20000;i++){
+    ctx.fillStyle=i%2?'#ffffff0d':'#161b1e1c'
+    ctx.fillRect(Math.random()*256,Math.random()*256,1,1)
   }
-  x.fillStyle = '#f4d03f';
-  if (horizontal) { for (let i = 0; i < 256; i += 48) x.fillRect(30, i, 4, 24); }
-  else { for (let i = 0; i < 256; i += 48) x.fillRect(i, 30, 24, 4); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  if(!horizontal){ctx.translate(256,0);ctx.rotate(Math.PI/2)}
+  ctx.fillStyle='#e5b456'
+  for(const y of [124,130])ctx.fillRect(0,y,256,2.4)
+  ctx.fillStyle='#e6e4dc'
+  for(const y of [12,242])ctx.fillRect(0,y,256,3)
+  for(const y of [66,188])ctx.fillRect(0,y,116,2.6)
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=4
+  return tex
 }

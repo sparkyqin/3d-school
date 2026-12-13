@@ -39,7 +39,7 @@ export function createElevator(ctx: ElevatorContext) {
     elevatorCurrentFloorEl.textContent = String(currentFloor);
 
     // 生成楼层按钮
-    const totalFloors = Math.floor(building.h / 4); // 每层约4米高
+    const totalFloors = Math.floor(building.h / 5); // 层高 5 个场景单位
     let html = '';
     for (let i = 1; i <= totalFloors; i++) {
       const isCurrent = i === currentFloor ? 'current' : '';
@@ -77,7 +77,7 @@ export function createElevator(ctx: ElevatorContext) {
       ctx.startFade(() => {
         ctx.setGround();
         building.currentFloor = 1;
-        ctx.teleport(building.entry.x, 0, building.entry.z, -0.35);
+        ctx.teleport(building.x, 0, building.z-building.d/2-2, -0.18);
       });
     } else if (floor === 'roof') {
       // 去楼顶
@@ -90,7 +90,7 @@ export function createElevator(ctx: ElevatorContext) {
     } else {
       // 去指定楼层
       const floorNum = parseInt(floor);
-      const floorHeight = (floorNum - 1) * 4; // 每层4米
+      const floorHeight = (floorNum - 1) * 5;
 
       close();
       ctx.startFade(() => {
