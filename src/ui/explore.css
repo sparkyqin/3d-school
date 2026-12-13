@@ -79,3 +79,27 @@
 .exploring :is(#ui, #friends, #help, #lockhint, #crosshair, #encore) {
   display: none !important;
 }
+
+#walkguide {
+  position: fixed;
+  z-index: 26;
+  top: max(59px, calc(env(safe-area-inset-top) + 45px));
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid #ffffff55;
+  background: #152f36cc;
+  color: #ffe6a6;
+  font: 600 13px system-ui;
+  border-radius: 20px;
+  padding: 6px 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+@media (max-height: 500px) {
+  #walkguide {
+    left: max(12px, env(safe-area-inset-left));
+    transform: none;
+    top: 16px;
+    font-size: 12px;
+  }
+}

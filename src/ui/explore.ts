@@ -1,3 +1,4 @@
+import { route } from './route';
 import { visits, spaces } from '../world/architecture';
 import './explore.css';
 import * as T from 'three';
@@ -7,6 +8,8 @@ export function explore(
   travel: (point: (typeof visits)[string]) => void,
   blocked: () => boolean,
 ) {
+  const guide = route();
+  guide.start(false);
   const nav = document.createElement('button'),
     dialog = document.createElement('dialog');
   nav.id = 'districts';
@@ -26,6 +29,7 @@ export function explore(
   };
   const move = (key: string) => {
     if (!Object.hasOwn(visits, key)) return;
+    guide.start(key === 'home');
     travel(visits[key]);
     document.body.classList.toggle('exploring', key !== 'campus');
   };
@@ -68,6 +72,7 @@ export function explore(
         (s) => Math.abs(p.x - s.x) < s.hw && Math.abs(p.z - s.z) < s.hd && p.y < s.top - 0.1,
       );
       nav.hidden = blocked();
+      guide.tick(p, yaw, nav.hidden || dialog.open);
       if (!exempt && (first || inside)) {
         camera.position.copy(p);
         camera.position.y = Math.min(p.y + 3.05, ground + (inside ? Math.min(inside.top - 0.36, 4.45) : 8));

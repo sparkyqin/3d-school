@@ -50,7 +50,7 @@ function instances(
   m.castShadow = m.receiveShadow = material === mat;
   root.add(m);
 }
-class Kit {
+export class Kit {
   group = new T.Group();
   leaves: Box[] = [];
   ground?: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>;
@@ -265,7 +265,13 @@ const enamel = reflect(
 );
 const diffuser = new T.CylinderGeometry(0.44, 0.44, 0.039, 24);
 
-export const visits: Record<string, [string, number, number, number]> = {
+export const visits: Record<string, [string, number, number, number, number?]> = {
+  home: ['梧桐苑 · 卧室', 9.75, 202.65, -2.27, 6],
+  garden: ['小区花园', 24, 182, Math.PI],
+  lane: ['梧桐里', 25.4, 157, 0],
+  stairs: ['教学楼东梯', 21.4, -16, 0],
+  studio: ['美术教室', -12, -26, 0, 14],
+  court: ['庭院踢球', 31, 192, 0],
   campus: ['校园广场', 2, 55, 0],
   school: ['教学楼', 2.3, -10, 0.105],
   library: ['图书馆', -58, -24, 0],
@@ -582,7 +588,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
     [-32, 142, Math.PI, '南风面包房', 'SOUTH WIND   ·   BAKERY', '#8f422c', 2],
     [-16, 142, Math.PI, '街角书店', 'PAPER   &   INK', '#234840', 0],
     [16, 142, Math.PI, '梧桐咖啡', 'WUTONG   COFFEE', '#613f2b', 3],
-    [32, 142, Math.PI, '拾光文具', 'PENCILS   &   PAPER', '#27506b', 1],
+    [35, 142, Math.PI, '拾光文具', 'PENCILS   &   PAPER', '#27506b', 1],
     [73, 142, Math.PI, '花间集', 'GARDEN   /   STUDIO', '#476342', 4],
     ...(['知味面馆', '河畔书局', '清晨便利', '榆树花房', '白露茶社', '小满烘焙'].map((name, i) => [
       -122,
@@ -855,7 +861,14 @@ export function architecture(scene: T.Scene, towers: any[]) {
     );
     for (const update of details) update(p);
     if (room) {
-      const level = room.top > 10 ? 5 * Math.floor(p.y / 5) : 0;
+      const level =
+        room.top === 42
+          ? 7 * Math.floor(p.y / 7)
+          : room.top === 12
+            ? 6 * Math.floor(p.y / 6)
+            : room.top > 10
+              ? 5 * Math.floor(p.y / 5)
+              : 0;
       fill.position.set(room.x, level + Math.min(4.45, room.top - 0.5), room.z);
     }
     fill.intensity += ((room ? 22 : 0) - fill.intensity) * (1 - Math.exp(-6 * dt));

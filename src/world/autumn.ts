@@ -25,7 +25,7 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
   for (let s of [-1, 1]) {
     for (let z of [-11, 0, 11, 22, 33, 48, 61, 81, 94])
       if (s > 0 || z !== 61) trees.push([s * (8 + rand() * 2), z, 6 + rand() * 3]);
-    for (let x = 20; x <= 72; x += 10) trees.push([s * x, -21, 6 + rand() * 3]);
+    for (let x = 20; x <= 72; x += 10) if (s<0||x!==20) trees.push([s * x, -21, 6 + rand() * 3]);
   }
   for (const [x, z] of [
     [-28, -50],

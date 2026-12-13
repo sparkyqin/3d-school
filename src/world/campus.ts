@@ -1,6 +1,6 @@
 import {masonryMaterial,reflect} from './finishes';
 import {architecture} from './architecture';
-import {masonry,stoneGeometry,lawn,elevation} from './surfaces';
+import {masonry,stoneGeometry,lawn} from './surfaces';
 // world/campus.ts —— 校园场景搭建（围墙 / 建筑 / 绿地 / 街景 / 云）
 
 import * as THREE from 'three';
@@ -381,7 +381,7 @@ flag.position.set(FLAG.x + 1.6, 9.3, FLAG.z); flag.castShadow = true; scene.add(
    主教学楼（6 层，地面层为室内教室）
 ============================================================ */
 const buildGroup = new THREE.Group(); scene.add(buildGroup);
-const facade=elevation();
+
 const framing:number[][]=[]
 function trim(x,y,z,w,h,d,color=0x36434a){framing.push([x,y,z,w,h,d,color])}
 // 地面层：室内教室
@@ -753,20 +753,7 @@ function drawSubjectBoard(label) {
   tex.needsUpdate = true;
 }
 
-// 2~6 层
-for (let i = 1; i < MAIN.floors; i++) {
-  const y = i * MAIN.floorH;
-  const tex = facade;
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(MAIN.w, MAIN.floorH, MAIN.d),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }));
-  floor.position.set(MAIN.cx, y + MAIN.floorH / 2, MAIN.cz);
-  floor.castShadow = true; floor.receiveShadow = true;
-  buildGroup.add(floor);
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(MAIN.w + 0.6, 0.5, MAIN.d + 0.6),
-    stdMat({ color: 0xffffff, roughness: 0.7 }));
-  trim.position.set(MAIN.cx, y + 0.2, MAIN.cz); trim.castShadow = true;
-  buildGroup.add(trim);
-}
+// Upper rooms and switchback stairs are built by district.ts.
 const roof2 = new THREE.Mesh(new THREE.BoxGeometry(MAIN.w + 1.2, 1.2, MAIN.d + 1.2),
   stdMat({ color: 0x5d4037, roughness: 0.8 }));
 roof2.position.set(MAIN.cx, MAIN.floors * MAIN.floorH + 0.6, MAIN.cz); roof2.castShadow = true;
@@ -2062,6 +2049,7 @@ for (const side of [-1,1]) {
     const x=(i-4)*21
     const z=side*191
     const h=21+(i*13+31*side+62)%41
+    if(side>0 && x>=0 && x<=48)continue
     makeCityBuilding(x,z,18,17,h,i%3?'flat':'tiered')
     addCollider(x-9,x+9,z-8.5,z+8.5)
     for(const xx of [side*184,...(side>0?[132]:[])]){

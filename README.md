@@ -78,3 +78,11 @@ src/
 - 运行 `python scripts/finishes.py` 生成橡木、砖墙的颜色、法线、粗糙度贴图。需要 NumPy、SciPy 和 Pillow。源文件和导出资源都已入库，普通构建无需 Blender 或 Python。
 - 地面遮蔽根据家具占地生成。窗边光照为局部坐标中的近似投影，强度随日光调整。没有对整座城市进行全局光照烘焙。
 - `node scripts/test-assets.mjs` 检查模型高度、材质批次、贴图与 HDR 文件。运行 `npm run typecheck && npm test && npm run build` 检查项目。
+
+## 从梧桐苑步行到学校
+
+从[梧桐苑卧室](https://sparkyqin.github.io/3d-school/?visit=home)出发，跟随屏幕箭头绕过床尾和沙发。靠近家门使用 E 或「交互」，进入走廊，靠近电梯再按一次到一楼。沿庭院走过两处人行横道、商业街和南校门，经过广场后从教学楼东侧走楼梯去二楼自然科学教室。楼梯内外两段交替上行，到平台后可以进楼，也可换一侧继续上行。点击向导可关闭提示。梧桐苑是自由探索住宅，原放学剧情保留原有接送场景。
+
+[庭院足球](https://sparkyqin.github.io/3d-school/?visit=court)进入附近区域后加载 Rapier，靠近球按 E 或「交互」朝镜头前方踢出。回到起点可取球。球受重力、反弹及庭院障碍影响，建筑仍使用分层碰撞。住宅电梯在楼层间切换，没有轿厢内乘坐动画。
+
+用 Python Playwright 运行端到端路线测试。构建后在一个终端运行 `python -m http.server 5299 -d dist`，另一个运行 `python scripts/test-walk.py`。可用 CHROME 指定 Chromium 路径。测试完成初次渲染后暂停绘制并用固定时间步模拟键盘输入，验证卧室至教室、五段楼梯的双向通行和玩家手臂的蒙皮结构，不测量帧率。

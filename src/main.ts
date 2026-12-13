@@ -1,3 +1,4 @@
+import {district} from './world/district'
 import {loadLightProbe} from './world/finishes'
 import {explore} from './ui/explore'
 import {autumn} from './world/autumn'
@@ -188,6 +189,7 @@ let fastForward = false;
 ============================================================ */
 const girl = makeStudent({ articulated:true,top: 0xc93b35, bottom: 0x223553, ponytails: true, mouth: true });
 scene.add(girl);
+const town=district(scene);
 const season = autumn(scene,girl,sun,hemi)
 const radio = createRadio(scene,girl,camera,()=>{dayTime=resumeTime;currentPeriod=periodAt(hourNow(dayTime));repathAll();res.cards++;saveNow()})
 
@@ -522,6 +524,14 @@ function tryInteract() {
   if (currentFloorBuilding) { elev.open(currentFloorBuilding); return; }
   if (stateLock) { exitState(); return; }
 
+  const next=town.use(girl.position,floorLevel,camYaw)
+  if(next!==null){
+    if(next!==floorLevel){
+      floorLevel=next;camYaw=0;camPitch=-.12;yVel=0;onGround=true;girl.userData.path=null
+    }
+    return
+  }
+  if(floorLevel>0)return
   // 检查是否在电梯口
   const elevatorBuilding = elev.checkProximity();
   if (elevatorBuilding) {
@@ -1066,6 +1076,11 @@ function updatePrompt() {
   if (chat.active) { promptEl.style.display = 'none'; return; }
   if (commute.pickupActive) { promptEl.style.display = 'none'; return; }
   if (readingBook) { promptEl.style.display = 'none'; return; }
+  const act=town.action(girl.position,floorLevel)
+  if(!stateLock&&!elev.active&&act){
+    promptEl.innerHTML=fitPrompt('按 <b>E</b> '+act);promptEl.style.display='block';return
+  }
+  if(floorLevel>0&&!currentFloorBuilding&&!currentRooftop){promptEl.style.display='none';return}
   if (commute.pickupWalkHome) {
     promptEl.innerHTML = '和' + commute.parentLabel() + '一起走到西门…';
     promptEl.style.display = 'block';
@@ -1323,6 +1338,7 @@ function update(dt) {
 
   // 玩家路径移动（执行状态时自动走到目标点）
   // 手动摇杆/键盘可打断轻点寻路
+  const oldX=girl.position.x,oldZ=girl.position.z
   const manualMoveActive = (keys['KeyW'] || keys['KeyS'] || keys['KeyA'] || keys['KeyD'] ||
                             touchMove.fwd !== 0 || touchMove.strafe !== 0);
   if (!stateLock && manualMoveActive && girl.userData.path) {
@@ -1452,7 +1468,9 @@ function update(dt) {
       commute.leaveHomeToNextDay();
     }
   } else if (slidePhase < 0) {
-    collidePlayer(girl.position);
+    if(!floorLevel)collidePlayer(girl.position);
+    const next=town.surface(girl.position,floorLevel,oldX,oldZ)
+    if(next!==floorLevel){floorLevel=next;if(onGround)girl.position.y=next}
   }
 
   // 朝向（滑梯动画期间由动画控制朝向；乘车期间由 startRideHome 固定）
@@ -1494,9 +1512,15 @@ function update(dt) {
     knee.rotation.x+=(bend-knee.rotation.x)*(1-Math.exp(-22*dt))
     if(moving&&onGround)leg.rotation.x-=knee.rotation.x*.42
   }
+  for(const arm of [armL,armR]){
+    const elbow=arm.userData.elbow
+    const target=girl.userData.sitting?-.93:!onGround?-.8:running&&moving?-1.23:moving?-.36:-.15
+    elbow.rotation.x+=(target-elbow.rotation.x)*(1-Math.exp(-14*dt))
+  }
   const step=onGround&&moving?Math.floor((walkPhase+1.57)/Math.PI):-1
   const px=girl.position.x,pz=girl.position.z
   soundscape(FOUNTAIN.x-px,FOUNTAIN.z-pz,camYaw,step,Math.abs(px)<5||(Math.abs(px)<30&&pz>10&&pz<70)||!!stateLock)
+  town.tick(dt,girl.position,hourNow(dayTime))
   updateBuildings(dt, occupants,radio.active?1:Math.max(0,Math.min(1,sun.intensity)))
   // 马尾飘动
   const t = performance.now() * 0.005;
@@ -1614,7 +1638,7 @@ function update(dt) {
   // 车辆移动（全在校园外）
   cars.forEach(c => {
     const r = c.userData;
-    r.t += r.speed * r.dir * dt * 60;
+    r.t += r.speed * r.dir * dt * 60 * town.speed(r,girl.position);
     if (r.road === 'S') { c.position.set(r.t, 0, ringZ1+r.dir*3.5); c.rotation.y = r.dir > 0 ? 0 : Math.PI; }
     else if (r.road === 'N') { c.position.set(r.t, 0, ringZ2+r.dir*3.5); c.rotation.y = r.dir > 0 ? 0 : Math.PI; }
     else if (r.road === 'E') { c.position.set(ringX1-r.dir*3.5, 0, r.t); c.rotation.y = r.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
@@ -1762,16 +1786,16 @@ addEventListener('keydown', e => {
   }
 });
 
-const occupants=[girl,...npcs.map(n=>n.group)]
+const occupants=[girl,...npcs.map(n=>n.group),...town.actors]
 const resumeTime=dayTime
 girl.position.copy(START_POS)
 girl.position.x=2
 yaw=girl.rotation.y=Math.PI;camPitch=-.197
 camera.position.set(2,3.98,64.4)
 if(radio.active){dayTime=376;currentPeriod=periodAt(hourNow(dayTime))}
-const tour=explore(camera,girl,([_,x,z,angle])=>{
+const tour=explore(camera,girl,([_,x,z,angle,height=0])=>{
   resetGirl()
-  girl.position.set(x,0,z);girl.userData.path=null;girl.userData.tapArrive=false
+  floorLevel=height;girl.position.set(x,height,z);girl.userData.path=null;girl.userData.tapArrive=false
   camYaw=angle;camPitch=-.115;girl.rotation.y=yaw=angle+Math.PI
   camera.position.set(x+Math.sin(angle)*9.4,3.98,z+Math.cos(angle)*9.4)
   Object.keys(keys).forEach(k=>keys[k]=false)

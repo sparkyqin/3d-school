@@ -108,17 +108,26 @@ export function makeStudent(o: StudentOptions = {}) {
     put(ball, 0xb52b32, s * 0.082, 1.959, 0.418, 0.113, 0.063, 0.044, s * 0.32);
   }
   for (let i = 0; i < 3; i++) put(ball, ivory, 0, 1.8 - i * 0.15, 0.4, 0.026, 0.026, 0.02);
+  if(o.articulated){
+    for(const s of [-1,1]){
+      put(ball,navy,.31*s,1.8,.276,.054,.433,.053,-s*.18);
+      put(ball,ivory,.335*s,1.68,.315,.061,.065,.052)
+    }
+    put(ball,navy,0,1.71,-.39,.469,.52,.24);
+    put(ball,coat,0,1.56,-.555,.392,.248,.113);
+    put(ball,ivory,0,1.6,-.668,.26,.026,.017);
+  }
   bake(inner);
   const arms = [],
     legs = [],
     tails = [];
   for (const s of [-1, 1]) {
-    const leg = new THREE.Group();
+    const leg = o.articulated?new THREE.Bone():new THREE.Group();
     leg.position.set(s * 0.222, 0.85, 0);
     inner.add(leg);
     legs.push(leg);
     put(tube, skin, 0, -0.358, 0, 0.136, 0.716, 0.137);
-    const knee = new THREE.Group();
+    const knee = new THREE.Bone();
     if (o.articulated) {
       put(ball, skin, 0, -0.63, 0, 0.135, 0.13, 0.13);
       bake(leg);
@@ -145,7 +154,26 @@ export function makeStudent(o: StudentOptions = {}) {
     put(tube, coat, 0, -0.608, 0, 0.128, 0.505, 0.13);
     put(tube, ivory, 0, -0.832, 0, 0.136, 0.104, 0.137);
     put(ball, skin, 0, -0.969, 0.023, 0.117, 0.155, 0.13);
-    bake(arm, 'arm' + [skin, coat].join('/'));
+    if (o.articulated) {
+      // Blend the sleeve across the elbow. Bind in arm-local space before animation.
+      const geometry=mergeGeometries(pieces);
+      pieces.length=0;
+      const pos=geometry.attributes.position;
+      const weights=new Float32Array(4*pos.count),indices=new Uint16Array(4*pos.count);
+      for(let i=0;i<pos.count;i++){
+        const t=THREE.MathUtils.smoothstep(-pos.getY(i),.36,.61);
+        weights[i*4]=1-t;weights[i*4+1]=t;indices[i*4+1]=1;
+      }
+      geometry.setAttribute('skinWeight',new THREE.BufferAttribute(weights,4));
+      geometry.setAttribute('skinIndex',new THREE.BufferAttribute(indices,4));
+      const shoulder=new THREE.Bone(),elbow=new THREE.Bone();
+      shoulder.name='Shoulder';elbow.name='Elbow';elbow.position.y=-.49;shoulder.add(elbow);
+      const sleeve=new THREE.SkinnedMesh(geometry,fabric);
+      sleeve.add(shoulder);sleeve.updateMatrixWorld(true);
+      sleeve.bind(new THREE.Skeleton([shoulder,elbow]));
+      sleeve.castShadow=sleeve.receiveShadow=true;
+      arm.userData.elbow=elbow;arm.add(sleeve);
+    } else bake(arm, 'arm' + [skin, coat].join('/'));
     if (o.ponytails) {
       const tail = new THREE.Group();
       tail.position.set(0.534 * s, 0, -0.235);
