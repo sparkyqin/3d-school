@@ -1,3 +1,4 @@
+import { treeBounds } from '../ui/camera';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
@@ -25,6 +26,34 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
       if (s > 0 || z !== 61) trees.push([s * (8 + rand() * 2), z, 6 + rand() * 3]);
     for (let x = 20; x <= 72; x += 10) trees.push([s * x, -21, 6 + rand() * 3]);
   }
+  for (const [x, z, h] of trees)
+    treeBounds.push(new T.Box3(new T.Vector3(x - 0.53, 0, z - 0.53), new T.Vector3(x + 0.53, h, z + 0.53)));
+  // School radio festival. Each row shares the same cloth and cable geometry.
+  const rows = [5, 22, 40, 58, 84];
+  const cloth = new T.BufferGeometry();
+  cloth.setAttribute(
+    'position',
+    new T.Float32BufferAttribute([-0.39, 0, 0, 0, -0.84, 0.11, 0.39, 0, 0], 3),
+  );
+  cloth.computeVertexNormals();
+  const flags = batch(cloth, rows.length * 13, (i) => {
+    const x = (i % 13) - 6;
+    tmp.position.set(x, 5.52 + x * x * 0.026, rows[Math.floor(i / 13)]);
+    tmp.rotation.y = Math.sin(i) * 0.3;
+    return [0xe44436, 0xffc13e, 0xfff5d9, 0x15878d, 0x285d82][i % 5];
+  });
+  flags.material.side = T.DoubleSide;
+  batch(new T.BoxGeometry(), rows.length * 14, (i) => {
+    const x = (i % 14) - 6.5;
+    tmp.position.set(x, 5.52 + x * x * 0.026, rows[Math.floor(i / 14)]);
+    tmp.rotation.z = Math.atan(0.052 * x);
+    tmp.scale.set(1.08, 0.038, 0.04);
+    return 0x45362a;
+  });
+  batch(new T.CylinderGeometry(0.067, 0.095, 6.9, 8), rows.length * 2, (i) => {
+    tmp.position.set(i % 2 ? 7 : -7, 3.45, rows[Math.floor(i / 2)]);
+    return 0x304658;
+  });
   batch(new T.CylinderGeometry(0.22, 0.51, 1, 8), trees.length, (i) => {
     const [x, z, h] = trees[i];
     tmp.position.set(x, h / 2, z);

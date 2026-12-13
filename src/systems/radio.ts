@@ -1,11 +1,12 @@
+import { sample } from './fieldAudio';
 import * as T from 'three';
 import { makeStudent } from '../world/character';
 import { MAIN, LIB, LAB, ADMIN, DORM, GYM, CAF } from '../world/config';
 import './radio.css';
 
 const key = 'campus.radio.1';
-type Step = 'meet' | 'run' | 'listen' | 'find' | 'mix' | 'end' | 'free';
-type Save = { step: Step; route?: 'court' | 'books'; ending?: number };
+type Step = 'meet' | 'run' | 'listen' | 'record' | 'find' | 'mix' | 'end' | 'free';
+type Save = { step: Step; route?: 'court' | 'books'; ending?: number; take?: number; checkpoint?: number };
 type Choice = [string, () => void];
 const spots = {
   meet: [-1, 39],
@@ -14,6 +15,13 @@ const spots = {
   find: [15, 40],
   mix: [3, -13],
 };
+const locations = [
+  [58, 33],
+  [-55, -27],
+  [15, 40],
+  [1, -8],
+];
+const captions = ['篮球落地', '翻动书页', '喷泉水声', '放学铃声'];
 const finales = [
   [
     '不署名的第七人',
@@ -27,12 +35,16 @@ const finales = [
     '只给一个人的磁带',
     '你关掉直播，陪她坐到最后一班校车开来。一个月后，转学的小满寄回一段海浪声。开头有三秒空白，等你录下回答。',
   ],
+  [
+    '明天见，海那边',
+    '放学铃响起，整个操场接上了小满的最后一句：“明天见！”一个月后，你们收到了她寄来的第一期海边电台。片尾是海浪，也是那天的放学铃。',
+  ],
 ];
 export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, award: () => void) {
   let s: Save = { step: 'meet' };
   try {
     const v = JSON.parse(localStorage.getItem(key) || 'null');
-    if (v && ['meet', 'run', 'listen', 'find', 'mix', 'end', 'free'].includes(v.step)) s = v;
+    if (v && ['meet', 'run', 'listen', 'record', 'find', 'mix', 'end', 'free'].includes(v.step)) s = v;
   } catch {}
   const root = document.createElement('div');
   root.id = 'radio';
@@ -41,19 +53,46 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
   document.body.append(root);
   const el = (n: string) => root.querySelector<HTMLElement>(n)!;
   const panel = el('#sceneTalk'),
-    signal = el('#signal'),
+    signal = el('#signal') as HTMLButtonElement,
     map = root.querySelector('canvas')!.getContext('2d')!;
   const touch = () => document.body.classList.contains('touch');
-  const friend = makeStudent({ top: 0x288780, bottom: 0x183553, mouth: true });
-  const man = makeStudent({ top: 0xffab33, bottom: 0x21446c, mouth: true });
+  const friend = makeStudent({
+    top: 0x288780,
+    ribbon: true,
+    hair: 0x663332,
+    bottom: 0x183553,
+    mouth: true,
+  });
+  const man = makeStudent({ top: 0xffab33, cap: true, hair: 0x2f1a22, bottom: 0x21446c, mouth: true });
+  const encore = document.createElement('button');
+  encore.id = 'encore';
+  encore.textContent = '♫  广播站 · 重玩';
+  document.body.append(encore);
+  encore.onclick = () => {
+    // Load the episode from a clean world, including after a saved commute.
+    try {
+      localStorage.setItem(key, JSON.stringify({ step: 'meet' }));
+      location.reload();
+    } catch {}
+  };
   const marker = new T.Group();
-  const gold = new T.MeshBasicMaterial({ color: 0xffca0a, fog:false, toneMapped:false, side: T.FrontSide });
+  const gold = new T.MeshBasicMaterial({
+    color: 0xffca0a,
+    fog: false,
+    toneMapped: false,
+    side: T.FrontSide,
+  });
   const ring = new T.Mesh(new T.RingGeometry(1.45, 1.55, 48), gold);
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.12;
   const diamond = new T.Mesh(new T.OctahedronGeometry(0.57), gold);
   diamond.scale.y = 1.4;
-  diamond.add(new T.Mesh(new T.OctahedronGeometry(.69),new T.MeshBasicMaterial({color:0x162033,side:T.BackSide,fog:false})));
+  diamond.add(
+    new T.Mesh(
+      new T.OctahedronGeometry(0.69),
+      new T.MeshBasicMaterial({ color: 0x162033, side: T.BackSide, fog: false }),
+    ),
+  );
   marker.add(ring, diamond);
   scene.add(friend, man, marker);
   const tape = new T.Group();
@@ -79,6 +118,27 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
   stripe.position.y = 0.14;
   slip.add(stripe);
   scene.add(slip);
+  const mic = new T.Group();
+  for (const [radius, height, y, color] of [
+    [0.09, 1.9, 1, 0x203949],
+    [0.39, 0.09, 0.15, 0x172730],
+    [0.28, 0.55, 2, 0xe55832],
+    [0.26, 0.12, 1.77, 0xffda53],
+  ]) {
+    const piece = new T.Mesh(
+      new T.CylinderGeometry(radius, radius, height, 16),
+      new T.MeshStandardMaterial({ color }),
+    );
+    piece.position.y = y;
+    mic.add(piece);
+  }
+  const mesh = new T.Mesh(
+    new T.SphereGeometry(0.29, 16, 12),
+    new T.MeshStandardMaterial({ color: 0x233344 }),
+  );
+  mesh.position.y = 2.23;
+  mic.add(mesh);
+  scene.add(mic);
   const trail: T.Vector3[] = [];
   const fromFountain = new T.Vector3(15, 0, 40);
   let time = 0,
@@ -127,10 +187,14 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
       panel.querySelector('section')!.append(b);
     }
   }
-  function commit() {
+  function save() {
     try {
       localStorage.setItem(key, JSON.stringify(s));
     } catch {}
+  }
+  const source = () => (s.take === 1 ? 3 : s.route === 'court' ? 1 : 0);
+  function commit() {
+    save();
     document.body.classList.toggle('episode', s.step !== 'free');
     document.body.classList.toggle('chase', s.step === 'run');
     const active = s.step !== 'free';
@@ -140,8 +204,10 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
     tape.visible = s.step === 'listen';
     slip.visible = s.step === 'run';
     root.hidden = !active;
+    encore.hidden = active;
+    mic.visible = s.step === 'record';
     seconds = 0;
-    index = 0;
+    index = s.step === 'run' ? Math.max(0, Math.min(3, s.checkpoint || 0)) : 0;
     sync();
   }
   function go(step: Step) {
@@ -154,8 +220,15 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
   const path = () => (s.route === 'court' ? hoops : shelves);
   function sync() {
     const [x, z] =
-      s.step === 'run' ? path()[index] : s.step === 'listen' ? spots[s.route!] : spots[s.step] || spots.mix;
+      s.step === 'record'
+        ? locations[source()]
+        : s.step === 'run'
+          ? path()[index]
+          : s.step === 'listen'
+            ? spots[s.route!]
+            : spots[s.step] || spots.mix;
     marker.position.set(x, 0, z);
+    mic.position.copy(marker.position);
     tape.position.set(x, 1.7, z);
     man.position.set(spots.meet[0], 0, spots.meet[1]);
     friend.position.set(x, 0, z);
@@ -167,6 +240,11 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
       meet: ['01   /   消失的独白', '去找广播站的阿川', '广场 · 黄色标记'],
       run: ['02   /   追风录音', s.route === 'court' ? '穿过光圈，奔向球场' : '穿过光圈，奔向图书馆', ''],
       listen: ['03   /   第七轨', '拾起落下的磁带', '调查录音'],
+      record: [
+        '支线   /   给明天的回信',
+        ['去球场录下篮球声', '去图书馆收集翻书声', '', '到旗杆旁录下放学铃'][source()],
+        '环境采音   ' + (s.take || 0) + ' / 2',
+      ],
       find: ['04   /   三秒空白', '去喷泉旁找小满', '广场东侧'],
       mix: ['05   /   最后一播', '在教学楼前接通广播', '还原录音顺序'],
       end: ['终章   /   放学之后', '与小满道别', '教学楼前'],
@@ -176,6 +254,7 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
   }
   function start(route: 'books' | 'court') {
     s.route = route;
+    s.checkpoint = 0;
     go('run');
   }
   function ending() {
@@ -207,6 +286,14 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
       ['匿名播出声音地图', () => finish(0)],
       ['留下磁带，陪她等车', () => finish(2)],
     ];
+    if (s.take === 2)
+      choices.push([
+        '合播《给明天的回信》',
+        () => {
+          sample(3);
+          finish(3);
+        },
+      ]);
     if (s.route === 'books') choices.unshift(['等三秒，让小满自己开口', () => finish(1)]);
     say(
       '小满  /  直播前',
@@ -223,7 +310,7 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
     const buttons: Choice[] = names.map((name, i) => [
       name,
       () => {
-        note(i);
+        sample(i);
         if (i !== order[n]) return mix(0, true);
         if (n === 2) return decide();
         mix(n + 1);
@@ -231,10 +318,52 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
     ]);
     say('混音台  /  ' + n + ' · 3', (wrong ? '磁带倒回了。' : '') + '按便签还原声音顺序。' + hint, buttons);
   }
+  function tune() {
+    const kind = source(),
+      target = [38, 71, 53, 59][kind];
+    say('校园采音  /  ' + captions[kind], '拖动滑块寻找最清晰的声音，信号达到 90% 就能收录。', []);
+    const meter = document.createElement('div');
+    meter.className = 'dial';
+    meter.innerHTML =
+      '<output></output><input type="range" aria-label="调节收音频率" min="0" max="100" value="10"><div><button>试听</button><button>收录</button><button>稍后再来</button></div>';
+    panel.append(meter);
+    const knob = meter.querySelector('input')!,
+      readout = meter.querySelector('output')!;
+    const [listen, record, back] = Array.from(meter.querySelectorAll('button'));
+    const quality = () => Math.max(0, 100 - 2 * Math.abs(+knob.value - target));
+    function show() {
+      readout.value =
+        'FM  ' + (88 + Number(knob.value) * 0.2).toFixed(1) + ' MHz　·　信号 ' + quality() + '%';
+      record.disabled = quality() < 90;
+    }
+    knob.oninput = show;
+    knob.onchange = () => sample(kind, quality() / 100);
+    listen.onclick = () => sample(kind, quality() / 100);
+    back.onclick = close;
+    record.onclick = () => {
+      if (quality() < 90) return;
+      sample(kind);
+      s.take = (s.take || 0) + 1;
+      close();
+      go(s.take === 2 ? 'mix' : 'record');
+      say(
+        '已收录  /  ' + captions[kind],
+        s.take === 2
+          ? '铃声快结束的时候，耳机里传来全班同学的喊声：“明天见！”小满跑过来，眼睛亮了：“把这一段放在最后，好吗？”'
+          : '阿川发来一条消息：“刚才大家排练了一句告别的话。去旗杆旁听听，铃声最后藏了个秘密。”',
+        [['继续', () => {}]],
+      );
+    };
+    show();
+  }
   function interact() {
     if (s.step === 'free') return false;
     if (open) return true;
     if (girl.position.distanceTo(marker.position) > 4 || s.step === 'run') return false;
+    if (s.step === 'record') {
+      tune();
+      return true;
+    }
     if (s.step === 'meet')
       say(
         '阿川  /  广播站',
@@ -245,7 +374,8 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
         ],
         true,
       );
-    if (s.step === 'listen')
+    if (s.step === 'listen') {
+      sample(s.route === 'court' ? 0 : 1);
       say(
         '随身听  /  第七轨',
         s.route === 'court'
@@ -253,15 +383,27 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
           : '借书卡背面写着：“我说话慢。等我三秒，别急着替我说完。”耳机里传来喷泉声。录音顺序是还书、拍球、碰面。',
         [['带上磁带去喷泉', () => go('find')]],
       );
-    if (s.step === 'find')
+    }
+    if (s.step === 'find') {
+      sample(2);
       say(
         '小满  /  喷泉东侧',
         '“我录了六遍，每次说到‘再见’就哭。大家听到我哭，一定也会难过。”' +
           (s.route === 'books' ? '你坐下来，安静地等她说完。' : '你放出那段水声，问她是不是很想去海边。') +
           ' “走吧，去教学楼。我想亲手把声音接起来。”',
-        [['一起去广播点', () => go('mix')]],
+        [
+          ['一起去广播点', () => go('mix')],
+          [
+            '再录一份告别礼物',
+            () => {
+              s.take = 0;
+              go('record');
+            },
+          ],
+        ],
         true,
       );
+    }
     if (s.step === 'mix') mix();
     if (s.step === 'end') ending();
     return true;
@@ -322,6 +464,9 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
         dist = p.distanceTo(m);
       const actor = man.visible ? man : friend;
       actor.rotation.y = Math.atan2(p.x - actor.position.x, p.z - actor.position.z);
+      actor.userData.eyes.scale.y = time % 3.3 < 0.13 ? 0.08 : 1;
+      actor.userData.head.rotation.z = Math.sin(time * 1.73) * 0.06;
+      actor.userData.head.rotation.x = open ? Math.sin(time * 3) * 0.08 : 0;
       if (s.step === 'mix') {
         // Follow the player's actual trail so the companion also rounds obstacles.
         if (!trail.length || trail[trail.length - 1].distanceTo(p) > 0.65) trail.push(p.clone());
@@ -345,17 +490,19 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
       slip.rotation.set(0.26, time * 2, 0.4 * Math.sin(time * 3));
       girl.visible = !(open && closeUp);
       marker.visible = !open;
+      mic.rotation.y = time;
       actor.userData.armL.rotation.x = 0.12 * Math.sin(time * 3);
       diamond.position.y = 4.55 + 0.22 * Math.sin(time * 3);
       diamond.rotation.y = time * 2;
       tape.rotation.y = time;
       if (open && closeUp) {
         const angle = actor.rotation.y + 0.48;
-        camera.position.set(m.x + Math.sin(angle) * 4.6, 3.1, m.z + Math.cos(angle) * 4.6);
-        camera.lookAt(m.x, 2.02, m.z);
+        camera.position.set(m.x + Math.sin(angle) * 3.3, 3.24, m.z + Math.cos(angle) * 3.3);
+        camera.lookAt(m.x, 2.52, m.z);
       }
       radar(yaw);
       const a = Math.atan2(m.x - p.x, p.z - m.z) + yaw;
+      signal.disabled = dist >= 4 || s.step === 'run';
       signal.innerHTML =
         dist < 4 && s.step !== 'run'
           ? touch()
@@ -369,7 +516,11 @@ export function createRadio(scene: T.Scene, girl: T.Group, camera: T.Camera, awa
         if (dist < 3.6) {
           note(index % 3);
           if (++index === 4) go('listen');
-          else sync();
+          else {
+            s.checkpoint = index;
+            save();
+            sync();
+          }
         } else if (seconds > 35)
           say('风停了', '纸条被树枝挂住了。可以从这段继续。', [
             [

@@ -2,6 +2,7 @@
 // 从 main.ts 抽取。相机由独立 camYaw/camPitch 状态驱动，不从相机读回角度，
 // 避免"位置→朝向→位置"正反馈导致绕角色旋转。
 
+import { colliders } from '../world/collision';
 import * as THREE from 'three';
 import { HOME, HOME_DOOR } from '../systems/commute';
 import { MAIN, LIB, CAF, GYM, DORM, LAB, ADMIN } from '../world/config';
@@ -34,8 +35,13 @@ export const CAM_HEIGHT = 4.45;
 
 // 各室内状态对应的建筑（用于把相机限制在室内空间内）
 const indoorBounds = {
-  class: MAIN, library: LIB, canteen: CAF,
-  gym: GYM, dorm: DORM, lab: LAB, admin: ADMIN,
+  class: MAIN,
+  library: LIB,
+  canteen: CAF,
+  gym: GYM,
+  dorm: DORM,
+  lab: LAB,
+  admin: ADMIN,
 };
 
 // 复用 scratch 对象，避免每帧分配
@@ -43,6 +49,34 @@ const _back = new THREE.Vector3();
 const _camPos = new THREE.Vector3();
 const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
+// Shorten the camera boom at walls, then ease it back out in open space.
+const focus = new THREE.Vector3(),
+  ray = new THREE.Ray(),
+  hit = new THREE.Vector3(),
+  box = new THREE.Box3();
+export const treeBounds: THREE.Box3[] = [];
+function protectView(player: THREE.Vector3, eye: THREE.Vector3) {
+  focus.copy(player);
+  focus.y += 2.62;
+  ray.origin.copy(focus);
+  ray.direction.subVectors(eye, focus);
+  let len = ray.direction.length();
+  if (len < 0.01) return;
+  ray.direction.normalize();
+  function clip(b: THREE.Box3) {
+    if (!b.containsPoint(focus) && ray.intersectBox(b, hit))
+      len = Math.min(len, Math.max(0.55, hit.distanceTo(focus) - 0.22));
+  }
+  for (const c of colliders) {
+    if (player.x < c.x0 - 12 || player.x > c.x1 + 12 || player.z < c.z0 - 12 || player.z > c.z1 + 12)
+      continue;
+    box.min.set(c.x0 - 0.08, 0, c.z0 - 0.08);
+    box.max.set(c.x1 + 0.08, 10, c.z1 + 0.08);
+    clip(box);
+  }
+  for (const tree of treeBounds) clip(tree);
+  ray.at(len, eye);
+}
 export function createCameraCtl(ctx: CameraContext) {
   function updateCamera() {
     _back.set(Math.sin(ctx.getCamYaw()), 0, Math.cos(ctx.getCamYaw()));
@@ -59,7 +93,8 @@ export function createCameraCtl(ctx: CameraContext) {
       _camPos.y = Math.min(_camPos.y, 4.6);
     }
     // 建筑内部：把相机限制在室内空间（不穿墙、不穿楼板），视野跟随进入建筑内部
-    const bnd = ctx.getCurrentFloorBuilding() || (ctx.getStateLock() && indoorBounds[ctx.getCurrentState() || '']);
+    const bnd =
+      ctx.getCurrentFloorBuilding() || (ctx.getStateLock() && indoorBounds[ctx.getCurrentState() || '']);
     if (bnd) {
       const bx = bnd.cx !== undefined ? bnd.cx : bnd.x;
       const bz = bnd.cz !== undefined ? bnd.cz : bnd.z;
@@ -73,9 +108,11 @@ export function createCameraCtl(ctx: CameraContext) {
     }
 
     ctx.camera.position.lerp(_camPos, 0.25);
+    if (!ctx.atHome() && !ctx.rideActive() && !ctx.getCurrentRooftop() && !ctx.getFloorLevel())
+      protectView(ctx.girl.position, ctx.camera.position);
     ctx.camera.quaternion.setFromEuler(_euler.set(ctx.getCamPitch(), ctx.getCamYaw(), 0));
     // 跑步 FOV 反馈：冲刺时视野微张（60→66），停下平滑收回，强化速度感
-    const targetFov = (ctx.getRunning() && ctx.getMoving() && !ctx.rideActive()) ? 66 : 60;
+    const targetFov = ctx.getRunning() && ctx.getMoving() && !ctx.rideActive() ? 66 : 60;
     if (Math.abs(ctx.camera.fov - targetFov) > 0.05) {
       ctx.camera.fov += (targetFov - ctx.camera.fov) * 0.08;
       ctx.camera.updateProjectionMatrix();
@@ -83,7 +120,11 @@ export function createCameraCtl(ctx: CameraContext) {
     // 起跳缓冲：落地前 0.15s 内按下跳跃，落地瞬间自动起跳（手感优化）
     if (ctx.getJumpBuffer() > 0) {
       ctx.setJumpBuffer(ctx.getJumpBuffer() - 1 / 60);
-      if (ctx.getOnGround() && !ctx.getStateLock()) { ctx.setYVel(9); ctx.setOnGround(false); ctx.setJumpBuffer(0); }
+      if (ctx.getOnGround() && !ctx.getStateLock()) {
+        ctx.setYVel(9);
+        ctx.setOnGround(false);
+        ctx.setJumpBuffer(0);
+      }
     }
   }
   return { updateCamera };
