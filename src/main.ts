@@ -10,7 +10,7 @@ import { buildCampus } from './world/campus';
 import { makeStudent } from './world/character';
 import { npcDefs, doorW, cafFront, cafPlaza, dormFront, breakSpots, lunchSpots, exerciseSpots } from './npc/npcData';
 import { DAY_LEN, hourNow, dayFrac, skyState, nightFactor, CLASS_SUBJECTS, SUBJECT_LABEL, periodAt, nodeAt, BIG_BREAK_SECONDS, BIG_BREAK_END } from './systems/daycycle';
-import { playBell, speakText } from './systems/audio';
+import { campusSound,playBell, speakText } from './systems/audio';
 import { createBasketball } from './systems/basketball';
 import { PATH, PCOLS, pidx, pcx, pcz, blockRect, carveRect, findPath, isOpen, nearestOpenCell } from './systems/pathfinding';
 import { colliders, collidePlayer } from './world/collision';
@@ -49,7 +49,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 ============================================================ */
 const canvas = document.getElementById('app');
 /* 性能分档（localStorage 记忆，?perf=high|mid|low 可强制指定）：
-   high = 原画质；mid = 分辨率 0.75x + 1024 阴影 + 关泛光；low = 0.6x + 关阴影 + 关泛光
+   high = 原画质；mid = 分辨率 0.85x + 1024 阴影 + 关泛光；low = 0.74x + 关阴影 + 关泛光
    首次进入自动按设备 GPU/移动端猜测，之后以用户选择为准 */
 type PerfLevel = 'high' | 'mid' | 'low';
 function guessPerfLevel(): PerfLevel {
@@ -72,8 +72,8 @@ function guessPerfLevel(): PerfLevel {
 let PERF: PerfLevel = guessPerfLevel();
 const PERF_CFG = {
   high: { resScale: 1, shadow: 2048, bloom: true },
-  mid:  { resScale: 0.75, shadow: 1024, bloom: false },
-  low:  { resScale: 0.6, shadow: 0, bloom: false },
+  mid:  { resScale: 0.85, shadow: 1024, bloom: false },
+  low:  { resScale: 0.74, shadow: 0, bloom: false },
 }[PERF];
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * PERF_CFG.resScale);
@@ -132,7 +132,8 @@ scene.add(sun);
 scene.add(sun.target);
 
 // 校园世界搭建（围墙 / 建筑 / 绿地 / 街景 / 云）
-const { ground, cars, hoopPos, accessibleBuildings, swing, seesaw, flag, fountain, lampHeads, clouds,
+const soundscape=campusSound()
+const { ground, entrance,cars, hoopPos, accessibleBuildings, swing, seesaw, flag, fountain, lampHeads,
   npcDeskPos, teacherNPC, gatekeeperNPC, subjectBoard, drawSubjectBoard, libraryBooks,
   ringZ1, ringZ2, ringX1, ringX2, nextMorningReading } = buildCampus(scene);
 
@@ -162,7 +163,7 @@ function applySky() {
   sun.target.updateMatrixWorld();
   const n = nightFactor(hourNow(dayTime));
   // 路灯灯头已合并为 InstancedMesh 共享材质（campus.lampHeads[0] 即材质本体）
-  lampHeads.forEach(h => { h.emissiveIntensity = 0.5 + 3.2 * n; });
+  lampHeads.forEach(h => { h.emissiveIntensity = 0.06 + 3.2 * n; });
   // 地铁乘车：压暗环境模拟隧道（留一点深蓝层次，配合车厢内灯光不再纯黑）
   if (commute.rideActive && commute.rideMode === 'subway') {
     scene.background.copy(new THREE.Color(0x0b1220));
@@ -183,7 +184,7 @@ let fastForward = false;
 /* ============================================================
    玩家
 ============================================================ */
-const girl = makeStudent({ top: 0xc93b35, bottom: 0x223553, ponytails: true, mouth: true });
+const girl = makeStudent({ articulated:true,top: 0xc93b35, bottom: 0x223553, ponytails: true, mouth: true });
 scene.add(girl);
 const season = autumn(scene,girl,sun,hemi)
 const radio = createRadio(scene,girl,camera,()=>{dayTime=resumeTime;currentPeriod=periodAt(hourNow(dayTime));repathAll();res.cards++;saveNow()})
@@ -1455,7 +1456,8 @@ function update(dt) {
     } else if (girl.userData.targetRot !== undefined) {
       girl.rotation.y = girl.userData.targetRot;
     } else if (!stateLock) {
-      girl.rotation.y = yaw;
+      const delta=yaw-girl.rotation.y
+      girl.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*18));
     }
   }
 
@@ -1476,6 +1478,22 @@ function update(dt) {
   } else {
     legL.rotation.x *= 0.8; legR.rotation.x *= 0.8;
     armL.rotation.x *= 0.8; armR.rotation.x *= 0.8;
+  }
+
+  // Bend the trailing knee during the swing phase, then extend at heel strike.
+  for(const [leg,side] of [[legL,1],[legR,-1]] as const){
+    const knee=leg.userData.knee
+    const bend=moving&&onGround?Math.max(0,side*Math.cos(walkPhase))*(running?1.12:.68):girl.userData.sitting?1.24:onGround?0:.65
+    knee.rotation.x+=(bend-knee.rotation.x)*(1-Math.exp(-22*dt))
+    if(moving&&onGround)leg.rotation.x-=knee.rotation.x*.42
+  }
+  const step=onGround&&moving?Math.floor((walkPhase+1.57)/Math.PI):-1
+  const px=girl.position.x,pz=girl.position.z
+  soundscape(FOUNTAIN.x-px,FOUNTAIN.z-pz,camYaw,step,Math.abs(px)<5||(Math.abs(px)<30&&pz>10&&pz<70)||!!stateLock)
+  const slide=Math.abs(pz+18)<5.4&&Math.abs(px)<4&&floorLevel===0?2.83:0
+  for(const [i,sign,base] of [[0,-1,1.5],[1,1,1.5],[5,-1,.3],[6,1,.3]]){
+    const door=entrance.children[i]
+    door.position.x+=(sign*(slide+base)-door.position.x)*(1-Math.exp(-dt*11))
   }
 
   // 马尾飘动
@@ -1594,7 +1612,7 @@ function update(dt) {
   // 车辆移动（全在校园外）
   cars.forEach(c => {
     const r = c.userData;
-    r.t += r.speed * r.dir;
+    r.t += r.speed * r.dir * dt * 60;
     if (r.road === 'S') { c.position.set(r.t, 0, ringZ1); c.rotation.y = r.dir > 0 ? 0 : Math.PI; }
     else if (r.road === 'N') { c.position.set(r.t, 0, ringZ2); c.rotation.y = r.dir > 0 ? 0 : Math.PI; }
     else if (r.road === 'E') { c.position.set(ringX1, 0, r.t); c.rotation.y = r.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
@@ -1605,12 +1623,6 @@ function update(dt) {
     else if (r.road === 'Ox-165') { c.position.set(-165, 0, r.t); c.rotation.y = r.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
     if (r.t > 185) r.t = -185;
     if (r.t < -185) r.t = 185;
-  });
-
-  // 云
-  clouds.forEach(cl => {
-    cl.position.x += 0.02;
-    if (cl.position.x > 190) cl.position.x = -190;
   });
 
   applySky();
@@ -1697,7 +1709,7 @@ function animate() {
 ------------------------------------------------------------ */
 let perfFrames = 0, perfTime = 0, perfDropped = false;
 function perfApply(level: PerfLevel) {
-  const cfg = { high: 1, mid: 0.75, low: 0.6 }[level];
+  const cfg = { high: 1, mid: 0.85, low: 0.74 }[level];
   PERF_CFG.resScale = cfg;
   PERF_CFG.shadow = level === 'high' ? 2048 : level === 'mid' ? 1024 : 0;
   PERF_CFG.bloom = level === 'high';
@@ -1750,8 +1762,8 @@ addEventListener('keydown', e => {
 const resumeTime=dayTime
 girl.position.copy(START_POS)
 girl.position.x=2
-yaw=Math.PI;camPitch=-.19
-camera.position.set(2,4.8,63)
+yaw=girl.rotation.y=Math.PI;camPitch=-.197
+camera.position.set(2,3.98,64.4)
 if(radio.active){dayTime=376;currentPeriod=periodAt(hourNow(dayTime))}
 // 启动：状态 UI + 属性 UI + NPC 初始路由
 updateStateUI();

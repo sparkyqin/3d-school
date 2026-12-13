@@ -42,7 +42,7 @@ const ACTIVITY_SPOTS = [
   { pos: new THREE.Vector3(GARDEN.x + 3, 0, GARDEN.z + 2),   w: (p) => p.bookish * 2 + 0.3, label: '花园看书' },
   { pos: new THREE.Vector3(LIB.cx, 0, LIB.cz + LIB.d / 2 + 2), w: (p) => p.bookish * 2.5,   label: '图书馆' },
   { pos: new THREE.Vector3(13, 0, 44),                        w: (p) => p.sociable * 1.5,   label: '长椅闲聊' },
-  { pos: new THREE.Vector3(FOUNTAIN.x + 2, 0, FOUNTAIN.z + 3), w: (p) => p.sociable * 1.2,  label: '喷泉边' },
+  { pos: new THREE.Vector3(FOUNTAIN.x + 2, 0, FOUNTAIN.z + 5), w: (p) => p.sociable * 1.2,  label: '喷泉边' },
   { pos: new THREE.Vector3(PLAY.cx, 0, PLAY.cz + 2),          w: (p) => p.sociable * 1.8 + 0.2, label: '游乐区' },
 ];
 

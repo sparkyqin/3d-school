@@ -31,7 +31,7 @@ export interface CameraContext {
 }
 
 export const CAM_DIST = 9.4;
-export const CAM_HEIGHT = 4.45;
+export const CAM_HEIGHT = 3.98;
 
 // 各室内状态对应的建筑（用于把相机限制在室内空间内）
 const indoorBounds = {

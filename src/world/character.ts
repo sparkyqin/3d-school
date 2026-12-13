@@ -10,6 +10,7 @@ export interface StudentOptions {
   shoe?: number;
   ponytails?: boolean;
   mouth?: boolean;
+  articulated?: boolean;
   cap?: boolean;
   ribbon?: boolean;
 }
@@ -68,7 +69,8 @@ export function makeStudent(o: StudentOptions = {}) {
     return mesh;
   }
   const head = new THREE.Group();
-  head.position.y = 2.63;
+  head.position.y = 2.59;
+  head.scale.set(0.77, 0.84, 0.8);
   inner.add(head);
   put(ball, skin, 0, 0, 0, 0.585, 0.57, 0.54);
   put(ball, hair, 0, 0.095, -0.15, 0.64, 0.65, 0.536);
@@ -116,13 +118,24 @@ export function makeStudent(o: StudentOptions = {}) {
     inner.add(leg);
     legs.push(leg);
     put(tube, skin, 0, -0.358, 0, 0.136, 0.716, 0.137);
+    const knee = new THREE.Group();
+    if (o.articulated) {
+      put(ball, skin, 0, -0.63, 0, 0.135, 0.13, 0.13);
+      bake(leg);
+      knee.position.y = -0.63;
+      leg.add(knee);
+      leg.userData.knee = knee;
+    }
     put(tube, ivory, 0, -0.916, 0, 0.122, 0.63, 0.124);
     put(tube, navy, 0, -0.677, 0, 0.125, 0.052, 0.127);
     put(ball, shoe, 0, -1.236, 0.068, 0.166, 0.148, 0.289);
     put(ball, ivory, 0, -1.331, 0.068, 0.171, 0.058, 0.294);
     for (let k = 0; k < 2; k++)
       put(ball, ivory, 0, -1.118 - 0.018 * k, 0.2 + k * 0.042, 0.099, 0.017, 0.021);
-    bake(leg, 'leg' + [skin, navy, shoe].join('/'));
+    if (o.articulated) {
+      for (const piece of pieces) piece.translate(0, 0.63, 0);
+      bake(knee);
+    } else bake(leg, 'leg' + [skin, navy, shoe].join('/'));
     const arm = new THREE.Group();
     arm.position.set(0.468 * s, 2.026, 0);
     arm.rotation.z = 0.155 * s;

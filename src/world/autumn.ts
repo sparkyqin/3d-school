@@ -1,3 +1,4 @@
+import { spray, shade } from './surfaces';
 import { treeBounds } from '../ui/camera';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -26,10 +27,27 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
       if (s > 0 || z !== 61) trees.push([s * (8 + rand() * 2), z, 6 + rand() * 3]);
     for (let x = 20; x <= 72; x += 10) trees.push([s * x, -21, 6 + rand() * 3]);
   }
+  for (const [x, z] of [
+    [-28, -50],
+    [-40, -25],
+    [-42, 12],
+    [42, -12],
+    [-40, -45],
+    [-23, 52],
+    [0, -58],
+    [-20, 60],
+    [20, -60],
+    [50, 68],
+    [-50, 20],
+    [30, -40],
+    [-30, 68],
+    [68, 30],
+  ])
+    trees.push([x, z, 7 + rand() * 4]);
   for (const [x, z, h] of trees)
     treeBounds.push(new T.Box3(new T.Vector3(x - 0.53, 0, z - 0.53), new T.Vector3(x + 0.53, h, z + 0.53)));
   // School radio festival. Each row shares the same cloth and cable geometry.
-  const rows = [5, 22, 40, 58, 84];
+  const rows = [5, 40, 84];
   const cloth = new T.BufferGeometry();
   cloth.setAttribute(
     'position',
@@ -38,20 +56,20 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
   cloth.computeVertexNormals();
   const flags = batch(cloth, rows.length * 13, (i) => {
     const x = (i % 13) - 6;
-    tmp.position.set(x, 5.52 + x * x * 0.026, rows[Math.floor(i / 13)]);
+    tmp.position.set(x, 6.25 + x * x * 0.026, rows[Math.floor(i / 13)]);
     tmp.rotation.y = Math.sin(i) * 0.3;
     return [0xe44436, 0xffc13e, 0xfff5d9, 0x15878d, 0x285d82][i % 5];
   });
   flags.material.side = T.DoubleSide;
   batch(new T.BoxGeometry(), rows.length * 14, (i) => {
     const x = (i % 14) - 6.5;
-    tmp.position.set(x, 5.52 + x * x * 0.026, rows[Math.floor(i / 14)]);
+    tmp.position.set(x, 6.25 + x * x * 0.026, rows[Math.floor(i / 14)]);
     tmp.rotation.z = Math.atan(0.052 * x);
     tmp.scale.set(1.08, 0.038, 0.04);
     return 0x45362a;
   });
-  batch(new T.CylinderGeometry(0.067, 0.095, 6.9, 8), rows.length * 2, (i) => {
-    tmp.position.set(i % 2 ? 7 : -7, 3.45, rows[Math.floor(i / 2)]);
+  batch(new T.CylinderGeometry(0.067, 0.095, 7.54, 8), rows.length * 2, (i) => {
+    tmp.position.set(i % 2 ? 7 : -7, 3.77, rows[Math.floor(i / 2)]);
     return 0x304658;
   });
   batch(new T.CylinderGeometry(0.22, 0.51, 1, 8), trees.length, (i) => {
@@ -67,26 +85,54 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     tmp.scale.y = 4.6;
     return 0x674034;
   });
-  batch(new T.DodecahedronGeometry(1, 1), trees.length * 17, (i) => {
-    const [x, z, h] = trees[Math.floor(i / 17)],
+  // Foliage clusters in three dimensions; transparent gaps allow sun and sky through.
+  const leaves = spray(),
+    colours = [0xb39539, 0xca7c26, 0x889537, 0xaba63a, 0xa14d22, 0xe4ac37];
+  const crown = batch(new T.PlaneGeometry(), trees.length * 54, (i) => {
+    const k = Math.floor(i / 54),
+      [x, z, h] = trees[k],
       a = i * 2.4,
-      r = rand() * 3.4;
-    tmp.position.set(x + Math.sin(a) * r, h + 2 - r * 0.65 + rand() * 1.8, z + Math.cos(a) * r);
-    tmp.rotation.y = a;
-    tmp.scale.set(2.1 + rand(), 1.5 + rand(), 2.4);
-    return [0xd25229, 0xf69a2e, 0xffc542, 0xed7626, 0xb54325, 0xfab43b][
-      (Math.floor(i / 17) * 2 + Math.floor(rand() * 3)) % 6
-    ];
+      r = Math.sqrt(rand()) * 4.7;
+    const y = rand() * 4.6 + 1.7 - 0.53 * r;
+    tmp.position.set(x + r * Math.sin(a), h + y, z + r * Math.cos(a));
+    tmp.rotation.set((rand() - 0.5) * 2.6, a, rand() * 3.14, 'YXZ');
+    tmp.scale.setScalar(2.6 + rand() * 2.45);
+    const colour = new T.Color(colours[(k * 7 + Math.floor(rand() * 2)) % colours.length]);
+    return colour.multiplyScalar(0.85 + 0.19 * y + 0.36 * rand()).getHex();
   });
-  // Smaller outer sprays break up the canopy silhouette.
-  batch(new T.IcosahedronGeometry(1, 0), trees.length * 96, (i) => {
-    const [x, z, h] = trees[Math.floor(i / 96)],
-      a = i * 2.4,
-      r = 3.5 + rand() * 2.4;
-    tmp.position.set(x + Math.sin(a) * r, h + 3 - r * 0.67 + rand() * 2.05, z + Math.cos(a) * r);
-    tmp.rotation.set(rand(), a, rand());
-    tmp.scale.set(0.45 + rand() * 0.58, 0.33 + rand() * 0.42, 0.75);
-    return [0xc95021, 0xef7c21, 0xffb326, 0xffcf4d][Math.floor(rand() * 4)];
+  crown.material.map = leaves;
+  crown.material.alphaTest = 0.36;
+  crown.material.side = T.DoubleSide;
+  crown.material.roughness = 1;
+  const wind = { value: 0 };
+  crown.material.onBeforeCompile = (shader) => {
+    shader.uniforms.wind = wind;
+    shader.vertexShader =
+      'uniform float wind;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+    vec3 transformed=vec3(position);
+    transformed.x+=.028*sin(wind*1.8+instanceMatrix[3].z*.49+position.y*2.);
+    transformed.y+=.013*cos(wind*2.7+instanceMatrix[3].x+position.x*2.);`,
+      );
+  };
+  const shrubs = batch(new T.PlaneGeometry(), trees.length * 12, (i) => {
+    const [x, z] = trees[Math.floor(i / 12)],
+      a = i * 2.4;
+    tmp.position.set(x + Math.sin(a) * 0.91, 0.54, z + Math.cos(a) * 1.09);
+    tmp.rotation.set(-0.55, a, rand() * 2);
+    tmp.scale.setScalar(1.27 + rand() * 0.7);
+    return [0x5d742f, 0x7b8b42, 0x4d642d][i % 3];
+  });
+  shrubs.material.emissive.set(0x0e1606);
+  shrubs.material.map = leaves;
+  shrubs.material.alphaTest = 0.39;
+  shrubs.material.side = T.DoubleSide;
+  batch(new T.CylinderGeometry(1.88, 1.9, 0.22, 24), trees.length, (i) => {
+    const [x, z] = trees[i];
+    tmp.position.set(x, 0.13, z);
+    return 0x635a45;
   });
   batch(new T.CircleGeometry(1, 5), 1800, (i) => {
     const [x, z] = trees[i % trees.length];
@@ -119,15 +165,24 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     transparent: true,
     depthWrite: false,
   });
-  function shadow(x: number, z: number, size: number) {
-    const m = new T.Mesh(new T.PlaneGeometry(size, size * 0.72), shadowMat);
-    m.rotation.x = -Math.PI / 2;
-    m.position.set(x, 0.081, z);
-    scene.add(m);
-    return m;
-  }
-  trees.forEach(([x, z]) => shadow(x + 1, z + 1, 13));
-  const feet = shadow(0, 0, 2.8);
+  let walkers: T.Object3D[] | undefined;
+  const feet = new T.InstancedMesh(new T.PlaneGeometry(2.55, 1.85), shadowMat, 64);
+  feet.frustumCulled = false;
+  scene.add(feet);
+  const dapple = new T.InstancedMesh(
+    new T.PlaneGeometry(14, 16),
+    new T.MeshBasicMaterial({ map: shade(), transparent: true, opacity: 0.47, depthWrite: false }),
+    trees.length,
+  );
+  trees.forEach(([x, z], i) => {
+    tmp.position.set(x + 5, 0.079, z + 7);
+    tmp.scale.setScalar(0.92 + rand() * 0.27);
+    tmp.rotation.set(-Math.PI / 2, 0, rand() * 3);
+    tmp.updateMatrix();
+    dapple.setMatrixAt(i, tmp.matrix);
+  });
+  scene.add(dapple);
+
   const inner = hero.children[0];
   function pack(w, h, d, x, y, z, color) {
     const m = new T.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.08), new T.MeshStandardMaterial({ color }));
@@ -147,19 +202,36 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     p[i + 2] = rand() * 115 - 25;
   }
   dust.setAttribute('position', new T.BufferAttribute(p, 3));
-  const motes = new T.Points(dust, new T.PointsMaterial({ size: 0.115, color: 0xffda80 }));
+  const motes = new T.Points(dust, new T.PointsMaterial({ size: 0.075, color: 0xffda80 }));
   scene.add(motes);
   const sky = new T.Mesh(
     new T.SphereGeometry(760, 32, 16),
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { tint: { value: new T.Color() }, horizon: { value: new T.Color() } },
+      uniforms: {
+        tint: { value: new T.Color() },
+        horizon: { value: new T.Color() },
+        wind,
+        direction: { value: new T.Vector3() },
+      },
       vertexShader:
         'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 v;uniform vec3 tint,horizon;void main(){
-    vec3 n=normalize(v);float a=max(0.,dot(n,normalize(vec3(-.43,.21,-1.))));
+      fragmentShader: `varying vec3 v;uniform vec3 tint,horizon,direction;
+    uniform float wind;
+    float h(vec2 p){return fract(sin(dot(p,vec2(41.37,79.23)))*4563.73);}
+    float noise(vec2 p){
+      vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);
+    }
+    void main(){
+    vec3 n=normalize(v);float a=max(0.,dot(n,direction));
     gl_FragColor=vec4(mix(horizon,tint,smoothstep(0.,.55,n.y))+horizon*(.8*pow(a,23.)+3.*pow(a,850.)+6.*smoothstep(.9987,.9989,a)),1.);
+    if(n.y>.02){
+      vec2 uv=n.xz/(n.y+.08)*2.3+vec2(.013*wind,0.);
+      float f=noise(uv)*.54+noise(uv*2.1)*.26+noise(uv*4.4)*.13+noise(uv*9.)*.07;
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,horizon*(1.08+f*.48),smoothstep(.53,.77,f)*smoothstep(.02,.22,n.y)*.81);
+    }
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     }`,
@@ -168,13 +240,27 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
   sky.renderOrder = -10;
   scene.add(sky);
   hemi.groundColor.set(0xc79d87);
-  hemi.color.set(0xfff5ef);
+  hemi.color.set(0xd5e5ff);
   Object.assign(sun.shadow.camera, { left: -47, right: 47, top: 47, bottom: -47 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = 0.045;
   scene.fog = new T.Fog(0xffddbc, 38, 195);
   return (dt: number, cam: T.Camera, golden: boolean) => {
-    feet.position.set(hero.position.x, 0.083, hero.position.z);
+    wind.value += dt;
+    dapple.visible = golden && !sun.castShadow;
+    walkers ??= scene.children.filter((o) => o.userData.legL);
+    let count = 0;
+    for (const actor of walkers) {
+      const { x, y, z } = actor.position;
+      if (!actor.visible || y > 3 || count >= feet.instanceMatrix.count) continue;
+      tmp.position.set(x, 0.083, z);
+      tmp.scale.setScalar(1 - Math.max(y, 0) * 0.18);
+      tmp.rotation.set(-Math.PI / 2, 0, 0);
+      tmp.updateMatrix();
+      feet.setMatrixAt(count++, tmp.matrix);
+    }
+    feet.count = count;
+    feet.instanceMatrix.needsUpdate = true;
     for (let i = 0; i < p.length; i += 3) {
       p[i] += dt * 0.64;
       p[i + 1] -= dt * (0.5 + (i % 5) * 0.15);
@@ -186,17 +272,18 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     dust.attributes.position.needsUpdate = true;
     sky.position.copy(cam.position);
     if (golden) {
-      scene.fog.color.set(0xffd09e);
+      scene.fog.color.set(0xe3d5c0);
       sun.position.copy(hero.position).add(new T.Vector3(-80, 85, -126));
       sun.intensity = 2.65;
-      sun.color.set(0xffd097);
-      hemi.intensity = 1.76;
+      sun.color.set(0xffdfb3);
+      hemi.intensity = 1.59;
     } else {
       hemi.intensity *= 2;
       sun.intensity *= 2;
     }
+    sky.material.uniforms.direction.value.subVectors(sun.position, sun.target.position).normalize();
     sky.material.uniforms.tint.value.copy(scene.background);
-    if (golden) sky.material.uniforms.tint.value.set(0x588ccc);
+    if (golden) sky.material.uniforms.tint.value.set(0x4d88c7);
     sky.material.uniforms.horizon.value.copy(scene.fog.color);
   };
 }

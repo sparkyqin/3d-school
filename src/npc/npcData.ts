@@ -15,7 +15,7 @@ export const breakSpots = [
   new THREE.Vector3(PLAY.cx, 0, PLAY.cz + 2),
   new THREE.Vector3(FIELD.cx, 0, FIELD.cz),
   new THREE.Vector3(GARDEN.x, 0, GARDEN.z),
-  new THREE.Vector3(FOUNTAIN.x, 0, FOUNTAIN.z),       // 喷泉旁
+  new THREE.Vector3(FOUNTAIN.x, 0, FOUNTAIN.z - 6),   // 喷泉旁
   new THREE.Vector3(COURT.cx, 0, COURT.cz),
   new THREE.Vector3(GYM.cx - 6, 0, GYM.cz + GYM.d / 2 + 4),
   new THREE.Vector3(FOUNTAIN.x, 0, FOUNTAIN.z + 20), // 喷泉南侧开阔地
