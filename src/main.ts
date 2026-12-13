@@ -1,3 +1,4 @@
+import {loadLightProbe} from './world/finishes'
 import {explore} from './ui/explore'
 import {autumn} from './world/autumn'
 import {createRadio} from './systems/radio'
@@ -1496,7 +1497,7 @@ function update(dt) {
   const step=onGround&&moving?Math.floor((walkPhase+1.57)/Math.PI):-1
   const px=girl.position.x,pz=girl.position.z
   soundscape(FOUNTAIN.x-px,FOUNTAIN.z-pz,camYaw,step,Math.abs(px)<5||(Math.abs(px)<30&&pz>10&&pz<70)||!!stateLock)
-  updateBuildings(dt, occupants)
+  updateBuildings(dt, occupants,radio.active?1:Math.max(0,Math.min(1,sun.intensity)))
   // 马尾飘动
   const t = performance.now() * 0.005;
   if (ponytails.length) {
@@ -1785,6 +1786,7 @@ if (teacherNPC) {
   sched.placeTeacherBySchedule();
 }
 animate();
+loadLightProbe(renderer);
 
 // 调试钩子：仅当 URL 带 #debug 时暴露内部状态供自动化验证，不影响正常游戏
 if (location.hash === '#debug') {

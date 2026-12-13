@@ -1,3 +1,4 @@
+import {masonryMaterial,reflect} from './finishes';
 import {architecture} from './architecture';
 import {masonry,stoneGeometry,lawn,elevation} from './surfaces';
 // world/campus.ts —— 校园场景搭建（围墙 / 建筑 / 绿地 / 街景 / 云）
@@ -380,7 +381,7 @@ flag.position.set(FLAG.x + 1.6, 9.3, FLAG.z); flag.castShadow = true; scene.add(
    主教学楼（6 层，地面层为室内教室）
 ============================================================ */
 const buildGroup = new THREE.Group(); scene.add(buildGroup);
-const brick=masonry(true), facade=elevation();
+const facade=elevation();
 const framing:number[][]=[]
 function trim(x,y,z,w,h,d,color=0x36434a){framing.push([x,y,z,w,h,d,color])}
 // 地面层：室内教室
@@ -394,6 +395,7 @@ const glassMat = new THREE.MeshStandardMaterial({
   color: 0xbfe3ff, transparent: true, opacity: 0.28, roughness: 0.2, side: THREE.DoubleSide,
   metalness: 0.1
 });
+reflect(glassMat);
 for(const side of [-1,1]){
   const pane=new THREE.Mesh(new THREE.PlaneGeometry(16,5.6),glassMat)
   pane.position.set(side*11,3.5,-18);buildGroup.add(pane)
@@ -777,8 +779,7 @@ buildGroup.add(roof2);
 // 简易方楼
 // 可进入建筑：中空墙体 + 地板 + 屋顶 + 北面门洞（可走进内部），并添加墙体碰撞
 function hollowCampusBox(cx, cz, w, d, h, color, win, doorW) {
-  const tex = brick;
-  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, side: THREE.DoubleSide });
+  const mat = masonryMaterial();
   const roofMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, side: THREE.DoubleSide });
   const floorMat = stdMat({ color: 0xbdbdbd, roughness: 0.9 });
   const th = 0.4, hw = doorW / 2;

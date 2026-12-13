@@ -23,7 +23,7 @@ export interface StdMatParams {
 const cache = new Map<string, THREE.MeshStandardMaterial>();
 
 function keyOf(p: StdMatParams): string {
-  return [p.color ?? 0, p.roughness ?? 1, p.metalness ?? 0, p.emissive ?? 0,
+  return [p.color ?? 0xffffff, p.roughness ?? 1, p.metalness ?? 0, p.emissive ?? 0,
           p.emissiveIntensity ?? 1, p.side ?? 0, p.transparent ? 1 : 0, p.opacity ?? 1].join('|');
 }
 
@@ -32,16 +32,8 @@ export function stdMat(p: StdMatParams): THREE.MeshStandardMaterial {
   const key = keyOf(p);
   let m = cache.get(key);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({
-      color: p.color,
-      roughness: p.roughness,
-      metalness: p.metalness,
-      emissive: p.emissive,
-      emissiveIntensity: p.emissiveIntensity,
-      side: p.side,
-      transparent: p.transparent,
-      opacity: p.opacity,
-    });
+    const defined = Object.entries(p).filter(([, value]) => value !== undefined);
+    m = new THREE.MeshStandardMaterial(Object.fromEntries(defined));
     cache.set(key, m);
   }
   return m;

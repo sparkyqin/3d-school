@@ -1,4 +1,13 @@
 import * as T from 'three';
+import {
+  windowLight,
+  bakeFloor,
+  furniture,
+  masonryMaterial,
+  oakMaterial,
+  reflect,
+  type Footprint,
+} from './finishes';
 import { MAIN, LIB, GYM, CAF, ADMIN, DORM, LAB } from './config';
 import { addCollider } from './collision';
 import { masonry, stoneGeometry } from './surfaces';
@@ -22,6 +31,7 @@ const glazing = new T.MeshStandardMaterial({
   transparent: true,
   depthWrite: false,
 });
+reflect(glazing);
 const lamp = new T.MeshBasicMaterial({ color: 0xffefd6 });
 type Box = [number, number, number, number, number, number, number];
 function instances(
@@ -43,6 +53,8 @@ function instances(
 class Kit {
   group = new T.Group();
   leaves: Box[] = [];
+  ground?: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>;
+  footprints: Footprint[] = [];
   solid: Box[] = [];
   glass: Box[] = [];
   lit: Box[] = [];
@@ -66,6 +78,7 @@ class Kit {
     this.lit.push([x, y, z, w, 0.045, d, 0xffffff]);
   }
   finish() {
+    if (this.ground) bakeFloor(this.ground, this.footprints);
     instances(this.group, this.leaves, mat, foliage);
     instances(this.group, this.solid);
     instances(this.group, this.glass, glazing);
@@ -132,6 +145,7 @@ class Kit {
     }
   }
   table(x: number, z: number, w: number, d: number, y = 1.56) {
+    this.footprints.push([x, z, w, d]);
     this.box(x, y, z, w, 0.13, d, ash);
     for (const s of [-1, 1])
       for (const t of [-1, 1])
@@ -161,6 +175,96 @@ class Kit {
   }
 }
 
+function wallPrint(
+  k: Kit,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  yaw: number,
+  draw: (ctx: CanvasRenderingContext2D) => void,
+) {
+  const c = document.createElement('canvas');
+  c.width = 768;
+  c.height = Math.round((768 * h) / w);
+  const ctx = c.getContext('2d')!;
+  draw(ctx);
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const frame = new T.Mesh(
+    new T.PlaneGeometry(w, h),
+    new T.MeshStandardMaterial({ map: tex, roughness: 0.84 }),
+  );
+  frame.position.set(x, y, z);
+  frame.rotation.y = yaw;
+  k.group.add(frame);
+}
+
+function bistroInterior(k: Kit) {
+  for (const s of [-1, 1]) {
+    k.box(s * 6.89, 1.1, 0, 0.13, 2.2, 15.45, 0x27443e);
+    k.box(s * 6.78, 2.2, 0, 0.32, 0.14, 15.45, oak);
+    k.box(s * 6.8, 0.22, 0, 0.21, 0.29, 15.45, 0x392e28);
+    for (let i = -7; i <= 7; i++) k.box(s * 6.79, 1.2, i, 0.085, 1.91, 0.085, 0x456154);
+    for (let i = 0; i < 3; i++) {
+      const z = 3.46 - i * 3.85;
+      k.box(s * 6.86, 3.86, z, 0.19, 2.67, 2.12, 0x442e22);
+      wallPrint(k, s * 6.74, 3.86, z, 1.96, 2.52, (-s * Math.PI) / 2, (c) => {
+        c.fillStyle = '#ffefcf';
+        c.fillRect(0, 0, 768, 988);
+        c.fillStyle = ['#c2673c', '#35615b', '#e6aa4b'][i];
+        c.beginPath();
+        c.arc(384, 403, 288, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#f7deac';
+        c.beginPath();
+        c.arc(386, 439, 169, 0, Math.PI);
+        c.fill();
+        c.strokeStyle = c.fillStyle;
+        c.lineWidth = 26;
+        c.beginPath();
+        c.arc(552, 491, 50, -1.65, 1.82);
+        c.stroke();
+        for (let t = -1; t < 2; t++) {
+          const x = 380 + t * 73;
+          c.beginPath();
+          c.moveTo(x, 386);
+          c.bezierCurveTo(x + 67, 337, x - 49, 285, x + 7, 230);
+          c.stroke();
+        }
+        c.fillStyle = '#293b36';
+        c.font = 'bold 77px serif';
+        c.textAlign = 'center';
+        c.fillText(['ESPRESSO', 'FLAT WHITE', 'MOCHA'][i], 384, 836);
+        c.font = '32px sans-serif';
+        c.fillText('W U T O N G    /    C O F F E E', 384, 906);
+      });
+    }
+  }
+}
+const pendant = new T.LatheGeometry(
+  [
+    [0.045, 0.44],
+    [0.11, 0.44],
+    [0.115, 0.31],
+    [0.21, 0.29],
+    [0.42, 0.14],
+    [0.51, 0.012],
+    [0.51, -0.045],
+    [0.48, -0.045],
+    [0.46, 0.01],
+    [0.34, 0.14],
+    [0.09, 0.22],
+  ].map(([x, y]) => new T.Vector2(x, y)),
+  24,
+);
+const enamel = reflect(
+  new T.MeshStandardMaterial({ color: 0x224941, roughness: 0.31, metalness: 0.34, side: T.DoubleSide }),
+);
+const diffuser = new T.CylinderGeometry(0.44, 0.44, 0.039, 24);
+
 export const visits: Record<string, [string, number, number, number]> = {
   campus: ['校园广场', 2, 55, 0],
   school: ['教学楼', 2.3, -10, 0.105],
@@ -174,6 +278,8 @@ export const visits: Record<string, [string, number, number, number]> = {
   west: ['西门生活街', -110.8, 83, 1.16],
   books: ['街角书店', -16, 129, Math.PI],
   cafe: ['梧桐咖啡', 16, 129, Math.PI],
+  study: ['教室内', 9.8, -21, -0.42],
+  coffee: ['咖啡馆内', 15, 136, Math.PI + 0.72],
   lobby: ['南街公寓', 0, 129, Math.PI],
 };
 export const spaces: { x: number; z: number; hw: number; hd: number; top: number }[] = [];
@@ -182,7 +288,15 @@ export function architecture(scene: T.Scene, towers: any[]) {
     [];
   const zones: { group: T.Group; range: number }[] = [];
   const tile = masonry(),
-    brick = new T.MeshStandardMaterial({ map: masonry(true), roughness: 0.9 });
+    brick = masonryMaterial();
+  const daylit: T.MeshStandardMaterial[] = [];
+  const details: ReturnType<typeof furniture>[] = [];
+  function fit(k: Kit, type: 'classroom' | 'bistro') {
+    const proxy = new Kit(k.group, 0, 0);
+    const points: number[][] = [];
+    details.push(furniture(k.group, proxy.group, type, points));
+    return { proxy, points };
+  }
   function zone(k: Kit, range = 64) {
     k.finish();
     zones.push({ group: k.group, range });
@@ -231,8 +345,13 @@ export function architecture(scene: T.Scene, towers: any[]) {
     tex.repeat.set(w / (wood ? 8 : 6), d / (wood ? 2 : 6));
     const plane = new T.Mesh(
       new T.PlaneGeometry(w - 0.68, d - 0.68),
-      new T.MeshStandardMaterial({ map: tex, color: wood ? 0xffca89 : 0xe6e5dc, roughness: 0.68 }),
+      wood ? oakMaterial(w, d) : new T.MeshStandardMaterial({ map: tex, color: 0xe6e5dc, roughness: 0.68 }),
     );
+    if (d > 7) k.ground = plane;
+    if (w === 14.6 || w === MAIN.w) {
+      windowLight(plane, w === MAIN.w);
+      daylit.push(plane.material);
+    }
     plane.position.y = y;
     plane.rotation.x = -Math.PI / 2;
     plane.receiveShadow = true;
@@ -313,6 +432,40 @@ export function architecture(scene: T.Scene, towers: any[]) {
       r.box(side * (w / 2 - 0.49), 0.43, 0, 0.19, 0.16, d - 0.85, iron);
     }
     if (b === MAIN) {
+      wallPrint(r, 0, 3.86, -z + 0.85, 10, 2.94, 0, (c) => {
+        c.fillStyle = '#1c4139';
+        c.fillRect(0, 0, 768, 226);
+        c.fillStyle = '#f5ebc9';
+        c.font = 'bold 31px serif';
+        c.fillText('江 南', 318, 49);
+        c.font = '23px serif';
+        c.fillText('江南可采莲，莲叶何田田。', 213, 103);
+        c.fillText('鱼戏莲叶间。', 282, 150);
+        c.strokeStyle = '#abcda4';
+        c.lineWidth = 2;
+        for (const x of [118, 626]) {
+          c.beginPath();
+          c.ellipse(x, 126, 56, 17, 0.12, 0, 2 * Math.PI);
+          c.stroke();
+          c.beginPath();
+          c.moveTo(x, 126);
+          c.lineTo(x - 11, 206);
+          c.stroke();
+        }
+      });
+      const { proxy, points } = fit(r, 'classroom');
+      for (const [x, z] of [
+        [0, 7],
+        [-5, 6],
+        [5, 6],
+        [-9, 3],
+        [9, 3],
+        [-5, 2],
+        [5, 2],
+        [-9, -1],
+        [9, -1],
+      ])
+        r.footprints.push([x, z, 2.6, 2.1]);
       for (const side of [-1, 1]) {
         for (let j = 0; j < 4; j++) {
           const x = side * (3.5 + j * 4.18);
@@ -333,15 +486,18 @@ export function architecture(scene: T.Scene, towers: any[]) {
         for (let i = 0; i < 4; i++) {
           const x = side * 13.4,
             zz = -4.3 + i * 3.55;
-          r.table(x, zz, 3.34, 1.4, 1.78);
+          points.push([x, zz]);
+          r.footprints.push([x, zz + 0.48, 3.34, 2.57]);
+          proxy.table(x, zz, 3.34, 1.4, 1.78);
           r.block(x, zz, 3.3, 1.38);
           for (const t of [-1, 1]) {
-            r.seat(x + t * 0.81, zz + 1.14, 1);
-            r.box(x + t * 0.81, 1.89, zz, 1, 0.08, 0.75, goods[(i + 3) % 7]);
-            r.box(x + t * 0.81, 1.94, zz, 0.91, 0.025, 0.67, ivory);
+            proxy.seat(x + t * 0.81, zz + 1.14, 1);
+            proxy.box(x + t * 0.81, 1.89, zz, 1, 0.08, 0.75, goods[(i + 3) % 7]);
+            proxy.box(x + t * 0.81, 1.94, zz, 0.91, 0.025, 0.67, ivory);
           }
         }
       }
+      proxy.finish();
       r.sign(0, 5.91, -z + 0.73, 7.3, 0.83, '好 奇  ·  求 真  ·  互 助', 'LEARN   TOGETHER', '#264742');
     } else if (b === LIB) {
       r.sign(0, 4.38, -z + 0.58, 5, 1, '阅览室', 'QUIET   PLEASE', '#344b45');
@@ -527,6 +683,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
     const r = new Kit(scene, x, z, a);
     floor(r, w, d, 0.051, kind !== 1);
     ceiling(r, w, d, 5.86);
+    if (name === '梧桐咖啡') bistroInterior(r);
     for (const s of [-1, 1]) {
       r.shelf(s * 3.65, -7.61, 5.76, kind);
       r.block(s * 3.65, -7.2, 5.8, 0.82);
@@ -555,6 +712,8 @@ export function architecture(scene: T.Scene, towers: any[]) {
     r.block(3.94, -3.99, 5.9, 1.7);
     r.box(2.57, 2.52, -4, 1.24, 0.81, 0.22, iron);
     r.box(2.57, 2.52, -3.87, 1.11, 0.7, 0.04, 0x648988);
+    r.footprints.push([3.94, -3.99, 5.9, 1.7]);
+    const seating = kind === 2 || kind === 3 ? fit(r, 'bistro') : null;
     for (const s of [-1, 1])
       for (const zz of [-0.7, 3.4]) {
         const xx = s * 4.53;
@@ -564,17 +723,24 @@ export function architecture(scene: T.Scene, towers: any[]) {
         } else if (kind === 4) {
           for (let j = 0; j < 4; j++) r.pot(xx + (j - 1.5), zz);
         } else {
-          r.table(xx, zz, 2.6, 1.42);
-          r.block(xx, zz, 2.5, 1.45);
+          const { proxy, points } = seating!;
+          points.push([xx, zz]);
+          r.footprints.push([xx, zz, 2.2, 3.55]);
+          proxy.table(xx, zz, 2.6, 1.42);
+          r.block(xx, zz, 2.15, 2.98);
           for (const t of [-1, 1]) {
-            r.seat(xx, zz + 1.24 * t, t);
-            r.box(xx + t * 0.57, 1.79, zz, 0.27, 0.31, 0.27, ivory);
+            proxy.seat(xx, zz + 1.24 * t, t);
+            proxy.box(xx + t * 0.57, 1.79, zz, 0.27, 0.31, 0.27, ivory);
           }
         }
         r.box(xx, 5.11, zz, 0.035, 1.48, 0.035, iron);
-        r.box(xx, 4.46, zz, 0.78, 0.29, 0.78, bronze);
-        r.light(xx, 4.28, zz, 0.7, 0.7);
+        const shade = new T.Mesh(pendant, enamel),
+          bulb = new T.Mesh(diffuser, lamp);
+        shade.position.set(xx, 4.35, zz);
+        bulb.position.set(xx, 4.33, zz);
+        r.group.add(shade, bulb);
       }
+    seating?.proxy.finish();
     zone(r, 42);
   });
   towers.forEach((b, i) => {
@@ -681,13 +847,18 @@ export function architecture(scene: T.Scene, towers: any[]) {
   const fill = new T.PointLight(0xffe4c1, 0, 12, 2);
   scene.add(fill);
   const local = new T.Vector3();
-  return (dt: number, people: T.Object3D[]) => {
+  return (dt: number, people: T.Object3D[], daylight = 1) => {
+    for (const m of daylit) m.lightMapIntensity = daylight * 1.75;
     const p = people[0].position;
     const room = spaces.find(
       (r) => Math.abs(p.x - r.x) < r.hw && Math.abs(p.z - r.z) < r.hd && p.y < r.top - 0.1,
     );
-    fill.position.set(p.x, p.y + 4.25, p.z);
-    fill.intensity += ((room ? 9 : 0) - fill.intensity) * (1 - Math.exp(-6 * dt));
+    for (const update of details) update(p);
+    if (room) {
+      const level = room.top > 10 ? 5 * Math.floor(p.y / 5) : 0;
+      fill.position.set(room.x, level + Math.min(4.45, room.top - 0.5), room.z);
+    }
+    fill.intensity += ((room ? 22 : 0) - fill.intensity) * (1 - Math.exp(-6 * dt));
     for (const zone of zones)
       zone.group.visible = zone.group.position.distanceToSquared(p) < zone.range ** 2;
     for (const door of doors) {

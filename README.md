@@ -69,3 +69,12 @@ src/
 3. 之后每次 `push` 到 `main` 分支，`.github/workflows/deploy.yml` 会自动构建 `dist/` 并部署。
 
 > `vite.config.ts` 中已设置 `base: './'`，因此即使部署在仓库子路径（`https://<用户名>.github.io/<仓库名>/`）也能正确加载资源。
+
+## 室内样板与美术资源
+
+[梧桐咖啡馆内](https://sparkyqin.github.io/3d-school/?visit=coffee) 和 [教室内](https://sparkyqin.github.io/3d-school/?visit=study) 可直接查看样板。进入附近区域后才请求 GLB。模型加载失败时继续显示简化家具。教室两侧的双人桌和餐饮店的圆桌使用共享几何体，普通课桌仍保留原有座位逻辑。
+
+- 在项目根目录运行 `blender -b -P scripts/furniture.py` 重新导出两套家具及环境贴图。使用 Blender 4.3 的内置 city.exr，作者 Greg Zaal（[Poly Haven](https://polyhaven.com/)），随 Blender 发布的许可声明为 CC0。环境贴图仅用于选定材质的反射。
+- 运行 `python scripts/finishes.py` 生成橡木、砖墙的颜色、法线、粗糙度贴图。需要 NumPy、SciPy 和 Pillow。源文件和导出资源都已入库，普通构建无需 Blender 或 Python。
+- 地面遮蔽根据家具占地生成。窗边光照为局部坐标中的近似投影，强度随日光调整。没有对整座城市进行全局光照烘焙。
+- `node scripts/test-assets.mjs` 检查模型高度、材质批次、贴图与 HDR 文件。运行 `npm run typecheck && npm test && npm run build` 检查项目。
