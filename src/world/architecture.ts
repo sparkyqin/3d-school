@@ -271,6 +271,8 @@ export const visits: Record<string, [string, number, number, number, number?]> =
   lane: ['梧桐里', 25.4, 157, 0],
   stairs: ['教学楼东梯', 21.4, -16, 0],
   studio: ['美术教室', -12, -26, 0, 14],
+  desk: ['窗边书桌',13,202.05,0,6],
+  traffic: ['南门接送区', -20, 129.35, 0],
   court: ['庭院踢球', 31, 192, 0],
   campus: ['校园广场', 2, 55, 0],
   school: ['教学楼', 2.3, -10, 0.105],
@@ -288,7 +290,7 @@ export const visits: Record<string, [string, number, number, number, number?]> =
   coffee: ['咖啡馆内', 16.85, 136, Math.PI + 0.64],
   lobby: ['南街公寓', 0, 129, Math.PI],
 };
-export const spaces: { x: number; z: number; hw: number; hd: number; top: number }[] = [];
+export const spaces: { x: number; z: number; hw: number; hd: number; top: number; bedroom?: T.Group }[] = [];
 export function architecture(scene: T.Scene, towers: any[]) {
   const doors: { x: number; z: number; angle: number; half: number; panels: T.Group[]; open: number }[] =
     [];
@@ -871,7 +873,13 @@ export function architecture(scene: T.Scene, towers: any[]) {
               : 0;
       fill.position.set(room.x, level + Math.min(4.45, room.top - 0.5), room.z);
     }
-    fill.intensity += ((room ? 22 : 0) - fill.intensity) * (1 - Math.exp(-6 * dt));
+    let strength = room ? 22 : 0;
+    if (room?.bedroom && p.y >= 6 && p.x < 18.2 && p.z < 211.9) {
+      const {light, curtain} = room.bedroom.userData;
+      fill.position.set(13, 9.65, light ? 209 : 201);
+      strength = (light ? 36 : 0) + daylight * (4.6 - curtain) * 4;
+    }
+    fill.intensity += (strength - fill.intensity) * (1 - Math.exp(-6 * dt));
     for (const zone of zones)
       zone.group.visible = zone.group.position.distanceToSquared(p) < zone.range ** 2;
     for (const door of doors) {

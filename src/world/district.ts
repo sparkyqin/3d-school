@@ -1,3 +1,4 @@
+import { bedroom } from './textiles';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Kit, spaces } from './architecture';
@@ -255,6 +256,7 @@ function apartment(scene: T.Scene) {
     k.group.add(o);
     return o;
   };
+  const shades: T.MeshStandardMaterial[] = [];
   cushion(-11, 1.29, 1, 6.38, 0.48, 6.53, white);
   for (const side of [-1, 1]) {
     k.box(-11 + side * 4, 0.64, 3.38, 1.35, 1.24, 1.43, wood);
@@ -266,6 +268,7 @@ function apartment(scene: T.Scene) {
     );
     shade.position.set(-11 + side * 4, 2.21, 3.38);
     k.group.add(shade);
+    shades.push(shade.material);
   }
   for (let i = 0; i < 3; i++) {
     const x = -13.2 + 2.2 * i;
@@ -290,7 +293,7 @@ function apartment(scene: T.Scene) {
   k.box(-5.9, 4.03, -0.9, 0.42, 0.23, 4.03, wood);
   k.box(-11, 0.26, 4.68, 9.84, 0.38, 0.14, wood);
   cushion(-11, 1.58, 0.04, 6.52, 0.33, 4.51, 0x547e82);
-  for (let i = 0; i < 6; i++) k.box(-11, 1.748, -1.83 + i * 0.095, 6.09, 0.012, 0.032, 0xc0d8d5);
+  const decor = bedroom(k, shades);
   cushion(-11, 1.76, 1.91, 6.45, 0.21, 0.71, 0xa6c8c2);
   k.box(-11, 1.46, 4.43, 6.62, 2.38, 0.32, wood);
   for (const x of [-12.5, -9.5]) cushion(x, 1.76, 3.29, 2.42, 0.49, 1.43, white).rotation.x = -0.16;
@@ -300,6 +303,41 @@ function apartment(scene: T.Scene) {
   block(-11, -8.2, 6, 2);
   k.box(-11, 2.56, -8.53, 2.5, 1.48, 0.19, dark);
   k.box(-11, 2.57, -8.41, 2.33, 1.28, 0.06, 0x497b93);
+  const screen = document.createElement('canvas');
+  screen.width = 640;
+  screen.height = 360;
+  const ctx = screen.getContext('2d')!;
+  const sky = ctx.createLinearGradient(0, 0, 0, 360);
+  sky.addColorStop(0, '#365475');
+  sky.addColorStop(1, '#ffd2a0');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 640, 360);
+  ctx.fillStyle = '#fff4cf';
+  ctx.beginPath();
+  ctx.arc(508, 147, 46, 0, Math.PI * 2);
+  ctx.fill();
+  for (let j = 0; j < 4; j++) {
+    ctx.fillStyle = ['#806572', '#544963', '#35465a', '#192e3e'][j];
+    ctx.beginPath();
+    ctx.moveTo(0, 360);
+    for (let x = 0; x <= 640; x += 8)
+      ctx.lineTo(x, 196 + 32 * j + 35 * Math.sin(x * 0.014 + j * 2) + 5 * Math.cos(x * 0.078 + j));
+    ctx.lineTo(640, 360);
+    ctx.fill();
+  }
+  ctx.fillStyle = 'white';
+  ctx.font = 'bold 44px sans-serif';
+  ctx.fillText('秋日音乐会', 39, 75);
+  ctx.font = '24px sans-serif';
+  ctx.fillText('演出回顾  /  南门小剧场', 40, 119);
+  const wallpaper = new T.CanvasTexture(screen);
+  wallpaper.colorSpace = T.SRGBColorSpace;
+  const monitor = new T.Mesh(
+    new T.PlaneGeometry(2.31, 1.26),
+    new T.MeshBasicMaterial({ map: wallpaper, toneMapped: false }),
+  );
+  monitor.position.set(-11, 2.57, -8.372);
+  k.group.add(monitor);
   k.pot(-13.33, -8.29, 1.83);
   // Sofa, tea table, television, dining area and fitted kitchen.
   k.box(-1.9, 0.52, 0.84, 5.53, 1.04, 2.14, green);
@@ -340,7 +378,7 @@ function apartment(scene: T.Scene) {
   for (const y of [1.13, 3.18]) door.box(2, y, 0, 3.45, 1.71, 0.24, 0x814629);
   door.box(3.54, 2.17, 0, 0.41, 0.12, 0.54, amber);
   door.finish();
-  return { door: door.group, room: k.group };
+  return { door: door.group, room: k.group, decor };
 }
 
 function streets(scene: T.Scene) {
@@ -446,7 +484,7 @@ export function district(scene: T.Scene) {
     home = apartment(scene),
     traffic = streets(scene);
   spaces.push(
-    { x: 24, z: 207, hw: 16, hd: 10, top: 12 },
+    { x: 24, z: 207, hw: 16, hd: 10, top: 12, bedroom: home.room },
     { x: 0, z: -30, hw: 19, hd: 12, top: 42 },
     { x: 23.5, z: -30, hw: 4.6, hd: 12, top: 42 },
   );
@@ -460,18 +498,18 @@ export function district(scene: T.Scene) {
     if (h === 6 && p.z < 213.15 && near(p, 24, 211.9, 3.2) && (!open || Math.abs(p.z - 211.9) > 0.55))
       return open ? '关闭家门' : '打开家门';
     if ((h === 0 || h === 6) && near(p, 24, 215.3, 2.58)) return h ? '乘电梯到一楼' : '乘电梯到二楼';
+    if (h === 6) return home.decor.action(p.x, p.z);
     if (h === 0 && play?.near(p)) return '踢球';
-    if (h === 0 && near(p, 30.6, 192, 2.1) && play) return '取回足球';
     return '';
   }
   function use(p: T.Vector3, h: number, yaw: number) {
     const a = action(p, h);
-    if (a === '踢球') {
-      play!.kick(yaw);
+    if (a.includes('床头灯') || a.includes('窗帘')) {
+      home.decor.toggle(a);
       return h;
     }
-    if (a === '取回足球') {
-      play!.reset();
+    if (a === '踢球') {
+      play!.kick(yaw);
       return h;
     }
     if (a.includes('家门')) {
@@ -494,6 +532,12 @@ export function district(scene: T.Scene) {
       return h;
     }
     if (p.z > 195 && p.z < 217 && Math.abs(p.x - 24) < 3.2 && oldZ < 216) p.z = Math.min(p.z, 215.33);
+    if (h === 0 && p.z < 185.5 && p.z > 182)
+      repel(p, [
+        [32.3, 183.1, 5.5, 0.1],
+        [29.6, 183.7, 0.17, 1.3],
+        [35, 183.7, 0.17, 1.3],
+      ]);
     // Track the current flight by height. Never snap to a crossing flight above.
     if (h > 0 && oldX < 19 && p.z < -16) {
       p.z = T.MathUtils.clamp(p.z, -41.24, -18.76);
@@ -543,11 +587,18 @@ export function district(scene: T.Scene) {
     use,
     surface,
     actors: people.actors,
+    get swing() {
+      return play?.swing ?? 0;
+    },
+    get aim() {
+      return play?.aim ?? 0;
+    },
     tick(dt: number, p: T.Vector3, hour: number) {
       stop = traffic(dt);
       schoolTick(p);
       people.tick(dt, p, hour);
       home.room.visible = near(p, 24, 207, 54);
+      if (home.room.visible) home.decor.tick(dt);
       home.door.rotation.y += ((open ? Math.PI / 2 : 0) - home.door.rotation.y) * (1 - Math.exp(-dt * 10));
       if (near(p, 31, 188, 46) && !loading) {
         loading = true;
@@ -558,7 +609,7 @@ export function district(scene: T.Scene) {
             console.warn('Courtyard unavailable', e);
           });
       }
-      if (play && near(p, 31, 188, 55)) play.tick(dt, p);
+      play?.tick(dt, p);
     },
     speed(r: { road: string; t: number; dir: number }, p: T.Vector3) {
       const crossing = r.road === 'S' ? 0 : r.road === 'Oz170' ? 24.9 : undefined;

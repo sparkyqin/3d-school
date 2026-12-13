@@ -1,5 +1,6 @@
+import {batchFixtures} from './batches';
 import {masonryMaterial,reflect} from './finishes';
-import {architecture} from './architecture';
+import {architecture, Kit} from './architecture';
 import {masonry,stoneGeometry,lawn} from './surfaces';
 // world/campus.ts —— 校园场景搭建（围墙 / 建筑 / 绿地 / 街景 / 云）
 
@@ -1162,6 +1163,13 @@ stageFloor.position.set(-28, 1.05, 94); stageFloor.receiveShadow = true; scene.a
 const projScreen = new THREE.Mesh(new THREE.BoxGeometry(16, 7, 0.3),
   new THREE.MeshStandardMaterial({ color: 0x0e1a2e, emissive: 0x7e57c2, emissiveIntensity: 0.35, roughness: 0.4 }));
 projScreen.position.set(-28, 5.2, 98.8); scene.add(projScreen);
+// The audience sees the projection. The road faces the timber acoustic backing.
+const backing = new Kit(scene,-28,99.18)
+backing.box(0,5.13,0,20,8.46,.26,0x4a362d)
+for(let i=0;i<65;i++)backing.box((i-32)*.31,5.13,.18,.24,8.44,.16,i%3===0?0x845743:0x976748)
+backing.sign(0,6.8,.53,14.2,3.45,'校园秋日音乐会','AUTUMN CONCERT    /    南门小剧场    •    演出回顾','#17483f')
+backing.box(0,9.42,.08,20.35,.18,1.14,0x343b39)
+backing.finish()
 // 两侧幕布（紫红大柱）
 for (const cx of [-37.5, -18.5]) {
   const curtain = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.9, 7.5, 12),
@@ -1837,8 +1845,9 @@ const lampHeads = [];
   // 停放的车辆（车头朝西，与车位线对齐）
   [0x90a4ae, 0x78909c, 0xa1887f].forEach((color, i) => {
     const parked = makeCar(color);
-    parked.position.set(lotX, 0, lotZ - 5 + i * 5);
-    parked.rotation.y = -Math.PI / 2;   // 车头朝西（面向宿舍）
+    parked.position.set(lotX, 0.08, lotZ - 5 + i * 5);
+    addCollider(lotX-3.38,lotX+3.38,parked.position.z-1.34,parked.position.z+1.34,3);
+    parked.rotation.y = Math.PI;   // 车头朝西（面向宿舍）
     scene.add(parked);
   });
 }
@@ -1950,14 +1959,19 @@ crosswalk(ringX2, WEST_GATE.z, false);
   sx.fillText('即停即走', 128, 78);
   sx.fillText('禁止掉头', 128, 178);
   const signTex = new THREE.CanvasTexture(signCv);
+  signTex.colorSpace = THREE.SRGBColorSpace;
   for (const sxc of [-6, 6]) {
     const sg = new THREE.Group();
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3, 8),
       stdMat({ color: 0x90a4ae, metalness: 0.5, roughness: 0.4 }));
     pole.position.y = 1.5; pole.castShadow = true; sg.add(pole);
     const board = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6),
-      new THREE.MeshStandardMaterial({ map: signTex, side: THREE.DoubleSide, roughness: 0.6 }));
+      new THREE.MeshStandardMaterial({ map: signTex, side: THREE.FrontSide, roughness: 0.6 }));
     board.rotation.y=Math.PI;board.position.y = 3.4; board.castShadow = true; sg.add(board);
+    const streetFace = board.clone();
+    streetFace.rotation.y = 0;
+    streetFace.position.z = .04;
+    sg.add(streetFace);
     sg.position.set(sxc, 0, 112);
     scene.add(sg);
   }
@@ -1977,9 +1991,10 @@ crosswalk(ringX2, WEST_GATE.z, false);
 
   // 排队接送车辆 ×3（引道西侧排队，车头朝门）+ 一名已下车的小学生
   for (let i = 0; i < 3; i++) {
-    const car = makeCar(0x546e7a + i * 0x10101);
-    car.position.set(-14.5-i*5, 0, 112);
-    car.rotation.y = Math.PI;                       // 车头朝校门（-z）
+    const car = makeCar([0x234958,0xa84232,0xe4ded0][i]);
+    car.position.set(-16-i*8, .08, 112);
+    addCollider(car.position.x-3.38,car.position.x+3.38,110.66,113.34,3);
+    car.rotation.y = 0;
     scene.add(car);
   }
   const dropKid = makeStudent({
@@ -2132,6 +2147,7 @@ spawnCar('Ox-165', 1); spawnCar('Ox-165', -1);
     frames.setColorAt(i,new THREE.Color(color))
   })
   frames.castShadow=frames.receiveShadow=true;scene.add(frames)
+  for(const fixtures of [wallGroup,gateGroup,westGateGroup,buildGroup,computerRow,...libBookshelves]) batchFixtures(fixtures);
   return { ground, updateBuildings, cars, hoopPos, accessibleBuildings, swing, seesaw, flag, fountain: { base: fountainBase, water: fountainWater, jet: fountainJet, drops: fountainDrops },
     lampHeads,
     npcDeskPos, teacherNPC, gatekeeperNPC, subjectBoard, drawSubjectBoard, morningReadings, libraryBooks,

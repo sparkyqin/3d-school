@@ -1,3 +1,4 @@
+import {drive} from './world/vehicles'
 import {district} from './world/district'
 import {loadLightProbe} from './world/finishes'
 import {explore} from './ui/explore'
@@ -92,6 +93,7 @@ scene.background = new THREE.Color(0x9fd6ff);
 scene.fog = new THREE.Fog(0x9fd6ff, 220, 560);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1600);
+visibilityRange(PERF)
 
 /* ------------------------------------------------------------
    后处理链：RenderPass → UnrealBloomPass → OutputPass
@@ -1077,6 +1079,7 @@ function updatePrompt() {
   if (commute.pickupActive) { promptEl.style.display = 'none'; return; }
   if (readingBook) { promptEl.style.display = 'none'; return; }
   const act=town.action(girl.position,floorLevel)
+  if(act==='踢球'){promptEl.style.display='none';return}
   if(!stateLock&&!elev.active&&act){
     promptEl.innerHTML=fitPrompt('按 <b>E</b> '+act);promptEl.style.display='block';return
   }
@@ -1521,6 +1524,23 @@ function update(dt) {
   const px=girl.position.x,pz=girl.position.z
   soundscape(FOUNTAIN.x-px,FOUNTAIN.z-pz,camYaw,step,Math.abs(px)<5||(Math.abs(px)<30&&pz>10&&pz<70)||!!stateLock)
   town.tick(dt,girl.position,hourNow(dayTime))
+  const kick=town.swing
+  const torso=legR.parent
+  const follow=Math.sin(Math.PI*kick)
+  torso.position.z=.67*follow
+  torso.rotation.z=.095*follow
+  armL.rotation.z=-.155-.64*follow
+  armR.rotation.z=.155+.5*follow
+  if(kick>0){
+    girl.rotation.y=yaw=town.aim+Math.PI
+    const load=Math.sin(Math.PI*Math.min(1,kick/.36))
+    const strike=Math.sin(Math.PI*Math.max(0,kick-.24)/.76)
+    legR.rotation.x=.64*load-1.35*strike
+    legR.userData.knee.rotation.x=.89*load+.12*strike
+    legL.rotation.x=.29*follow
+    armL.rotation.x=-.83*follow
+    armR.rotation.x=.66*follow
+  }
   updateBuildings(dt, occupants,radio.active?1:Math.max(0,Math.min(1,sun.intensity)))
   // 马尾飘动
   const t = performance.now() * 0.005;
@@ -1638,7 +1658,11 @@ function update(dt) {
   // 车辆移动（全在校园外）
   cars.forEach(c => {
     const r = c.userData;
-    r.t += r.speed * r.dir * dt * 60 * town.speed(r,girl.position);
+    const limit=town.speed(r,girl.position)
+    const cruise=r.speed*60
+    r.velocity=Math.min(cruise*limit,(r.velocity??cruise)+dt*4)
+    r.t += r.velocity*r.dir*dt
+    drive(c,r.velocity*dt/c.scale.x,limit<.94)
     if (r.road === 'S') { c.position.set(r.t, 0, ringZ1+r.dir*3.5); c.rotation.y = r.dir > 0 ? 0 : Math.PI; }
     else if (r.road === 'N') { c.position.set(r.t, 0, ringZ2+r.dir*3.5); c.rotation.y = r.dir > 0 ? 0 : Math.PI; }
     else if (r.road === 'E') { c.position.set(ringX1-r.dir*3.5, 0, r.t); c.rotation.y = r.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
@@ -1647,6 +1671,7 @@ function update(dt) {
     else if (r.road === 'Oz-170') { c.position.set(r.t, 0, -170+r.dir*3.5); c.rotation.y = r.dir > 0 ? 0 : Math.PI; }
     else if (r.road === 'Ox165') { c.position.set(165-r.dir*3.5, 0, r.t); c.rotation.y = r.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
     else if (r.road === 'Ox-165') { c.position.set(-165-r.dir*3.5, 0, r.t); c.rotation.y = r.dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
+    c.position.y=.08
     if (r.t > 185) r.t = -185;
     if (r.t < -185) r.t = 185;
   });
@@ -1735,7 +1760,16 @@ function animate() {
    避免抖动；用户按 F9 循环手动切换并记忆到 localStorage）
 ------------------------------------------------------------ */
 let perfFrames = 0, perfTime = 0, perfDropped = false;
+function visibilityRange(level: PerfLevel) {
+  const range = level === 'low' ? 121 : level === 'mid' ? 220 : 560
+  const haze = scene.fog as THREE.Fog
+  haze.near = range * .43
+  haze.far = range
+  camera.far = range + 5
+  camera.updateProjectionMatrix()
+}
 function perfApply(level: PerfLevel) {
+  visibilityRange(level)
   const cfg = { high: 1, mid: 0.85, low: 0.74 }[level];
   PERF_CFG.resScale = cfg;
   PERF_CFG.shadow = level === 'high' ? 2048 : level === 'mid' ? 1024 : 0;
@@ -1796,7 +1830,7 @@ if(radio.active){dayTime=376;currentPeriod=periodAt(hourNow(dayTime))}
 const tour=explore(camera,girl,([_,x,z,angle,height=0])=>{
   resetGirl()
   floorLevel=height;girl.position.set(x,height,z);girl.userData.path=null;girl.userData.tapArrive=false
-  camYaw=angle;camPitch=-.115;girl.rotation.y=yaw=angle+Math.PI
+  camYaw=angle;camPitch=z===192?-.35:-.115;girl.rotation.y=yaw=angle+Math.PI
   camera.position.set(x+Math.sin(angle)*9.4,3.98,z+Math.cos(angle)*9.4)
   Object.keys(keys).forEach(k=>keys[k]=false)
 },()=>!!(stateLock||radio.open||elev.active||commute.rideActive||commute.atHome||fadePhase||chat.active||quiz.state.active||firstDay.uiActive||commute.pickupActive||readingBook||canteen.menuActive||reading.active||trip.active||typing.active||detective.active||jobs.active||blackboard.active||suya.active||finale.active))

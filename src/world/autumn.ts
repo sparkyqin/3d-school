@@ -273,6 +273,7 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     }
     dust.attributes.position.needsUpdate = true;
     sky.position.copy(cam.position);
+    sky.scale.setScalar(Math.min(1, (cam as T.PerspectiveCamera).far / 800));
     if (golden) {
       scene.fog.color.set(0xe3d5c0);
       sun.position.copy(hero.position).add(new T.Vector3(-80, 85, -126));

@@ -4,6 +4,8 @@
 
 点顶部「地点」或按 M 打开导览。可以从[南门商业街](https://sparkyqin.github.io/3d-school/?visit=street)、[西门生活街](https://sparkyqin.github.io/3d-school/?visit=west)、[教学楼](https://sparkyqin.github.io/3d-school/?visit=school)或[图书馆](https://sparkyqin.github.io/3d-school/?visit=library)开始。靠近玻璃门自动开门，进入室内切换第一人称，导览里也可以切换室外镜头。选择「校园广场」继续广播站剧情。
 
+在[庭院](https://sparkyqin.github.io/3d-school/?visit=court)转动视角瞄准，按 E 或点「交互」射门。每轮五球，进球得 1 分，命中金环得 2 分。球会自动回到白点，最佳成绩保存在当前浏览器。还可以到[书桌旁](https://sparkyqin.github.io/3d-school/?visit=desk)开合窗帘，到床头柜旁开关灯，或去[南门接送区](https://sparkyqin.github.io/3d-school/?visit=traffic)看车流。
+
 两条街的 12 家商铺可进一楼参观。南街公寓、阳光大厦、中央广场、东江大楼和西城酒店可从门厅搭电梯到楼层或屋顶。靠近电梯按 E 或点「交互」，选 1F 回到街上。
 
 沿黄标找阿川，选择追球票或借书卡。穿过四道光圈，调查磁带，在喷泉旁找到小满。选择「再录一份告别礼物」可解锁采音支线。前往指定地点调频，信号达到 90% 后收录。两条路线共有四个结局。任务阶段和追逐检查点保存在当前浏览器，刷新后从校园广场出发。通关后点击「广播站 · 重玩」可以重新开始。

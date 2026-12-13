@@ -82,6 +82,15 @@ export function createCameraCtl(ctx: CameraContext) {
     _back.set(Math.sin(ctx.getCamYaw()), 0, Math.cos(ctx.getCamYaw()));
     _camPos.copy(ctx.girl.position).addScaledVector(_back, CAM_DIST);
     _camPos.y += CAM_HEIGHT;
+    // Keep the aiming line clear of the player's backpack.
+    const p = ctx.girl.position;
+    const shoulder = ctx.getFloorLevel() ? 0 : THREE.MathUtils.smoothstep(5 - Math.hypot(p.x-31,p.z-192),0,2.2);
+    if (shoulder) {
+      _camPos.addScaledVector(_back,-5.3 * shoulder);
+      _camPos.y += 1.55 * shoulder;
+      _camPos.x += _back.z * 3.75 * shoulder;
+      _camPos.z -= _back.x * 3.75 * shoulder;
+    }
 
     // 在家场景：相机限制在房间内（不穿墙）；东墙中央门洞处放宽（玩家出门时相机跟随）
     if (ctx.atHome() && HOME) {
@@ -107,10 +116,10 @@ export function createCameraCtl(ctx: CameraContext) {
       else _camPos.y = Math.min(_camPos.y, 5.4);
     }
 
-    ctx.camera.position.lerp(_camPos, 0.25);
+    ctx.camera.position.lerp(_camPos, 0.25 + .75 * shoulder);
     if (!ctx.atHome() && !ctx.rideActive() && !ctx.getCurrentRooftop() && !ctx.getFloorLevel())
       protectView(ctx.girl.position, ctx.camera.position);
-    ctx.camera.quaternion.setFromEuler(_euler.set(ctx.getCamPitch(), ctx.getCamYaw(), 0));
+    ctx.camera.quaternion.setFromEuler(_euler.set(ctx.getCamPitch() - .17 * shoulder, ctx.getCamYaw() + .34 * shoulder, 0));
     // 跑步 FOV 反馈：冲刺时视野微张（60→66），停下平滑收回，强化速度感
     const targetFov = ctx.getRunning() && ctx.getMoving() && !ctx.rideActive() ? 66 : 60;
     if (Math.abs(ctx.camera.fov - targetFov) > 0.05) {
