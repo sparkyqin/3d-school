@@ -51,6 +51,7 @@ export function bedroom(k: Kit, shades: T.MeshStandardMaterial[]) {
     cloth,
     new T.MeshStandardMaterial({ map: weave(), side: T.DoubleSide, roughness: 0.96 }),
   );
+  blanket.name = 'woven-cover';
   blanket.position.set(-11, 0, -1.15);
   blanket.receiveShadow = blanket.castShadow = true;
   k.group.add(blanket);

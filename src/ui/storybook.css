@@ -1,0 +1,270 @@
+#foxbook,
+#foxbar,
+#foxstart {
+  font:
+    600 16px/1.4 system-ui,
+    sans-serif;
+  color: #263c3c;
+}
+#foxstart,
+#foxbar {
+  position: fixed;
+  z-index: 29;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+}
+#foxstart {
+  left: calc(50% + 57px);
+}
+#foxbar:not([hidden]) {
+  display: flex;
+  gap: 7px;
+}
+#foxbook button,
+#foxstart,
+#foxbar button {
+  border: 0;
+  border-radius: 16px;
+  color: #264345;
+  background: #ffebbf;
+  padding: 10px 15px;
+  cursor: pointer;
+  font: inherit;
+  min-height: 44px;
+  box-shadow: 0 3px 0 #68441926;
+  touch-action: manipulation;
+}
+#foxstart,
+#foxbar button:first-child {
+  background: #ffe09a;
+}
+#foxbar button + button {
+  background: #173d44ee;
+  color: white;
+}
+#foxbook button:hover,
+#foxbook button.chosen {
+  outline: 3px solid #30857d;
+  outline-offset: -3px;
+}
+#foxbook button:disabled {
+  opacity: 0.52;
+}
+#foxbook button:active,
+#foxbar button:active {
+  transform: translateY(2px);
+}
+#foxbook {
+  margin: auto;
+  box-sizing: border-box;
+  width: min(635px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  border: 3px solid white;
+  background: linear-gradient(155deg, #fffdf4, #fff3db);
+  border-radius: 26px;
+  padding: 18px 22px;
+  box-shadow: 0 20px 80px #0d232b5e;
+}
+#foxbook::backdrop {
+  background: #14273970;
+}
+#foxbook header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#foxbook h2 {
+  flex: 1;
+  font-size: 21px;
+  margin: 0;
+}
+#foxbook p {
+  margin: 12px 0;
+  font-size: 17px;
+  line-height: 1.65;
+}
+#foxbook section {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+#foxbook button.primary {
+  background: #196b63;
+  color: #fff;
+}
+#foxbook .wide {
+  grid-column: 1/-1;
+}
+#foxbook article {
+  background: #fff;
+  border: 1px solid #e7d4ad;
+  border-radius: 19px;
+  padding: 12px 16px;
+}
+#foxbook article p {
+  margin: 4px 0;
+}
+#foxbook .dots {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+#foxbook .dots i {
+  height: 8px;
+  border-radius: 8px;
+  flex: 1;
+}
+#foxbook .swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  justify-content: center;
+  align-items: center;
+}
+#foxbook .swatches button {
+  min-width: 42px;
+  padding: 6px;
+  border: 2px solid white;
+}
+#foxbook canvas {
+  position: static;
+  width: min(100%, 43dvh * 1.333);
+  height: auto;
+  display: block;
+  margin: auto;
+  border: 2px solid #dccbaa;
+  border-radius: 9px;
+  touch-action: none;
+  background: white;
+}
+#foxbook .card {
+  font-size: 26px;
+}
+#foxbook small {
+  color: #655136;
+}
+#foxbook .piano {
+  display: flex;
+  gap: 5px;
+}
+#foxbook .piano button {
+  flex: 1;
+  min-width: 0;
+  padding: 20px 0;
+  background: white;
+}
+#foxbook .piano button.chosen {
+  background: #ffc757;
+}
+#foxbook .art {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: center;
+}
+#foxbook .art .swatches {
+  max-width: 178px;
+}
+#foxbook .art canvas {
+  margin: 0;
+  max-width: 60%;
+}
+.kids:not(.talking) :is(#brief, #radio canvas, #signal, #encore, #walkguide, #keysHint, #lookLabel) {
+  display: none !important;
+}
+.kids #districts {
+  right: max(14px, env(safe-area-inset-right));
+  left: auto;
+  top: max(14px, env(safe-area-inset-top));
+  transform: none;
+}
+.talking :is(#foxbar, #foxstart) {
+  display: none !important;
+}
+@media (max-height: 470px) {
+  #foxbook {
+    padding: 10px 16px;
+  }
+  #foxbook p {
+    margin: 6px 0;
+    font-size: 16px;
+  }
+  #foxbook button {
+    padding: 7px 10px;
+  }
+  #foxbook section {
+    gap: 7px;
+  }
+  #foxbook article {
+    padding: 6px 12px;
+  }
+  #foxbook .art canvas {
+    width: 62dvh;
+  }
+  #foxbook header {
+    margin-bottom: 5px;
+  }
+}
+@media (max-width: 580px) {
+  #foxstart {
+    top: 109px;
+    left: 12px;
+  }
+  #foxbar button {
+    font-size: 14px;
+    padding: 7px;
+  }
+  #foxbook {
+    padding: 11px;
+  }
+  #foxbook section {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #foxbook .art {
+    flex-direction: column;
+  }
+  #foxbook .art canvas {
+    max-width: 98%;
+  }
+  #foxbook .art .swatches {
+    max-width: 100%;
+  }
+}
+#foxbook .homegrid {
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (min-width: 581px) and (max-height: 470px) {
+  #foxbook:has(.homegrid) {
+    width: min(736px, 94vw);
+  }
+  #foxbook .homegrid {
+    grid-template-columns: 1.6fr repeat(3, 1fr);
+    grid-template-rows: repeat(3, minmax(48px, auto)) auto;
+  }
+  #foxbook .homegrid article {
+    grid-column: 1;
+    grid-row: 1/4;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  #foxbook .homegrid .primary {
+    grid-row: 4;
+    grid-column: 1/-1;
+  }
+  #foxbook .homegrid article p {
+    line-height: 1.42;
+  }
+}
+#foxbook .storyline {
+  border-left: 4px solid #e7ad53;
+  padding-left: 10px;
+  color: #765327;
+  font-size: 15px;
+}
+#foxbook header button {
+  min-width: 44px;
+}

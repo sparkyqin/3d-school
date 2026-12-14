@@ -2,6 +2,12 @@
 
 [在线游玩](https://sparkyqin.github.io/3d-school/)
 
+[狐狐冒险 · 儿童模式](https://sparkyqin.github.io/3d-school/?kids=1)
+
+手机横屏打开，点左上角「小手帐」听故事，按绿色按钮开始。也可以先去换装、布置卧室、陪狐狐或者画画。点地面可以走一段，校园远距离路线使用寻路，室内及校外沿直线移动，遇到阻挡可换个落点。手帐可以直接回家、回学校。切换回原模式请打开「小手帐 → 休息 → 返回原模式」。
+
+《消失的彩虹》共八章，按顺序完成点心、苹果、橘子汁、种花、古诗、翻牌、旋律和绘画。完成种花后去书桌看向日葵，通关后回学校看彩虹。美术馆和卧室显示器展示最近一次提交的画，新画会替换旧画。日记保留最近 60 条记录。进度、衣服和画作存于当前浏览器，清除站点数据会丢失存档。朗读使用浏览器的中文语音合成，是否可用取决于设备。休息提醒默认为 20 分钟，可以更改或关闭，手帐内的活动结束后才会弹出。
+
 点顶部「地点」或按 M 打开导览。可以从[南门商业街](https://sparkyqin.github.io/3d-school/?visit=street)、[西门生活街](https://sparkyqin.github.io/3d-school/?visit=west)、[教学楼](https://sparkyqin.github.io/3d-school/?visit=school)或[图书馆](https://sparkyqin.github.io/3d-school/?visit=library)开始。靠近玻璃门自动开门，进入室内切换第一人称，导览里也可以切换室外镜头。选择「校园广场」继续广播站剧情。
 
 从[梧桐苑门厅](https://sparkyqin.github.io/3d-school/?visit=yard)沿花园步道出门，过街后穿过[梧桐里](https://sparkyqin.github.io/3d-school/?visit=lane)，就能走到书店和咖啡馆。教学楼外墙的钟与游戏时间同步。
@@ -100,3 +106,5 @@ src/
 用 Python Playwright 运行端到端路线测试。构建后在一个终端运行 `python -m http.server 5299 -d dist`，另一个运行 `python scripts/test-walk.py`。可用 CHROME 指定 Chromium 路径。测试完成初次渲染后暂停绘制并用固定时间步模拟键盘输入，验证卧室至教室、五段楼梯的双向通行和玩家手臂的蒙皮结构，不测量帧率。
 
 运行 `python scripts/test-riverside.py` 验证采购、乘梯回家、摆餐、移门碰撞、电视、河岸护栏、美术馆出入和刷新存档。可通过 GAME_URL 指定测试服务地址。
+
+运行 `python scripts/test-fox.py` 验证横屏触控入口、八章流程、换装存档、展画和校园奖励。

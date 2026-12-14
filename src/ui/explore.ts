@@ -55,7 +55,7 @@ export function explore(
     if (!Object.hasOwn(visits, key)) return;
     guide.start(key === 'home');
     travel(visits[key]);
-    document.body.classList.toggle('exploring', key !== 'campus');
+    document.body.classList.toggle('exploring', key !== 'campus' || document.body.classList.contains('kids'));
   };
   for (const [key, [name]] of Object.entries(visits)) {
     const button = document.createElement('button');
@@ -88,6 +88,8 @@ export function explore(
   move(new URLSearchParams(location.search).get('visit') || '');
   const look = new T.Euler(0, 0, 0, 'YXZ');
   return {
+    move,
+    blocked,
     get lightHour() {
       return lighting[preview][1];
     },

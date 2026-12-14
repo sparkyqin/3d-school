@@ -1,3 +1,4 @@
+import {storybook} from './ui/storybook'
 import {quay} from './world/quay'
 import {updateDaylight} from './world/daylight'
 import {ambientOcclusion} from './world/occlusion'
@@ -489,7 +490,7 @@ function clampStats() {
   stats.knowledge = Math.max(0, Math.min(100, stats.knowledge));
 }
 function tryInteract() {
-  if (!stateLock && !chat.active && !quiz.state.active && !elev.active && !readingBook && !commute.atHome && !commute.rideActive && radio.interact()) return;
+  if (!book.active && !stateLock && !chat.active && !quiz.state.active && !elev.active && !readingBook && !commute.atHome && !commute.rideActive && radio.interact()) return;
   // 开学日事件面板打开：按 E 关闭面板
   if (firstDay.uiActive) { firstDay.closePanel(); return; }
   // 答题中：按 E 结束/退出
@@ -1392,7 +1393,7 @@ function update(dt) {
       // 轻点到达：自动交互附近的设施（点教室 → 走到 → 自动上课）
       if (girl.userData.tapArrive) {
         girl.userData.tapArrive = false;
-        if (chat.cooldown <= 0) {
+        if (!book.active && chat.cooldown <= 0) {
           const list = commute.atHome ? homeInteractables : interactables;
           for (const it of list) {
             if (girl.position.distanceTo(it.pos) < it.radius * (isTouch() ? 1.5 : 1)) { tryInteract(); break; }
@@ -1762,7 +1763,10 @@ const homeInteractables = [
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(loopClock.getDelta(), 0.05);
-  if(!tour.open)update(dt);
+  if(document.hidden)return;
+  if(!tour.open&&!book.open)update(dt);
+  book.tick(dt,camYaw);
+  if(book.open)return;
   if (PERF === "low") renderer.render(scene,camera); else ambient.draw();
   trackPerf(dt);
 }
@@ -1851,6 +1855,7 @@ const tour=explore(camera,girl,([_,x,z,angle,height=0])=>{
   camera.position.set(x+Math.sin(angle)*9.4,3.98,z+Math.cos(angle)*9.4)
   Object.keys(keys).forEach(k=>keys[k]=false)
 },()=>!!(stateLock||radio.open||elev.active||commute.rideActive||commute.atHome||fadePhase||chat.active||quiz.state.active||firstDay.uiActive||commute.pickupActive||readingBook||canteen.menuActive||reading.active||trip.active||typing.active||detective.active||jobs.active||blackboard.active||suya.active||finale.active),{level:()=>PERF,cycle:cycleQuality})
+const book=storybook(scene,girl,tour)
 // 启动：状态 UI + 属性 UI + NPC 初始路由
 updateStateUI();
 updateStatsUI();

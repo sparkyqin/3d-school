@@ -214,10 +214,20 @@ export function createInput(ctx: InputContext) {
   const tapNdc = new THREE.Vector2();
   function tapMove(cx, cy) {
     if (ctx.isStateLock() || ctx.isAnyPanelOpen()) return;
-    if (ctx.girl.userData.path) return;
+    const kids=document.body.classList.contains('kids');
+    if (!kids && ctx.girl.userData.path) return;
     const rect = ctx.domElement.getBoundingClientRect();
     tapNdc.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
     tapRay.setFromCamera(tapNdc, ctx.camera);
+    if(kids){
+      const start=ctx.girl.position;
+      const point=tapRay.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-start.y),new THREE.Vector3());
+      if(!point||point.distanceTo(start)>48)return;
+      const path=start.y<.1 && point.distanceTo(start)>7?findPath(start.x,start.z,point.x,point.z):null;
+      ctx.girl.userData.path=path||[point];
+      ctx.girl.userData.tapArrive=true;
+      return;
+    }
     const hits = tapRay.intersectObject(ctx.ground, false);
     if (!hits.length) return;
     const p = hits[0].point;
@@ -241,6 +251,17 @@ export function createInput(ctx: InputContext) {
   /* ------------------------------------------------------------
      屏幕操作按钮
   ------------------------------------------------------------ */
+  let screenTap: Touch | null = null;
+  ctx.domElement.addEventListener('touchstart', e => {
+    screenTap = e.touches.length === 1 ? e.changedTouches[0] : null;
+  });
+  ctx.domElement.addEventListener('touchend', e => {
+    if (!document.body.classList.contains('kids') || !screenTap) return;
+    const t = e.changedTouches[0];
+    if (t.identifier === screenTap.identifier && Math.hypot(t.clientX-screenTap.clientX, t.clientY-screenTap.clientY) < 14)
+      tapMove(t.clientX, t.clientY);
+    screenTap = null;
+  });
   const tBtnInteract = document.getElementById('tBtnInteract')!;
   const tBtnJump = document.getElementById('tBtnJump')!;
   const tBtnFF = document.getElementById('tBtnFF')!;

@@ -381,6 +381,7 @@ function apartment(scene: T.Scene) {
     new T.PlaneGeometry(2.31, 1.26),
     new T.MeshBasicMaterial({ map: wallpaper, toneMapped: false }),
   );
+  monitor.name = 'desk-picture';
   monitor.position.set(-11, 2.57, -8.372);
   k.group.add(monitor);
   k.pot(-13.33, -8.29, 1.83);

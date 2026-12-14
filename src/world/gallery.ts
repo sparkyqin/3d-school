@@ -58,6 +58,7 @@ export function gallery(k: Kit) {
     );
     plane.rotation.y = angle;
     plane.position.set(x, 3.01, z);
+    if (angle === 0) plane.name = 'little-artist';
     k.group.add(plane);
     for (const [d, w, h, col] of [
       [0.08, 3.84, 2.98, white],
