@@ -7,6 +7,7 @@ export function explore(
   girl: T.Group,
   travel: (point: (typeof visits)[string]) => void,
   blocked: () => boolean,
+  quality: { level: () => string; cycle: () => void },
 ) {
   const guide = route();
   guide.start(false);
@@ -16,9 +17,19 @@ export function explore(
   nav.textContent = '地点  ↗';
   dialog.id = 'places';
   dialog.innerHTML =
-    '<form method="dialog"><button>关闭 ×</button></form><h2>校园与街区</h2><p>选择地点直接前往。靠近玻璃门会自动开门，走进室内切换到第一人称。</p><section></section><button id="viewmode"></button>';
+    '<form method="dialog"><button>关闭 ×</button></form><h2>校园与街区</h2><p>选择地点直接前往。靠近玻璃门会自动开门，走进室内切换到第一人称。</p><button id="quality" type="button"></button><section></section><button id="viewmode"></button>';
   document.body.append(nav, dialog);
   let first = false;
+  const qualityButton = dialog.querySelector<HTMLButtonElement>('#quality')!;
+  function refresh() {
+    const level = quality.level();
+    qualityButton.textContent =
+      '画质 · ' + (level === 'high' ? '精细' : level === 'mid' ? '均衡' : '流畅') + '   ↻';
+  }
+  qualityButton.onclick = () => {
+    quality.cycle();
+    refresh();
+  };
   const toggle = dialog.querySelector<HTMLButtonElement>('#viewmode')!;
   const label = () => (toggle.textContent = first ? '恢复室外跟随镜头' : '室外也用第一人称');
   label();
@@ -45,6 +56,7 @@ export function explore(
   nav.onclick = () => {
     if (!blocked()) {
       if (document.pointerLockElement) document.exitPointerLock();
+      refresh();
       dialog.showModal();
     }
   };

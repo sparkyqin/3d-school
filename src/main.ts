@@ -1,3 +1,4 @@
+import {ambientOcclusion} from './world/occlusion'
 import {drive} from './world/vehicles'
 import {district} from './world/district'
 import {loadLightProbe} from './world/finishes'
@@ -96,7 +97,7 @@ const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerH
 visibilityRange(PERF)
 
 /* ------------------------------------------------------------
-   后处理链：RenderPass → UnrealBloomPass → OutputPass
+   后处理链：RenderPass → SSAO (high) → UnrealBloomPass → OutputPass
    - Bloom 让夜景路灯/霓虹/喷泉水花有真实泛光（白天阈值高不干扰画面）
    - OutputPass 统一做色调映射(ACES)与 sRGB 输出
    - 抗锯齿：走 composer 后 renderer 的 antialias 不再生效（场景被渲染进
@@ -107,6 +108,8 @@ const composer = new EffectComposer(renderer,
   new THREE.WebGLRenderTarget(1, 1, { samples: rtSamples, type: THREE.HalfFloatType }));
 composer.setSize(window.innerWidth, window.innerHeight);
 composer.addPass(new RenderPass(scene, camera));
+const ambient=ambientOcclusion(composer,camera,renderer)
+ambient.configure(PERF==='high',rtSamples)
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
   0.35,  // strength：轻微泛光，避免画面整体发糊
@@ -1541,7 +1544,7 @@ function update(dt) {
     armL.rotation.x=-.83*follow
     armR.rotation.x=.66*follow
   }
-  updateBuildings(dt, occupants,radio.active?1:Math.max(0,Math.min(1,sun.intensity)))
+  updateBuildings(dt, occupants,radio.active?1:Math.max(0,Math.min(1,sun.intensity)),hourNow(dayTime))
   // 马尾飘动
   const t = performance.now() * 0.005;
   if (ponytails.length) {
@@ -1751,7 +1754,7 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(loopClock.getDelta(), 0.05);
   if(!tour.open)update(dt);
-  if (PERF === "low") renderer.render(scene,camera); else composer.render();
+  if (PERF === "low") renderer.render(scene,camera); else ambient.draw();
   trackPerf(dt);
 }
 
@@ -1782,6 +1785,7 @@ function perfApply(level: PerfLevel) {
     if (sun.shadow.map) { sun.shadow.map.dispose(); (sun.shadow as any).map = null; }  // 强制按新尺寸重建
     sun.shadow.mapSize.set(PERF_CFG.shadow || 512, PERF_CFG.shadow || 512);
   }
+  ambient.configure(level==='high',level==='high'?4:level==='mid'?2:0)
   if (bloomPass) bloomPass.enabled = PERF_CFG.bloom;
   localStorage.setItem('perf', level);
 }
@@ -1814,12 +1818,16 @@ function showPerfToast(txt: string) {
 addEventListener('keydown', e => {
   if (e.code === 'F9') {
     e.preventDefault();
-    PERF = PERF === 'high' ? 'mid' : PERF === 'mid' ? 'low' : 'high';
-    perfApply(PERF);
-    showPerfToast(`画质：${PERF === 'high' ? '高' : PERF === 'mid' ? '中' : '低（流畅优先）'}（已记住）`);
+    cycleQuality()
   }
 });
 
+function cycleQuality(){
+    perfTime=perfFrames=0
+    PERF = PERF === 'high' ? 'mid' : PERF === 'mid' ? 'low' : 'high';
+    perfApply(PERF);
+    showPerfToast(`画质：${PERF === 'high' ? '高' : PERF === 'mid' ? '中' : '低（流畅优先）'}（已记住）`);
+}
 const occupants=[girl,...npcs.map(n=>n.group),...town.actors]
 const resumeTime=dayTime
 girl.position.copy(START_POS)
@@ -1830,10 +1838,10 @@ if(radio.active){dayTime=376;currentPeriod=periodAt(hourNow(dayTime))}
 const tour=explore(camera,girl,([_,x,z,angle,height=0])=>{
   resetGirl()
   floorLevel=height;girl.position.set(x,height,z);girl.userData.path=null;girl.userData.tapArrive=false
-  camYaw=angle;camPitch=z===192?-.35:-.115;girl.rotation.y=yaw=angle+Math.PI
+  camYaw=angle;camPitch=z===192?-.35:z===-9?.044:-.115;girl.rotation.y=yaw=angle+Math.PI
   camera.position.set(x+Math.sin(angle)*9.4,3.98,z+Math.cos(angle)*9.4)
   Object.keys(keys).forEach(k=>keys[k]=false)
-},()=>!!(stateLock||radio.open||elev.active||commute.rideActive||commute.atHome||fadePhase||chat.active||quiz.state.active||firstDay.uiActive||commute.pickupActive||readingBook||canteen.menuActive||reading.active||trip.active||typing.active||detective.active||jobs.active||blackboard.active||suya.active||finale.active))
+},()=>!!(stateLock||radio.open||elev.active||commute.rideActive||commute.atHome||fadePhase||chat.active||quiz.state.active||firstDay.uiActive||commute.pickupActive||readingBook||canteen.menuActive||reading.active||trip.active||typing.active||detective.active||jobs.active||blackboard.active||suya.active||finale.active),{level:()=>PERF,cycle:cycleQuality})
 // 启动：状态 UI + 属性 UI + NPC 初始路由
 updateStateUI();
 updateStatsUI();
@@ -1902,6 +1910,7 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * PERF_CFG.resScale);
   renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(window.innerWidth, window.innerHeight);
 });
 

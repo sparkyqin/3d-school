@@ -1,3 +1,6 @@
+import { lawn, masonry } from './surfaces';
+import { residence } from './facades';
+import { hedge } from './landscape';
 import { bedroom } from './textiles';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -208,7 +211,7 @@ function apartment(scene: T.Scene) {
   outer.box(0, 5.2, -10, 4, 1.6, 0.3, cream);
   outer.box(0, 3, 10, 32, 6, 0.3, cream);
   outer.sign(0, 5.1, -9.73, 4, 1.1, '梧桐苑', '01  /  LOBBY', '#274641');
-  const entry = new Kit(outer.group, 0, -10.35, Math.PI);
+  const entry = new Kit(outer.group, 0, -10.91, Math.PI);
   entry.sign(0, 5.15, 0, 6.7, 1.2, '梧桐苑 · 1号楼', 'WUTONG   RESIDENCE', '#274641');
   entry.finish();
   const k = new Kit(outer.group, 0, 0);
@@ -229,6 +232,7 @@ function apartment(scene: T.Scene) {
     outer.pot(s * 6, 7);
     outer.pot(s * 12, 7);
   }
+  residence(outer);
   outer.finish();
   const block = (x: number, z: number, w: number, d: number) => flat.push([24 + x, 207 + z, w, d]);
   function partition(x: number, z: number, w: number, d: number) {
@@ -383,48 +387,49 @@ function apartment(scene: T.Scene) {
 
 function streets(scene: T.Scene) {
   const k = new Kit(scene, 0, 0);
+  const grass = lawn();
+  grass.repeat.set(1.7, 2);
+  const turf = new T.MeshStandardMaterial({ map: grass, roughness: 0.98 });
   for (const side of [-1, 1]) {
     const x = 24 + side * 9;
+    const lawnBed = new T.Mesh(new T.PlaneGeometry(13, 16), turf);
+    lawnBed.position.set(x, 0.114, 188);
+    lawnBed.rotation.x = -Math.PI / 2;
+    lawnBed.receiveShadow = true;
+    k.group.add(lawnBed);
     k.box(x, 0.063, 188, 13, 0.095, 16, 0x6e8648);
     for (const z of [182, 194]) {
       k.box(x, 0.27, z, 10, 0.48, 1.73, cream);
       k.block(x, z, 10, 1.73, 1);
-      for (let j = 0; j < 26; j++)
-        k.leaves.push([
-          x - 4.7 + j * 0.37,
-          0.79 + 0.11 * Math.sin(j),
-          z,
-          0.49,
-          0.48,
-          0.65,
-          j % 3 ? 0x497044 : 0x728b44,
-        ]);
+      k.box(x, 0.51, z, 9.86, 0.07, 1.61, 0x49372c);
+      hedge(k, x, 0.55, z, 9.66);
+      k.patches.push([x, 0.124, z, 14, 3.5]);
     }
     for (const z of [185, 191]) {
       const u = 24 + side * 13.3;
-      k.box(u, 3.37, z, 0.47, 6.74, 0.47, wood);
-      k.block(u, z, 0.5, 0.5);
-      for (let i = 0; i < 13; i++)
-        k.leaves.push([
-          u + 1.56 * Math.sin(i * 2.41),
-          6.62 + i * 0.21,
-          z + 1.72 * Math.cos(i * 2.41),
-          1.49,
-          1.65,
-          1.63,
-          i % 2 ? 0x597434 : 0x829539,
-        ]);
+      k.block(u, z, 1, 1);
     }
     const bench = 24 + side * 4.76;
     for (let i = 0; i < 5; i++) k.box(bench + side * (i - 2) * 0.23, 0.98, 188, 0.2, 0.14, 5, wood);
     for (let i = 0; i < 3; i++) k.box(bench + 0.58 * side, 1.34 + i * 0.28, 188, 0.11, 0.22, 5, wood);
     for (const s of [-1, 1]) k.box(bench, 0.51, 188 + s * 2, 0.89, 0.99, 0.13, dark);
+    k.patches.push([bench, 0.13, 188, 2.78, 8.6]);
     k.block(bench, 188, 1.25, 5, 2);
     k.box(24 + side * 3.28, 2, 180, 0.49, 4, 0.57, green);
+    k.box(24 + side * 3.28, 0.45, 180, 0.63, 0.89, 0.73, dark);
+    for (const s of [-1, 1]) {
+      k.box(24 + side * 3.28, 2.69, 180 + 0.32 * s, 0.33, 1.13, 0.12, dark);
+      k.lit.push([24 + side * 3.28, 2.69, 180 + 0.39 * s, 0.23, 0.84, 0.056, 0xffdbab]);
+    }
+    k.box(24 + side * 10.5, 2.26, 180, 14.08, 0.12, 0.58, dark);
+    for (let i = 0; i < 7; i++) k.box(24 + side * (4.34 + 2 * i), 1.13, 180, 0.24, 2.24, 0.35, 0xb6a991);
+    k.patches.push([24 + side * 3.28, 0.112, 180, 2.2, 2.12]);
     k.block(24 + side * 3.28, 180, 0.5, 0.57);
     k.box(24 + side * 10.5, 1.13, 180, 14, 2.23, 0.25, cream);
     k.block(24 + side * 10.5, 180, 14, 0.25);
   }
+  k.box(24, 4.89, 180, 8.39, 0.24, 2.19, dark);
+  k.box(24, 4.88, 180, 8.46, 0.055, 2.25, amber);
   const gate = new Kit(k.group, 24, 180, Math.PI);
   gate.sign(0, 4.28, 0, 7.16, 0.94, '梧桐苑', 'COURTYARD  01', '#21463e');
   gate.finish();
@@ -435,7 +440,16 @@ function streets(scene: T.Scene) {
     [141, 12],
   ]) {
     k.box(z === 188 ? 24 : 25.4, 0.039, z, z === 188 ? 5.8 : 4, 0.067, d, 0xb5ab99);
-    for (let i = 0; i < d; i++) k.box(25.4, 0.08, z - d / 2 + i, 4, 0.01, 0.032, 0x897c6d);
+    const paving = masonry();
+    paving.repeat.set(1, d / 5);
+    const slab = new T.Mesh(
+      new T.PlaneGeometry(z === 188 ? 5.8 : 4, d),
+      new T.MeshStandardMaterial({ map: paving, roughness: 0.86 }),
+    );
+    slab.rotation.x = -Math.PI / 2;
+    slab.position.set(z === 188 ? 24 : 25.4, 0.086, z);
+    slab.receiveShadow = true;
+    k.group.add(slab);
   }
   k.box(12, 0.053, 131, 24, 0.04, 2, 0xa49987);
   const signals: T.MeshBasicMaterial[] = [];

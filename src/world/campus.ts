@@ -1,3 +1,5 @@
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { hedge } from './landscape';
 import {batchFixtures} from './batches';
 import {masonryMaterial,reflect} from './finishes';
 import {architecture, Kit} from './architecture';
@@ -438,42 +440,37 @@ const podium = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.3, 0.9),
   stdMat({ color: 0x6d4c41, roughness: 0.8 }));
 podium.position.set(MAIN.cx, 0.65, MAIN.cz - MAIN.d / 2 + 3); podium.castShadow = true;
 buildGroup.add(podium);
-// 课桌（9 张：中间为玩家座位）+ 椅凳（桌面 y1.15，凳面 y0.45）
-function makeDesk(x, z) {
+// Central single desks use the same steel frame and oak finish as the paired desks.
+const schoolDesks=new Kit(buildGroup,0,0)
+function makeDesk(x:number,z:number){
   if(x!==0)addCollider(x-1.28,x+1.28,z-.56,z+.56,1.82)
-  const g = new THREE.Group();
-  const top = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.11, 1.17),
-    stdMat({ color: 0x8d6e63, roughness: 0.8 }));
-  top.position.y = 1.67; top.castShadow = true; g.add(top);
-  for (let lx of [-1.08, 1.08]) for (let lz of [-0.43, 0.43]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.64, 6),
-      stdMat({ color: 0x795548, roughness: 0.8 }));
-    leg.position.set(lx, 0.82, lz); g.add(leg);
+  const k=schoolDesks, frame=0x273839, oak=0xc18754
+  k.box(x,1.72,z,2.62,.126,1.17,oak)
+  k.box(x,1.29,z,2.24,.063,1.04,frame)
+  k.box(x,1.46,z+.475,2.24,.35,.067,frame)
+  k.box(x,1.46,z-.475,2.24,.35,.067,frame)
+  for(const side of [-1,1]){
+    const xx=x+side*1.08
+    k.box(xx,.92,z,.096,1.63,.11,frame)
+    k.box(xx,.88,z,.112,.29,.128,0xaf9355)
+    k.box(xx,.128,z,.12,.126,1.05,frame)
+    for(const d of [-1,1])k.box(x+.44*side,.305,z+.94+d*.35,.077,.49,.076,frame)
+    k.box(x+.44*side,1.015,z+1.36,.07,1.22,.093,frame)
   }
-  // 椅凳放在课桌北侧（学生面朝南 rot=π 坐下，臀部对准凳面）
-  const stool = new THREE.Group();
-  const book=new THREE.Mesh(new THREE.BoxGeometry(.93,.085,.68),stdMat({color:0x547674}));book.position.set(.4,1.78,0);g.add(book)
-  const paper=new THREE.Mesh(new THREE.BoxGeometry(.87,.018,.62),stdMat({color:0xf4efdb}));paper.position.set(.4,1.84,0);g.add(paper)
-  const back=new THREE.Mesh(new THREE.BoxGeometry(1.07,.89,.11),stdMat({color:0x8c6042}));back.position.set(0,1.19,.47);stool.add(back)
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.07, 0.09, .88),
-    stdMat({ color: 0x8d6e63, roughness: 0.8 }));
-  seat.position.y = 0.45; seat.castShadow = true; stool.add(seat);
-  for (let lx of [-0.22, 0.22]) for (let lz of [-0.22, 0.22]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 6),
-      stdMat({ color: 0x795548, roughness: 0.8 }));
-    leg.position.set(lx, 0.225, lz); stool.add(leg);
-  }
-  stool.position.set(0, 0, 0.9);   // 课桌本地 +z（北）侧
-  g.add(stool);
-  g.position.set(x, 0, z);
-  return g;
+  k.box(x,.477,z+.93,1.08,.11,.9,oak)
+  k.box(x,1.4,z+1.4,1.12,.51,.12,0x446963)
+  k.box(x+.31,1.84,z,.93,.091,.73,0x345e56)
+  k.box(x+.31,1.85,z+.369,.89,.044,.018,0xeadfc1)
+  k.box(x+.31,1.89,z+.13,.48,.012,.16,0xf1e3c9)
+  k.box(x-.38,1.815,z,.058,.05,.66,0xd99a35)
 }
-const playerDesk = makeDesk(0, -23); buildGroup.add(playerDesk);
+makeDesk(0,-23)
 const npcDeskPos: [number, number][] = [
   [-5, -24], [5, -24], [-9, -27], [9, -27],
   [-5, -28], [5, -28], [-9, -31], [9, -31],
 ];
-npcDeskPos.forEach(([x, z]) => buildGroup.add(makeDesk(x, z)));
+npcDeskPos.forEach(([x, z]) => makeDesk(x, z));
+schoolDesks.finish()
 
 /* ------------------------------------------------------------
    教室细节（儿童视角主基地）：图书角 / 储物柜 / 小红花评价表 / 墙面装饰 / 软包墙裙
@@ -771,12 +768,26 @@ function hollowCampusBox(cx, cz, w, d, h, color, win, doorW) {
   const roofMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, side: THREE.DoubleSide });
   const floorMat = stdMat({ color: 0xbdbdbd, roughness: 0.9 });
   const th = 0.4, hw = doorW / 2;
+  const walls: THREE.BufferGeometry[] = [], panes: THREE.BufferGeometry[] = [];
+  // Bake each building separately. Keep non-overlapping glass apart from the brick draw.
+  function bakeShell(parts: THREE.BufferGeometry[], material: THREE.Material, solid: boolean) {
+    if (!parts.length) return
+    const mesh = new THREE.Mesh(mergeGeometries(parts),material)
+    mesh.castShadow=mesh.receiveShadow=solid
+    scene.add(mesh)
+  }
   // 窗带高度（高楼开两排窗，矮房开一排）
   const winBands = h >= 10 ? [[2, 5], [6.4, 9.4]] : [[2, Math.min(5, h - 1)]];
   const xL = cx - w / 2, xR = cx + w / 2;
   const zS = cz - d / 2, zN = cz + d / 2;
   function seg(x0, x1, z0, z1, y0, y1, m) {
-    const mesh = new THREE.Mesh(stoneGeometry(x1 - x0, y1 - y0, z1 - z0), m);
+    if(x1<=x0||y1<=y0||z1<=z0)return
+    const geometry=stoneGeometry(x1 - x0, y1 - y0, z1 - z0)
+    if(m===mat){
+      walls.push(geometry.translate((x0+x1)/2,(y0+y1)/2,(z0+z1)/2))
+      return
+    }
+    const mesh = new THREE.Mesh(geometry, m);
     mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
     mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
   }
@@ -812,7 +823,7 @@ function hollowCampusBox(cx, cz, w, d, h, color, win, doorW) {
       trim(gxm,(y0+y1)/2,(z0+z1)/2,.1,y1-y0,.32)
       trim(gxm,y1-.78,(z0+z1)/2,gw,.1,.32)
       trim(gxm,y0,(z0+z1)/2,gw+.45,.15,.82,0xd4cab9)
-      scene.add(pane);
+      panes.push(pane.geometry.translate(pane.position.x,pane.position.y,pane.position.z))
     }
   }
   // z 向墙体（西/东墙）在 [y0,y1] 生成窗间墙 + 玻璃
@@ -829,7 +840,7 @@ function hollowCampusBox(cx, cz, w, d, h, color, win, doorW) {
       trim((x0+x1)/2,(y0+y1)/2,gzm,.32,y1-y0,.1)
       trim((x0+x1)/2,y1-.78,gzm,.32,.1,gw)
       trim((x0+x1)/2,y0,gzm,.82,.15,gw+.45,0xd4cab9)
-      scene.add(pane);
+      panes.push(pane.geometry.translate(pane.position.x,pane.position.y,pane.position.z))
     }
   }
   // 南墙（多层窗带，高楼开两排窗）
@@ -849,7 +860,8 @@ function hollowCampusBox(cx, cz, w, d, h, color, win, doorW) {
   bandZ(zS, zN, xR - th, xR, sy0, sy1);
   seg(xR - th, xR, zS, zN, sy1, h, mat);
   seg(xL, xR, zS, zN, h, h + 0.5, roofMat);
-  trim(cx,4.56,zN+.84,doorW+1.3,.22,2.3)
+  bakeShell(walls,mat,true)
+  bakeShell(panes,glassMat,false)
   for(const side of [-1,1])trim(cx+side*(hw+.2),2.24,zN,.35,4.5,.6,0xdad4c6)
   // 墙体碰撞（北面留门洞）
   addCollider(xL, cx - hw, zN - 0.9, zN);
@@ -1289,7 +1301,7 @@ function makeTable(x, z) {
     servery.add(tray);
   }
   servery.position.set(CAF.cx, 0, CAF.cz - CAF.d / 2 + 1.4);   // 南墙内侧 z=46.5
-  scene.add(servery);
+  batchFixtures(servery);scene.add(servery);
   addCollider(CAF.cx - 7.2, CAF.cx + 7.2, CAF.cz - CAF.d / 2 + 0.5, CAF.cz - CAF.d / 2 + 2.3);
 
   // ---- 少数民族错峰专用分餐通道（分餐台东端）：立柱 + 链条 + 提示牌 ----
@@ -1755,21 +1767,15 @@ scene.add(fountainGroup);
 
 // 花园（花圃）
 function flowerBed(x, z) {
-  const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.BoxGeometry(4, 0.5, 2.4),
-    stdMat({ color: 0x6d4c41, roughness: 0.9 }));
-  base.position.y = 0.25; base.castShadow = true; g.add(base);
-  const soil = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.1, 1.8),
-    stdMat({ color: 0x4e342e, roughness: 1 }));
-  soil.position.y = 0.52; g.add(soil);
-  for (let i = 0; i < 7; i++) {
-    const fx = -1.4 + (i % 4) * 0.9, fz = (Math.random() - 0.5) * 1;
-    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6),
-      new THREE.MeshStandardMaterial({ color: [0xff5b5b, 0xffd54f, 0xce93d8, 0x81c784][i % 4], roughness: 0.6 }));
-    fl.position.set(fx, 0.78, fz); g.add(fl);
+  const garden=new Kit(scene,x,z)
+  garden.box(0,.25,0,4,.5,2.4,0x78513b)
+  garden.box(0,.53,0,3.64,.095,2.06,0x402e27)
+  for(const side of [-1,1]){
+    garden.box(0,.54,side*1.12,4,.14,.18,0xaf8762)
+    hedge(garden,0,.57,side*.49,3.23)
   }
-  g.position.set(x, 0, z);
-  scene.add(g);
+  garden.patches.push([0,.074,0,7.2,4.52])
+  garden.finish()
 }
 flowerBed(GARDEN.x, GARDEN.z);
 flowerBed(GARDEN.x + 5, GARDEN.z - 2);
@@ -1863,7 +1869,7 @@ const ringX2 = -(CAMPUS_HALF_X + ROAD_W / 2); // 西环路
 const CITY_MAX = 200;
 
 // 城市基底
-const cityBaseTex = makeGroundTexture('#9e9e9e', g => `rgb(${g + 40},${g + 40},${g + 45})`);
+const cityBaseTex = masonry();
 cityBaseTex.repeat.set(60, 60);
 const cityBase = new THREE.Mesh(new THREE.PlaneGeometry(700, 700),
   new THREE.MeshStandardMaterial({ map: cityBaseTex, roughness: 1 }));
@@ -1986,7 +1992,7 @@ crosswalk(ringX2, WEST_GATE.z, false);
       seg.position.set(-4 + i, 0.06, 0); bump.add(seg);
     }
     bump.position.set(0, 0, bz);
-    scene.add(bump);
+    batchFixtures(bump);scene.add(bump);
   }
 
   // 排队接送车辆 ×3（引道西侧排队，车头朝门）+ 一名已下车的小学生

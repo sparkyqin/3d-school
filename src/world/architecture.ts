@@ -1,3 +1,6 @@
+import { storefront, windowDetail, serviceLane } from './streetlife';
+import { mainHall, portico, plaster } from './facades';
+import { blocks, bushes, pots, hedge, contacts, type Patch } from './landscape';
 import * as T from 'three';
 import {
   windowLight,
@@ -22,12 +25,12 @@ const iron = 0x26363e,
 const goods = [0xa7573a, 0xe8b751, 0x608082, 0xe1c6a0, 0x284359, 0x8d3831, 0x637444];
 const foliage = new T.IcosahedronGeometry(1, 1);
 const cube = new T.BoxGeometry(),
-  mat = new T.MeshStandardMaterial({ roughness: 0.78 });
+  mat = plaster();
 const glazing = new T.MeshStandardMaterial({
   color: 0x8bb3c2,
   roughness: 0.18,
   metalness: 0.13,
-  opacity: 0.24,
+  opacity: 0.32,
   transparent: true,
   depthWrite: false,
 });
@@ -49,10 +52,14 @@ function instances(
   });
   m.castShadow = m.receiveShadow = material === mat;
   root.add(m);
+  if (parts.length > 95) blocks(root, m);
 }
 export class Kit {
   group = new T.Group();
   leaves: Box[] = [];
+  bushes: number[][] = [];
+  planters: number[][] = [];
+  patches: Patch[] = [];
   ground?: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>;
   footprints: Footprint[] = [];
   solid: Box[] = [];
@@ -79,6 +86,9 @@ export class Kit {
   }
   finish() {
     if (this.ground) bakeFloor(this.ground, this.footprints);
+    pots(this.group, this.planters);
+    bushes(this.group, this.bushes);
+    contacts(this.group, this.patches);
     instances(this.group, this.leaves, mat, foliage);
     instances(this.group, this.solid);
     instances(this.group, this.glass, glazing);
@@ -158,20 +168,7 @@ export class Kit {
       for (const t of [-1, 1]) this.box(x + s * 0.39, 0.44, z + t * 0.33, 0.068, 0.85, 0.068, iron);
   }
   pot(x: number, z: number, y = 0) {
-    this.box(x, y + 0.42, z, 0.72, 0.84, 0.72, 0x9e6b4e);
-    this.box(x, y + 0.8, z, 0.81, 0.12, 0.81, 0xb38768);
-    for (let i = 0; i < 11; i++) {
-      const h = 0.6 + Math.sin(i * 2.15) * 0.36;
-      this.leaves.push([
-        x + 0.29 * Math.sin(i * 2.4),
-        y + 0.84 + h / 2,
-        z + 0.29 * Math.cos(i * 2.4),
-        0.18,
-        h * 0.58,
-        0.17,
-        [0x345f3b, 0x557a40, 0x7b974d][i % 3],
-      ]);
-    }
+    this.planters.push([x, y, z]);
   }
 }
 
@@ -268,14 +265,15 @@ const diffuser = new T.CylinderGeometry(0.44, 0.44, 0.039, 24);
 export const visits: Record<string, [string, number, number, number, number?]> = {
   home: ['梧桐苑 · 卧室', 9.75, 202.65, -2.27, 6],
   garden: ['小区花园', 24, 182, Math.PI],
+  yard: ['梧桐苑 · 门厅', 23.8, 191.6, Math.PI],
   lane: ['梧桐里', 25.4, 157, 0],
   stairs: ['教学楼东梯', 21.4, -16, 0],
   studio: ['美术教室', -12, -26, 0, 14],
-  desk: ['窗边书桌',13,202.05,0,6],
+  desk: ['窗边书桌', 13, 202.05, 0, 6],
   traffic: ['南门接送区', -20, 129.35, 0],
   court: ['庭院踢球', 31, 192, 0],
   campus: ['校园广场', 2, 55, 0],
-  school: ['教学楼', 2.3, -10, 0.105],
+  school: ['教学楼', 3.4, -9, 0.2],
   library: ['图书馆', -58, -24, 0],
   lunch: ['学生食堂', -55, 73, 0],
   lab: ['实验楼', -58, 15, 0],
@@ -290,8 +288,10 @@ export const visits: Record<string, [string, number, number, number, number?]> =
   coffee: ['咖啡馆内', 16.85, 136, Math.PI + 0.64],
   lobby: ['南街公寓', 0, 129, Math.PI],
 };
-export const spaces: { x: number; z: number; hw: number; hd: number; top: number; bedroom?: T.Group }[] = [];
+export const spaces: { x: number; z: number; hw: number; hd: number; top: number; bedroom?: T.Group }[] =
+  [];
 export function architecture(scene: T.Scene, towers: any[]) {
+  let updateClock: (hour: number) => void;
   const doors: { x: number; z: number; angle: number; half: number; panels: T.Group[]; open: number }[] =
     [];
   const zones: { group: T.Group; range: number }[] = [];
@@ -332,8 +332,14 @@ export function architecture(scene: T.Scene, towers: any[]) {
         for (const y of [1.47, 2.47])
           leaf.box(-s * (half / 2 - 0.28), y, t * 0.092, 0.06, 0.06, 0.15, bronze);
       }
+      for (let j = -4; j <= 4; j++) leaf.box(j * half * 0.09, 2.29, 0, 0.056, 0.054, 0.076, 0xffffff);
+      leaf.box(0, 0.32, 0.083, half - 0.28, 0.045, 0.04, bronze);
       leaf.finish();
       panels.push(leaf.group);
+    }
+    for (const side of [-1, 1]) {
+      k.box(side * (half + 0.16), height * 0.5, z + 0.22, 0.087, height, 0.08, bronze);
+      k.box(0, 0.11, z + side * 0.12, width, 0.04, 0.055, iron);
     }
     k.box(0, height + 0.075, z, width + 0.55, 0.25, 0.47, iron);
     k.box(0, height + 0.06, z + 0.27, 0.55, 0.14, 0.12, 0x141f25);
@@ -400,8 +406,19 @@ export function architecture(scene: T.Scene, towers: any[]) {
     space(cx, cz, w, d, h);
     const k = new Kit(scene, cx, cz);
     entrance(k, z, width, b === MAIN ? 5.2 : 4.35);
-    const level = b === MAIN ? 6.53 : 5.3;
-    k.sign(0, level, z + 0.46, b === MAIN ? 7.6 : 5.9, b === MAIN ? 1.31 : 1.02, title, sub, '#193a42');
+    if (b === MAIN) updateClock = mainHall(k);
+    else portico(k, w, z, width);
+    const level = b === MAIN ? 6.81 : 5.45;
+    k.sign(
+      0,
+      level,
+      z + (b === MAIN ? 3.38 : 0.46),
+      b === MAIN ? 10.08 : 5.9,
+      b === MAIN ? 1.54 : 1.02,
+      title,
+      sub,
+      '#193a42',
+    );
     for (const side of [-1, 1]) {
       k.box(side * (width / 2 + 0.63), 2.24, z + 0.23, 0.49, 4.48, 0.56, stone);
       k.pot(side * (width / 2 + 1.62), z + 0.96);
@@ -440,6 +457,39 @@ export function architecture(scene: T.Scene, towers: any[]) {
       r.box(side * (w / 2 - 0.49), 0.43, 0, 0.19, 0.16, d - 0.85, iron);
     }
     if (b === MAIN) {
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < 6; j++) {
+          const zz = -10 + j * 4;
+          for (let n = 0; n < 5 + ((j * 5) % 4); n++)
+            r.box(side * 18.56, 5.24 - 0.122 * n, zz, 0.234, 0.074, 3.51, 0xe0d6be);
+          for (const off of [-1.46, 1.46])
+            r.box(side * 18.46, 4.63, zz + off, 0.043, 1.68, 0.026, 0x716254);
+          r.box(side * 18.46, 1.91, zz, 0.54, 0.11, 3.97, 0xa8896a);
+        }
+        for (let j = 0; j < 4; j++) {
+          const x = side * 13.4,
+            zz = -4.3 + j * 3.55;
+          r.patches.push([x, 0.078, zz + 0.46, 5.33, 3.86]);
+          for (const t of [-1, 1]) {
+            const u = x + t * 0.81;
+            r.box(u, 1.99, zz, 0.51, 0.017, 0.17, ivory);
+            r.box(u + 0.54, 1.88, zz, 0.061, 0.065, 0.68, 0xc69643);
+            r.box(u + 0.54, 1.88, zz + 0.36, 0.068, 0.072, 0.09, 0xa86757);
+          }
+        }
+      }
+      for (const [x, zz] of [
+        [0, 7],
+        [-5, 6],
+        [5, 6],
+        [-9, 3],
+        [9, 3],
+        [-5, 2],
+        [5, 2],
+        [-9, -1],
+        [9, -1],
+      ])
+        r.patches.push([x, 0.076, zz + 0.37, 4, 3.7]);
       wallPrint(r, 0, 3.86, -z + 0.85, 10, 2.94, 0, (c) => {
         c.fillStyle = '#1c4139';
         c.fillRect(0, 0, 768, 226);
@@ -644,6 +694,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
           k.box(x, y + 2.93, d / 2 + 0.23, 0.1, 2.94, 0.12, stone);
           k.box(x, y + 3.75, d / 2 + 0.23, 3.52, 0.09, 0.11, stone);
           k.box(x, y + 1.34, d / 2 + 0.2, 3.98, 0.18, 0.56, stone);
+          windowDetail(k, x, y, d / 2, 1 + i + n * 3 + index * 17);
           if ((n + index + i) % 3 === 0) {
             k.box(x, y + 1.15, d / 2 + 0.7, 4.16, 0.26, 1.74, stone);
             k.box(x, y + 2.49, d / 2 + 1.48, 4.13, 0.09, 0.1, iron);
@@ -681,11 +732,9 @@ export function architecture(scene: T.Scene, towers: any[]) {
     entrance(k, 8, 3.6);
     k.box(0, 5.26, 7.92, w, 1.54, 0.51, oak);
     k.sign(0, 5.3, 8.28, 13.88, 1.45, name, sub, bg);
-    for (let j = 0; j < 23; j++) {
-      const c = j % 2 ? ivory : [teal, iron, 0x963821, 0x794d34, 0x597443][kind];
-      k.box((j - 11) * 0.615, 4.51, 9.02, 0.616, 0.135, 1.92, c);
-      k.box((j - 11) * 0.615, 4.36, 9.95, 0.616, 0.33, 0.11, c);
-    }
+    const frontage = new Kit(scene, x, z, a);
+    storefront(frontage, idx, kind, name, bg);
+    zone(frontage, 52);
     upper(k, w, d, 6, 2 + (idx % 3), 5.3, idx, false);
     zone(k, 153);
     const r = new Kit(scene, x, z, a);
@@ -749,7 +798,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
         r.group.add(shade, bulb);
       }
     seating?.proxy.finish();
-    zone(r, 42);
+    zone(r, 35);
   });
   towers.forEach((b, i) => {
     const { x, z, w, d } = b,
@@ -793,6 +842,13 @@ export function architecture(scene: T.Scene, towers: any[]) {
     floor(k, size + 1, 6.5, 0.118);
     for (const s of [-1, 1]) k.box(0, 0.072, s * 2.88, size, 0.15, 0.22, stone);
     k.box(0, 0.127, 0.43, size, 0.011, 0.48, 0xd6a84b);
+    for (let i = -Math.floor(size / 4); i <= Math.floor(size / 4); i++) {
+      k.box(i * 2, 0.151, 2.88, 0.032, 0.021, 0.23, iron);
+      if (i % 9 === 4 || i % 9 === -4) {
+        k.box(i * 2, 0.108, 3.52, 1.65, 0.031, 0.71, iron);
+        for (let j = -6; j <= 6; j++) k.box(i * 2 + j * 0.119, 0.134, 3.52, 0.045, 0.035, 0.63, 0x76766d);
+      }
+    }
     const gaps =
       angle === Math.PI
         ? [-84, -64, -41, -24, -8, 8, 24, 41, 68, 84]
@@ -810,29 +866,21 @@ export function architecture(scene: T.Scene, towers: any[]) {
       k.box(j, 7.8, 2.9, 0.48, 0.17, 2.43, iron);
       k.light(j, 7.68, 3.47, 0.35, 1.19);
       k.box(j + 3, 0.48, 1.8, 3.6, 0.89, 1.36, stone);
-      for (let f = 0; f < 32; f++)
-        k.leaves.push([
-          j + 1.48 + (f % 16) * 0.2,
-          1.13 + 0.09 * Math.sin(f * 3),
-          1.8 + (f < 16 ? 0.24 : -0.24),
-          0.32,
-          0.33 + 0.08 * Math.sin(f),
-          0.36,
-          [0x415d31, 0x667639, 0x50662a][f % 3],
-        ]);
-      for (let f = 0; f < 14; f++)
-        k.leaves.push([
-          j + 1.5 + f * 0.23,
-          1.46 + 0.08 * Math.cos(f * 2),
-          1.8 + 0.27 * Math.sin(f * 2),
-          0.087,
-          0.085,
-          0.095,
-          f % 3 ? 0xe6b853 : 0xe7d8b6,
-        ]);
+      for (const s of [-1, 1]) {
+        k.box(j + 3, 0.95, 1.8 + s * 0.64, 3.7, 0.114, 0.135, 0x857668);
+        for (let i = 0; i < 16; i++)
+          k.box(j + 1.3 + i * 0.226, 0.567, 1.8 + s * 0.697, 0.195, 0.59, 0.042, 0x996341);
+      }
+      k.box(j + 3, 0.9, 1.8, 3.45, 0.08, 1.26, 0x392e24);
+      k.box(j + 3, 0.19, 1.8, 3.67, 0.14, 1.4, 0x71695a);
+      hedge(k, j + 3, 0.91, 1.8, 3.26);
+      k.patches.push([j + 3, 0.156, 1.8, 6.8, 3], [j, 0.158, 2, 1.85, 1.73]);
     }
     k.finish();
   }
+  const alley = new Kit(scene, 0, 0);
+  serviceLane(alley);
+  alley.finish();
   pavement(0, 131, Math.PI, 178);
   pavement(-111, 0, Math.PI / 2, 214);
   for (const [x, z, a] of [
@@ -855,7 +903,8 @@ export function architecture(scene: T.Scene, towers: any[]) {
   const fill = new T.PointLight(0xffe4c1, 0, 12, 2);
   scene.add(fill);
   const local = new T.Vector3();
-  return (dt: number, people: T.Object3D[], daylight = 1) => {
+  return (dt: number, people: T.Object3D[], daylight = 1, hour = 8) => {
+    updateClock(hour);
     for (const m of daylit) m.lightMapIntensity = daylight * 1.75;
     const p = people[0].position;
     const room = spaces.find(
@@ -875,11 +924,12 @@ export function architecture(scene: T.Scene, towers: any[]) {
     }
     let strength = room ? 22 : 0;
     if (room?.bedroom && p.y >= 6 && p.x < 18.2 && p.z < 211.9) {
-      const {light, curtain} = room.bedroom.userData;
+      const { light, curtain } = room.bedroom.userData;
       fill.position.set(13, 9.65, light ? 209 : 201);
       strength = (light ? 36 : 0) + daylight * (4.6 - curtain) * 4;
     }
     fill.intensity += (strength - fill.intensity) * (1 - Math.exp(-6 * dt));
+    alley.group.visible = p.z > 132 && p.z < 207;
     for (const zone of zones)
       zone.group.visible = zone.group.position.distanceToSquared(p) < zone.range ** 2;
     for (const door of doors) {

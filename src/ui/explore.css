@@ -103,3 +103,7 @@
     font-size: 12px;
   }
 }
+#places #quality {
+  margin: 0 0 12px;
+  color: #ffdc84;
+}

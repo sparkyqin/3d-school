@@ -1,3 +1,4 @@
+import { branches, blocks } from './landscape';
 import { spray, shade } from './surfaces';
 import { treeBounds } from '../ui/camera';
 import * as T from 'three';
@@ -25,7 +26,7 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
   for (let s of [-1, 1]) {
     for (let z of [-11, 0, 11, 22, 33, 48, 61, 81, 94])
       if (s > 0 || z !== 61) trees.push([s * (8 + rand() * 2), z, 6 + rand() * 3]);
-    for (let x = 20; x <= 72; x += 10) if (s<0||x!==20) trees.push([s * x, -21, 6 + rand() * 3]);
+    for (let x = 20; x <= 72; x += 10) if (s < 0 || x !== 20) trees.push([s * x, -21, 6 + rand() * 3]);
   }
   for (const [x, z] of [
     [-28, -50],
@@ -42,8 +43,14 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     [30, -40],
     [-30, 68],
     [68, 30],
-    [-24,129.9],[41,129.9],[-41,129.9],[64,129.9],
-    [-109.9,64],[-109.9,34],[-109.9,-27],[-109.9,-61],
+    [-24, 129.9],
+    [41, 129.9],
+    [-41, 129.9],
+    [64, 129.9],
+    [-109.9, 64],
+    [-109.9, 34],
+    [-109.9, -27],
+    [-109.9, -61],
   ])
     trees.push([x, z, 7 + rand() * 4]);
   for (const [x, z, h] of trees)
@@ -74,22 +81,11 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     tmp.position.set(i % 2 ? 7 : -7, 3.77, rows[Math.floor(i / 2)]);
     return 0x304658;
   });
-  batch(new T.CylinderGeometry(0.22, 0.51, 1, 8), trees.length, (i) => {
-    const [x, z, h] = trees[i];
-    tmp.position.set(x, h / 2, z);
-    tmp.scale.y = h;
-    return 0x654339;
-  });
-  batch(new T.CylinderGeometry(0.11, 0.24, 1, 6), trees.length * 4, (i) => {
-    const [x, z, h] = trees[i >> 2];
-    tmp.position.set(x - 1.1 * Math.cos(i * 1.57), h * 0.86, z + 1.1 * Math.sin(i * 1.57));
-    tmp.rotation.set(0, i * 1.57, 0.7, 'YXZ');
-    tmp.scale.y = 4.6;
-    return 0x674034;
-  });
+  for (const x of [10.7, 37.3]) for (const z of [185, 191]) trees.push([x, z, 6.65]);
+  branches(scene, trees);
   // Foliage clusters in three dimensions; transparent gaps allow sun and sky through.
   const leaves = spray(),
-    colours = [0xb39539, 0xca7c26, 0x889537, 0xaba63a, 0xa14d22, 0xe4ac37];
+    colours = [0xd3ae40, 0xe2923f, 0x8e9a46, 0xbdb646, 0xbb5e2d, 0xe7ba53];
   const crown = batch(new T.PlaneGeometry(), trees.length * 54, (i) => {
     const k = Math.floor(i / 54),
       [x, z, h] = trees[k],
@@ -98,14 +94,17 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     const y = rand() * 4.6 + 1.7 - 0.53 * r;
     tmp.position.set(x + r * Math.sin(a), h + y, z + r * Math.cos(a));
     tmp.rotation.set((rand() - 0.5) * 2.6, a, rand() * 3.14, 'YXZ');
-    tmp.scale.setScalar(2.6 + rand() * 2.45);
+    tmp.scale.setScalar(2.3 + rand() * 1.7);
     const colour = new T.Color(colours[(k * 7 + Math.floor(rand() * 2)) % colours.length]);
-    return colour.multiplyScalar(0.85 + 0.19 * y + 0.36 * rand()).getHex();
+    return colour.multiplyScalar(0.65 + 0.29 * y + 0.46 * rand()).getHex();
   });
   crown.material.map = leaves;
   crown.material.alphaTest = 0.36;
   crown.material.side = T.DoubleSide;
   crown.material.roughness = 1;
+  blocks(scene, crown);
+  crown.material.emissive.set(0x382910);
+  crown.material.emissiveIntensity = 0.48;
   const wind = { value: 0 };
   crown.material.onBeforeCompile = (shader) => {
     shader.uniforms.wind = wind;
@@ -131,6 +130,7 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
   shrubs.material.map = leaves;
   shrubs.material.alphaTest = 0.39;
   shrubs.material.side = T.DoubleSide;
+  blocks(scene, shrubs);
   batch(new T.CylinderGeometry(1.88, 1.9, 0.22, 24), trees.length, (i) => {
     const [x, z] = trees[i];
     tmp.position.set(x, 0.13, z);
@@ -177,7 +177,7 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     trees.length,
   );
   trees.forEach(([x, z], i) => {
-    tmp.position.set(x + 5, 0.079, z + 7);
+    tmp.position.set(x + 3.2, Math.abs(z) > 110 || x < -95 ? 0.151 : 0.079, z + 4.6);
     tmp.scale.setScalar(0.92 + rand() * 0.27);
     tmp.rotation.set(-Math.PI / 2, 0, rand() * 3);
     tmp.updateMatrix();
@@ -246,16 +246,20 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
   Object.assign(sun.shadow.camera, { left: -47, right: 47, top: 47, bottom: -47 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = 0.045;
-  scene.fog = new T.Fog(0xffddbc, 38, 195);
+  // Keep the fog distance paired with the active camera far plane.
   return (dt: number, cam: T.Camera, golden: boolean) => {
     wind.value += dt;
-    dapple.visible = golden && !sun.castShadow;
+    dapple.visible = !sun.castShadow;
+    dapple.material.opacity = golden ? 0.61 : Math.min(0.54, sun.intensity * 0.4);
     walkers ??= scene.children.filter((o) => o.userData.legL);
     let count = 0;
     for (const actor of walkers) {
       const { x, y, z } = actor.position;
       if (!actor.visible || y > 3 || count >= feet.instanceMatrix.count) continue;
-      tmp.position.set(x, 0.083, z);
+      const sidewalk =
+        (z > 128 && z < 134 && Math.abs(x) < 90) || (x < -108 && x > -114 && Math.abs(z) < 107);
+      const park = z > 180 && z < 196 && Math.abs(x - 24) < 16;
+      tmp.position.set(x, sidewalk ? 0.156 : park ? 0.126 : 0.104, z);
       tmp.scale.setScalar(1 - Math.max(y, 0) * 0.18);
       tmp.rotation.set(-Math.PI / 2, 0, 0);
       tmp.updateMatrix();
