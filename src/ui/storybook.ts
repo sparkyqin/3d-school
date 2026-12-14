@@ -1,3 +1,5 @@
+import { clubhouse, pals, type Piece } from '../world/club';
+import { activities, restoreLayouts } from './clubhouse';
 import * as T from 'three';
 import { chapters, palette, tops, skirts, notes, frequencies, recipes, order } from './adventures';
 import { companion, clothes, keepsakes } from '../world/fox';
@@ -5,7 +7,11 @@ import { visits } from '../world/architecture';
 import './storybook.css';
 const key = 'orchard-book-v1';
 const initial = {
+  lamps: false,
   stage: 0,
+  layouts: [] as Piece[][],
+  layout: 0,
+  friends: [0, 0, 0],
   curtain: 0,
   cover: 0,
   top: 0,
@@ -42,9 +48,22 @@ export function storybook(
   tour: { move: (key: string) => void; open: boolean; blocked: () => boolean },
 ) {
   const state = load(),
+    club = clubhouse(scene, girl),
     pet = companion(scene, girl),
     rewards = keepsakes(scene, palette),
     dress = clothes(girl);
+  state.layouts = restoreLayouts(state.layouts);
+  if (![0, 1, 2].includes(state.layout)) state.layout = 0;
+  state.friends = pals.map((_, i) => {
+    const n = state.friends?.[i];
+    return Number.isSafeInteger(n) && n >= 0 ? n : 0;
+  });
+  function furnish(pieces: Piece[]) {
+    club.arrange(pieces);
+    club.light(state.lamps);
+    if (club.inRoom()) girl.position.z = 214.43;
+  }
+  furnish(state.layouts[state.layout]);
   const bar = document.createElement('div'),
     start = document.createElement('button'),
     book = document.createElement('dialog');
@@ -54,6 +73,9 @@ export function storybook(
   book.id = 'foxbook';
   bar.innerHTML = '<button>🦊 小手帐</button><button id="foxgo"></button>';
   document.body.append(start, bar, book);
+  const palBtn = document.createElement('button');
+  palBtn.id = 'foxpal';
+  bar.append(palBtn);
   const go = bar.querySelector<HTMLButtonElement>('#foxgo')!;
   let active = new URLSearchParams(location.search).get('kids') === '1',
     saved = true;
@@ -211,12 +233,56 @@ export function storybook(
       read('到了，点左上角的' + chapters[i][2] + '，我们一起玩吧。');
     }
   }
+  const clubUI = activities(state, {
+    page,
+    btn,
+    save,
+    read,
+    sound,
+    jump,
+    arrange: furnish,
+    cheer: club.cheer,
+    close,
+  });
+  function lounge() {
+    const items = new Set(state.layouts[state.layout].map((item) => item.id));
+    page('狐狐小屋', '摆好家具就能在这里玩。');
+    btn('🏡 摆家具', clubUI.design, 'primary');
+    if (items.has(8)) btn('🎹 弹钢琴', () => music(true));
+    if (items.has(1)) btn('📚 故事书', shelf);
+    if (items.has(4))
+      btn(state.lamps ? '💡 关灯' : '💡 开灯', () => {
+        state.lamps = !state.lamps;
+        club.light(state.lamps);
+        save();
+        close();
+      });
+    if (items.has(5))
+      btn('🧸 小熊来信', () => {
+        page(
+          '小熊写给你的信',
+          [
+            '今天我坐在窗边，数了七片金黄的叶子。你猜第八片落在哪里？在狐狐的尾巴上！',
+            '昨晚我和月亮捉迷藏。它每次都躲在云朵里，我每次都假装找不到。',
+            '谢谢你给我安排了一个家。今天想换个方向，看看窗外的小鸟。',
+          ][state.log.length % 3],
+        );
+        btn('换个位置', clubUI.design, 'wide');
+      });
+    if (items.has(6)) btn('🧁 点心会', () => clubUI.meet(0));
+    if (items.has(7)) btn('🌷 花艺课', () => clubUI.meet(1));
+    btn('🦊 陪狐狐', care);
+    btn('💌 找朋友', clubUI.friends);
+  }
+  let nearby = -1;
+  palBtn.onclick = () => (club.inRoom() ? lounge() : nearby < 0 ? clubUI.friends() : clubUI.meet(nearby));
   function menu() {
     const i = Math.min(state.stage, 7),
       [place, icon, title, line] = chapters[i];
     const done = state.stage === 8;
     const wrap = page('狐狐的彩虹手帐', '', false);
     wrap.className = 'homegrid';
+    btn('好友', clubUI.friends, '', book.querySelector('header')!);
     const summary = document.createElement('article');
     summary.className = 'wide';
     summary.innerHTML = '<small></small><div class="dots"></div><p></p>';
@@ -305,6 +371,7 @@ export function storybook(
       ['💕 摸摸头', '狐狐把脑袋靠在了你的手心里。'],
     ]) {
       btn(label, () => {
+        club.cheer();
         pet.cheer();
         state.pet = true;
         save('和狐狐一起' + label);
@@ -351,7 +418,7 @@ export function storybook(
     }
     btn('🛏 去卧室', () => jump('home'));
     btn('🌻 看书桌', () => jump('desk'));
-    btn('🌳 去花园', () => jump('garden'));
+    btn('🏡 摆家具', clubUI.design, 'primary');
   }
   function wardrobe() {
     const wrap = page('我的衣柜', '选一件上衣，再搭一条裙子。到室外就能看见新衣服。', false);
@@ -386,6 +453,7 @@ export function storybook(
       save('完成了《' + chapters[i][2] + '》');
     }
     if (selected === i) selected = -1;
+    club.cheer();
     pet.cheer();
     sound(i);
     page(
@@ -674,6 +742,16 @@ export function storybook(
       const hide = tour.open || tour.blocked();
       start.hidden = hide || active;
       bar.hidden = hide || !active;
+      if (!book.open) {
+        nearby = club.tick(active, dt);
+        clubUI.setNearby(nearby);
+        const label = club.inRoom()
+          ? '🏡 小屋'
+          : nearby < 0
+            ? '💌 好友'
+            : pals[nearby].icon + ' ' + pals[nearby].name;
+        if (palBtn.textContent !== label) palBtn.textContent = label;
+      }
       if (!active) {
         pet.fox.visible = false;
         return;
@@ -693,7 +771,7 @@ export function storybook(
             : '去' + visits[chapters[i][0]][0] + ' →';
       if (go.textContent !== title) go.textContent = title;
       if (book.open) return;
-      pet.tick(dt, state.pet, yaw);
+      pet.tick(dt, state.pet, yaw, club.inRoom());
       if (girl.userData.path && girl.userData.tapArrive && girl.position.distanceToSquared(last) < 0.00001) {
         stalled += dt;
         if (stalled > 0.65) {

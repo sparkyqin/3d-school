@@ -83,9 +83,9 @@ export function companion(scene: T.Scene, girl: T.Group) {
     cheer() {
       joy = 2;
     },
-    tick(dt: number, active: boolean, yaw: number) {
+    tick(dt: number, active: boolean, yaw: number, atClub = false) {
       const p = girl.position;
-      if (!active || !girl.visible) {
+      if (!active || (!girl.visible && !atClub)) {
         fox.visible = false;
         return;
       }
@@ -96,7 +96,17 @@ export function companion(scene: T.Scene, girl: T.Group) {
         p.y,
         p.z - 1.48 * Math.sin(yaw) + 0.98 * Math.cos(yaw),
       );
-      if (!fox.visible || fox.position.distanceToSquared(dest) > 36) fox.position.copy(dest);
+      if (atClub) {
+        if (p.x < 11.5) {
+          fox.visible = false;
+          return;
+        }
+        dest.set(Math.max(9.4, p.x - 5.3), 6.08, 214.43);
+      }
+      if (!fox.visible || fox.position.distanceToSquared(dest) > 36) {
+        fox.position.copy(dest);
+        if (atClub) fox.rotation.y = Math.PI / 2;
+      }
       fox.visible = true;
       delta.subVectors(dest, fox.position);
       delta.y = 0;
@@ -106,7 +116,7 @@ export function companion(scene: T.Scene, girl: T.Group) {
       if (p.y < 0.1) collidePlayer(fox.position);
       phase += speed * dt * 2.8;
       fox.position.y =
-        p.y +
+        (atClub ? 6.08 : p.y) +
         (joy > 0
           ? 0.41 * Math.abs(Math.sin(joy * Math.PI * 2))
           : moving

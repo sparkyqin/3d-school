@@ -268,3 +268,87 @@
 #foxbook header button {
   min-width: 44px;
 }
+body:not(.kids) #club-visit {
+  display: none;
+}
+#foxbar #foxpal {
+  background: #fff0cc;
+  color: #70421e;
+}
+#foxbook:has(.club-editor) {
+  width: min(850px, 96vw);
+}
+#foxbook .club-editor {
+  grid-template-columns: 1.2fr 1fr;
+  gap: 9px;
+  align-items: center;
+}
+#foxbook .club-floor,
+#foxbook .club-tools {
+  display: grid;
+  gap: 5px;
+}
+#foxbook .club-floor {
+  grid-template-columns: repeat(6, 1fr);
+  padding: 9px;
+  border-radius: 14px;
+  background: repeating-linear-gradient(90deg, #e4bf94 0 30px, #dbb386 30px 31px);
+  box-shadow: inset 0 0 0 3px #bd895b;
+}
+#foxbook .club-floor small {
+  grid-column: 1/-1;
+  text-align: center;
+  padding: 10px 0;
+  color: #512d14;
+}
+#foxbook .club-floor button {
+  touch-action: none;
+  background: #fff5da;
+  padding: 0;
+  font-size: 17px;
+  min-height: 54px;
+}
+#foxbook .club-floor button.chosen,
+#foxbook .club-tools button.chosen {
+  background: #b5ebd2;
+}
+#foxbook .club-tools {
+  grid-template-columns: repeat(3, 1fr);
+}
+#foxbook .club-tools button {
+  font-size: 14px;
+  padding: 5px 1px;
+  white-space: nowrap;
+  min-height: 40px;
+}
+#foxbook .club-tip {
+  font-size: 15px;
+  grid-column: 1/-1;
+  text-align: center;
+}
+#foxbook .club-actions {
+  grid-column: 1/-1;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+@media (max-width: 670px) {
+  #foxbook .club-editor {
+    grid-template-columns: 1fr;
+  }
+  #foxbook .club-actions button {
+    padding: 6px;
+  }
+  #foxbar {
+    gap: 4px;
+  }
+  #foxbar button {
+    font-size: 13px;
+    padding: 5px 7px;
+  }
+}
+@media (max-width: 490px) {
+  .kids #districts {
+    top: 68px;
+  }
+}

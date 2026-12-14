@@ -60,6 +60,7 @@ export function explore(
   for (const [key, [name]] of Object.entries(visits)) {
     const button = document.createElement('button');
     button.textContent = name;
+    if (key === 'club') button.id='club-visit';
     button.onclick = () => {
       move(key);
       dialog.close();

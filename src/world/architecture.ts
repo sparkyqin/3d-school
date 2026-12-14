@@ -275,6 +275,7 @@ const enamel = reflect(
 const diffuser = new T.CylinderGeometry(0.44, 0.44, 0.039, 24);
 
 export const visits: Record<string, [string, number, number, number, number?]> = {
+  club: ['狐狐小屋', 21.02, 214.43, Math.PI / 2, 6],
   home: ['梧桐苑 · 卧室', 9.75, 202.65, -2.27, 6],
   living: ['客厅', 26.14, 210.09, 0.47, 6],
   kitchen: ['厨房与餐桌', 27.68, 207.91, -0.72, 6],

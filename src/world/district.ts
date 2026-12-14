@@ -1,3 +1,4 @@
+import { clubBounds } from './club';
 import { market } from './market';
 import { flatDetails } from './flat';
 import { lawn, masonry } from './surfaces';
@@ -582,6 +583,7 @@ export function district(scene: T.Scene) {
       p.x = T.MathUtils.clamp(p.x, 8.78, 39.22);
       p.z = T.MathUtils.clamp(p.z, 197.8, 216.18);
       repel(p, flat);
+      if (p.x < 20 && p.z > 211 && document.body.classList.contains('kids')) repel(p, clubBounds);
       if (home.fitout.closed()) repel(p, [[33.39, 208.68, 0.16, 3.08]]);
       repel(p, open ? [[22, 209.9, 0.19, 4]] : [[24, 211.9, 4, 0.2]]);
       if (Math.abs(p.x - 24) < 3.2) p.z = Math.min(p.z, 215.33);
