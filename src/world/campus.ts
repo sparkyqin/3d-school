@@ -1,3 +1,4 @@
+import {fixture} from './daylight';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hedge } from './landscape';
 import {batchFixtures} from './batches';
@@ -442,6 +443,7 @@ podium.position.set(MAIN.cx, 0.65, MAIN.cz - MAIN.d / 2 + 3); podium.castShadow 
 buildGroup.add(podium);
 // Central single desks use the same steel frame and oak finish as the paired desks.
 const schoolDesks=new Kit(buildGroup,0,0)
+schoolDesks.finishType='school'
 function makeDesk(x:number,z:number){
   if(x!==0)addCollider(x-1.28,x+1.28,z-.56,z+.56,1.82)
   const k=schoolDesks, frame=0x273839, oak=0xc18754
@@ -571,11 +573,11 @@ schoolDesks.finish()
     const tex = new THREE.CanvasTexture(cv);
     const board2 = new THREE.Mesh(new THREE.PlaneGeometry(3, 2),
       new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
-    board2.position.set(9, 3.1, MAIN.cz - MAIN.d / 2 + 0.22);
+    board2.position.set(7.68, 4.21, MAIN.cz - MAIN.d / 2 + 0.635);
     buildGroup.add(board2);
   }
 
-  // ---- 墙面装饰：西墙学生自画像 ×4 + 东墙"好人好事榜" ----
+  // ---- 墙面装饰：黑板墙学生自画像 ×4 + "好人好事榜" ----
   {
     const drawPortrait = (idx: number) => {
       const cv = document.createElement('canvas'); cv.width = 128; cv.height = 160;
@@ -601,8 +603,8 @@ schoolDesks.finish()
     for (let i = 0; i < 4; i++) {
       const art = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.35),
         new THREE.MeshStandardMaterial({ map: drawPortrait(i), roughness: 0.9 }));
-      art.position.set(MAIN.cx - MAIN.w / 2 + 0.22, 2.6 + (i % 2) * 1.7, -28 + Math.floor(i / 2) * 6);
-      art.rotation.y = Math.PI / 2;                        // 面朝东（室内）
+      art.position.set((i-1.5)*1.83, 1.28, -41.56);
+      art.rotation.y = 0;
       buildGroup.add(art);
     }
     // 东墙：好人好事榜
@@ -617,11 +619,11 @@ schoolDesks.finish()
     ['帮助同学捡橡皮 +1', '扶摔倒的小朋友 +1', '给花坛浇水 +1'].forEach((s, i) => {
       x3.fillText('⭐ ' + s, 128, 68 + i * 30);
     });
-    const tex2 = new THREE.CanvasTexture(cv2);
+    const tex2 = new THREE.CanvasTexture(cv2);tex2.colorSpace=THREE.SRGBColorSpace;
     const board3 = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.2),
       new THREE.MeshStandardMaterial({ map: tex2, roughness: 0.85 }));
-    board3.position.set(MAIN.cx + MAIN.w / 2 - 0.22, 3.0, -27);
-    board3.rotation.y = -Math.PI / 2;                       // 面朝西（室内）
+    board3.position.set(-7.68, 4.21, MAIN.cz - MAIN.d / 2 + 0.635);
+
     buildGroup.add(board3);
   }
 
@@ -1812,6 +1814,7 @@ const lampHeads = [];
   const postGeo = new THREE.CylinderGeometry(0.12, 0.16, 5, 8);
   const headGeo = new THREE.CylinderGeometry(.34,.225,.68,8);
   for(const [x,z] of lampSpots){
+    fixture(x,5,z,.084,10)
     trim(x,5.39,z,.86,.12,.86)
     trim(x,4.64,z,.55,.14,.55)
     trim(x,.42,z,.48,.84,.48)

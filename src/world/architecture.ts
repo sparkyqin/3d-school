@@ -1,3 +1,6 @@
+import { classroomDetails } from './studio';
+import { roomWindows, type Bay } from './windows';
+import { classroomLight, dusk, windowSpill, fixture, lightPools } from './daylight';
 import { storefront, windowDetail, serviceLane } from './streetlife';
 import { mainHall, portico, plaster } from './facades';
 import { blocks, bushes, pots, hedge, contacts, type Patch } from './landscape';
@@ -25,7 +28,11 @@ const iron = 0x26363e,
 const goods = [0xa7573a, 0xe8b751, 0x608082, 0xe1c6a0, 0x284359, 0x8d3831, 0x637444];
 const foliage = new T.IcosahedronGeometry(1, 1);
 const cube = new T.BoxGeometry(),
-  mat = plaster();
+  mat = plaster(),
+  classMat = classroomLight(plaster()),
+  shopMat = plaster();
+shopMat.emissive.set(0xffbc75);
+shopMat.emissiveIntensity = 0;
 const glazing = new T.MeshStandardMaterial({
   color: 0x8bb3c2,
   roughness: 0.18,
@@ -50,12 +57,13 @@ function instances(
     m.setMatrixAt(i, transform.makeScale(w, h, d).setPosition(x, y, z));
     m.setColorAt(i, new T.Color(col));
   });
-  m.castShadow = m.receiveShadow = material === mat;
+  m.castShadow = m.receiveShadow = material === mat || material === classMat || material === shopMat;
   root.add(m);
   if (parts.length > 95) blocks(root, m);
 }
 export class Kit {
   group = new T.Group();
+  finishType: 'regular' | 'school' | 'shop' = 'regular';
   leaves: Box[] = [];
   bushes: number[][] = [];
   planters: number[][] = [];
@@ -63,6 +71,7 @@ export class Kit {
   ground?: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>;
   footprints: Footprint[] = [];
   solid: Box[] = [];
+  bays: Bay[] = [];
   glass: Box[] = [];
   lit: Box[] = [];
   constructor(
@@ -86,11 +95,16 @@ export class Kit {
   }
   finish() {
     if (this.ground) bakeFloor(this.ground, this.footprints);
+    roomWindows(this.group, this.bays);
     pots(this.group, this.planters);
     bushes(this.group, this.bushes);
     contacts(this.group, this.patches);
     instances(this.group, this.leaves, mat, foliage);
-    instances(this.group, this.solid);
+    instances(
+      this.group,
+      this.solid,
+      this.finishType === 'school' ? classMat : this.finishType === 'shop' ? shopMat : mat,
+    );
     instances(this.group, this.glass, glazing);
     instances(this.group, this.lit, lamp);
   }
@@ -121,10 +135,7 @@ export class Kit {
     const tex = new T.CanvasTexture(cv);
     tex.colorSpace = T.SRGBColorSpace;
     tex.anisotropy = 4;
-    const m = new T.Mesh(
-      new T.PlaneGeometry(w, h),
-      new T.MeshBasicMaterial({ map: tex, toneMapped: false }),
-    );
+    const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex, toneMapped: false }));
     m.position.set(x, y, z);
     this.group.add(m);
     this.box(x, y, z - 0.09, w + 0.1, h + 0.1, 0.15, iron);
@@ -288,12 +299,10 @@ export const visits: Record<string, [string, number, number, number, number?]> =
   coffee: ['咖啡馆内', 16.85, 136, Math.PI + 0.64],
   lobby: ['南街公寓', 0, 129, Math.PI],
 };
-export const spaces: { x: number; z: number; hw: number; hd: number; top: number; bedroom?: T.Group }[] =
-  [];
+export const spaces: { x: number; z: number; hw: number; hd: number; top: number; bedroom?: T.Group }[] = [];
 export function architecture(scene: T.Scene, towers: any[]) {
   let updateClock: (hour: number) => void;
-  const doors: { x: number; z: number; angle: number; half: number; panels: T.Group[]; open: number }[] =
-    [];
+  const doors: { x: number; z: number; angle: number; half: number; panels: T.Group[]; open: number }[] = [];
   const zones: { group: T.Group; range: number }[] = [];
   const tile = masonry(),
     brick = masonryMaterial();
@@ -362,8 +371,9 @@ export function architecture(scene: T.Scene, towers: any[]) {
       wood ? oakMaterial(w, d) : new T.MeshStandardMaterial({ map: tex, color: 0xe6e5dc, roughness: 0.68 }),
     );
     if (d > 7) k.ground = plane;
-    if (w === 14.6 || w === MAIN.w) {
-      windowLight(plane, w === MAIN.w);
+    if (w === MAIN.w) classroomLight(plane.material);
+    if (w === 14.6) {
+      windowLight(plane);
       daylit.push(plane.material);
     }
     plane.position.y = y;
@@ -373,10 +383,8 @@ export function architecture(scene: T.Scene, towers: any[]) {
   }
   function ceiling(k: Kit, w: number, d: number, h: number) {
     k.box(0, h, 0, w - 0.48, 0.12, d - 0.48, ivory);
-    for (let x = -w / 2 + 1; x < w / 2 - 0.5; x += 2)
-      k.box(x, h - 0.075, 0, 0.035, 0.035, d - 0.7, 0x9c9f98);
-    for (let z = -d / 2 + 1; z < d / 2 - 0.5; z += 2)
-      k.box(0, h - 0.075, z, w - 0.7, 0.035, 0.035, 0x9c9f98);
+    for (let x = -w / 2 + 1; x < w / 2 - 0.5; x += 2) k.box(x, h - 0.075, 0, 0.035, 0.035, d - 0.7, 0x9c9f98);
+    for (let z = -d / 2 + 1; z < d / 2 - 0.5; z += 2) k.box(0, h - 0.075, z, w - 0.7, 0.035, 0.035, 0x9c9f98);
     const n = Math.max(2, Math.round(w / 6));
     for (let j = 0; j < n; j++)
       for (let z = -d / 2 + 3; z < d / 2 - 1; z += 5) {
@@ -431,7 +439,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
         for (let j = 0; j < Math.floor(d / 5); j++) {
           const zz = d * ((j + 0.5) / Math.floor(d / 5) - 0.5);
           k.box((side * w) / 2, y, zz, 0.22, 3, 3.4, iron);
-          k.box(side * (w / 2 + 0.12), y, zz, 0.08, 2.76, 3.18, j % 2 ? 0x49616a : 0x66818b);
+          k.bays.push([side * (w / 2 + 0.125), y, zz, 3.18, 2.76, (side * Math.PI) / 2]);
           k.box(side * (w / 2 + 0.18), y, zz, 0.12, 2.79, 0.11, ivory);
           k.box(side * (w / 2 + 0.19), y + 0.7, zz, 0.13, 0.09, 3.25, ivory);
           k.box(side * (w / 2 + 0.21), y - 1.52, zz, 0.61, 0.18, 3.7, stone);
@@ -440,7 +448,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
         for (let j = 0; j < Math.floor(w / 5); j++) {
           const xx = w * ((j + 0.5) / Math.floor(w / 5) - 0.5);
           k.box(xx, y, side * z, 3.46, 3, 0.22, iron);
-          k.box(xx, y, side * (z + 0.12), 3.24, 2.78, 0.08, j % 2 ? 0x4c6269 : 0x677e86);
+          k.bays.push([xx, y, side * (z + 0.125), 3.24, 2.78, side < 0 ? Math.PI : 0]);
           k.box(xx, y, side * (z + 0.18), 0.12, 2.78, 0.12, ivory);
           k.box(xx, y + 0.7, side * (z + 0.19), 3.25, 0.09, 0.13, ivory);
           k.box(xx, y - 1.52, side * (z + 0.21), 3.74, 0.18, 0.61, stone);
@@ -449,6 +457,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
     }
     k.finish();
     const r = new Kit(scene, cx, cz);
+    if (b === MAIN) r.finishType = 'school';
     ceiling(r, w, d, h);
     if (b !== GYM) floor(r, w, d, 0.062, b === LIB || b === DORM);
     for (const side of [-1, 1]) {
@@ -462,8 +471,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
           const zz = -10 + j * 4;
           for (let n = 0; n < 5 + ((j * 5) % 4); n++)
             r.box(side * 18.56, 5.24 - 0.122 * n, zz, 0.234, 0.074, 3.51, 0xe0d6be);
-          for (const off of [-1.46, 1.46])
-            r.box(side * 18.46, 4.63, zz + off, 0.043, 1.68, 0.026, 0x716254);
+          for (const off of [-1.46, 1.46]) r.box(side * 18.46, 4.63, zz + off, 0.043, 1.68, 0.026, 0x716254);
           r.box(side * 18.46, 1.91, zz, 0.54, 0.11, 3.97, 0xa8896a);
         }
         for (let j = 0; j < 4; j++) {
@@ -511,6 +519,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
           c.stroke();
         }
       });
+      classroomDetails(r);
       const { proxy, points } = fit(r, 'classroom');
       for (const [x, z] of [
         [0, 7],
@@ -652,6 +661,10 @@ export function architecture(scene: T.Scene, towers: any[]) {
       [3, 0, 1, 4, 3, 2][i],
     ]) as [number, number, number, string, string, string, number][]),
   ];
+  const spill = windowSpill(
+    scene,
+    storefronts.map(([x, z, a]) => [x, z, a]),
+  );
   function upper(
     k: Kit,
     w: number,
@@ -690,7 +703,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
         for (let i = -1; i <= 1; i++) {
           const x = i * w * 0.31;
           k.box(x, y + 2.94, d / 2 - 0.02, 3.65, 3.13, 0.34, iron);
-          k.box(x, y + 2.96, d / 2 + 0.16, 3.41, 2.87, 0.07, (i + n + index) % 3 ? 0x46606a : 0x7d918f);
+          k.bays.push([x, y + 2.96, d / 2 + 0.16, 3.41, 2.87, 0]);
           k.box(x, y + 2.93, d / 2 + 0.23, 0.1, 2.94, 0.12, stone);
           k.box(x, y + 3.75, d / 2 + 0.23, 3.52, 0.09, 0.11, stone);
           k.box(x, y + 1.34, d / 2 + 0.2, 3.98, 0.18, 0.56, stone);
@@ -738,6 +751,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
     upper(k, w, d, 6, 2 + (idx % 3), 5.3, idx, false);
     zone(k, 153);
     const r = new Kit(scene, x, z, a);
+    r.finishType = 'shop';
     floor(r, w, d, 0.051, kind !== 1);
     ceiling(r, w, d, 5.86);
     if (name === '梧桐咖啡') bistroInterior(r);
@@ -865,6 +879,13 @@ export function architecture(scene: T.Scene, towers: any[]) {
       k.box(j, 3.9, 2, 0.14, 7.7, 0.14, iron);
       k.box(j, 7.8, 2.9, 0.48, 0.17, 2.43, iron);
       k.light(j, 7.68, 3.47, 0.35, 1.19);
+      fixture(
+        x + j * Math.cos(angle) + 3.47 * Math.sin(angle),
+        7.68,
+        z + 3.47 * Math.cos(angle) - j * Math.sin(angle),
+        0.169,
+        12,
+      );
       k.box(j + 3, 0.48, 1.8, 3.6, 0.89, 1.36, stone);
       for (const s of [-1, 1]) {
         k.box(j + 3, 0.95, 1.8 + s * 0.64, 3.7, 0.114, 0.135, 0x857668);
@@ -900,11 +921,17 @@ export function architecture(scene: T.Scene, towers: any[]) {
     k.sign(0, 4.76, 1.95, 9.4, 0.86, '梧桐路   ·   学校', 'WUTONG ROAD    /    SCHOOL', '#174240');
     k.finish();
   }
+  for (const z of [137.6, 143.6, 149.6]) fixture(25.5, 5.47, z, 0.102, 6.5);
+  const pools = lightPools(scene);
   const fill = new T.PointLight(0xffe4c1, 0, 12, 2);
   scene.add(fill);
   const local = new T.Vector3();
   return (dt: number, people: T.Object3D[], daylight = 1, hour = 8) => {
     updateClock(hour);
+    spill();
+    pools();
+    lamp.color.setRGB(1.53 + dusk.value * 1.22, 1.32 + dusk.value * 0.67, 1.05 + dusk.value * 0.28);
+    shopMat.emissiveIntensity = 0.086 * dusk.value;
     for (const m of daylit) m.lightMapIntensity = daylight * 1.75;
     const p = people[0].position;
     const room = spaces.find(
@@ -930,8 +957,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
     }
     fill.intensity += (strength - fill.intensity) * (1 - Math.exp(-6 * dt));
     alley.group.visible = p.z > 132 && p.z < 207;
-    for (const zone of zones)
-      zone.group.visible = zone.group.position.distanceToSquared(p) < zone.range ** 2;
+    for (const zone of zones) zone.group.visible = zone.group.position.distanceToSquared(p) < zone.range ** 2;
     for (const door of doors) {
       const near = people.some((actor) => {
         if ((actor !== people[0] && !actor.visible) || actor.position.y > 3.9) return false;

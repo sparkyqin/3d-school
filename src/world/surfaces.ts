@@ -118,39 +118,79 @@ export function elevation() {
   return finish(c, 7);
 }
 
-// A spray of individually shaded leaves with visible twigs and gaps between them.
+// Forked sprays have an anchored stem, an asymmetric outline and lobed leaves.
+// A fixed seed keeps branch silhouettes stable when switching quality or revisiting.
 export function spray() {
-  const c = surface(256);
-  function twig(x: number, y: number, a: number, len: number, depth: number) {
-    const u = x + Math.cos(a) * len,
-      v = y + Math.sin(a) * len;
-    c.strokeStyle = '#67533b';
-    c.lineWidth = depth * 0.94 + 0.55;
+  const c = surface(512);
+  let seed = 54;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const outline = new Path2D(
+    'M0 4 L-10 6 -8 1 -16 -6 -9 -7 -10 -15 -4 -11 0 -24 5 -10 10 -14 9 -6 15 -5 8 1 10 6 Z',
+  );
+  function twig(x: number, y: number, a: number, len: number, d: number) {
+    const u = x + Math.sin(a) * len,
+      v = y - Math.cos(a) * len;
+    c.strokeStyle = d > 1 ? '#74563a' : '#a88d62';
+    c.lineWidth = 1 + d * 1.28;
     c.beginPath();
     c.moveTo(x, y);
-    c.lineTo(u, v);
+    c.quadraticCurveTo(x + (u - x) * 0.32, y + (v - y) * 0.61, u, v);
     c.stroke();
-    if (depth > 0) {
-      for (let k = -1; k <= 1; k++)
-        twig(u, v, a + k * 0.73 + Math.random() * 0.44 - 0.22, len * 0.68, depth - 1);
-    } else
-      for (let i = 0; i < 11; i++) {
-        c.save();
-        c.translate(u + Math.random() * 34 - 17, v + Math.random() * 32 - 16);
-        c.rotate(Math.random() * 6.28);
-        c.fillStyle = 'hsl(48 22% ' + (46 + Math.random() * 52) + '%)';
-        c.beginPath();
-        c.moveTo(-7, 0);
-        c.quadraticCurveTo(1, -8, 9, 0);
-        c.quadraticCurveTo(2, 6, -7, 0);
-        c.fill();
-        c.restore();
-      }
+    if (d) {
+      for (let t = -1; t <= 1; t++)
+        twig(
+          u,
+          v,
+          a * 0.84 + t * (0.58 + rnd() * 0.49) + rnd() * 0.57 - 0.28,
+          len * (0.54 + rnd() * 0.21),
+          d - 1,
+        );
+      return;
+    }
+    const shade = 49 + rnd() * 38;
+    for (let j = 0; j < 6; j++) {
+      c.save();
+      c.translate(u + (rnd() - 0.5) * 67, v + (rnd() - 0.5) * 72);
+      c.rotate(a + (rnd() - 0.5) * 4.7);
+      const size = 0.47 + rnd() * 0.71;
+      c.scale(size * (0.48 + rnd() * 0.63), size);
+      c.fillStyle = 'hsl(' + (32 + rnd() * 20) + ' 20% ' + (shade + rnd() * 18) + '%)';
+      c.fill(outline);
+      c.fillStyle = '#60472140';
+      c.fill(new Path2D('M0 4 L-10 6 -8 1 -16 -6 -9 -7 -10 -15 -4 -11 0 -24 Z'));
+      c.strokeStyle = '#fff1b987';
+      c.lineWidth = 0.86;
+      c.beginPath();
+      c.moveTo(0, 7);
+      c.lineTo(0, -16);
+      c.stroke();
+      c.restore();
+    }
   }
-  for (let i = 0; i < 6; i++) twig(128, 128, i * 1.047, 37, 3);
+  for (const [x, y, a, len] of [
+    [248, 484, -0.82, 103],
+    [248, 484, 0.84, 94],
+    [248, 484, 0.06, 150],
+    [248, 408, -0.42, 119],
+  ])
+    twig(x, y, a, len, 3);
   const map = finish(c);
+  map.wrapS = map.wrapT = T.ClampToEdgeWrapping;
   map.anisotropy = 1;
   return map;
+}
+
+export function sprayShape() {
+  // Curve both axes so even an edge-on branch has volume.
+  const g = new T.PlaneGeometry(1, 1, 2, 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i);
+    p.setZ(i, 0.44 * x * x + 0.33 * y * y + 0.22 * x * y - 0.068);
+  }
+  g.computeVertexNormals();
+  return g;
 }
 export function shade() {
   const c = surface();

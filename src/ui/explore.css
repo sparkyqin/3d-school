@@ -103,7 +103,7 @@
     font-size: 12px;
   }
 }
-#places #quality {
-  margin: 0 0 12px;
+#places :is(#quality,#lighting) {
+  margin: 0 6px 12px 0;
   color: #ffdc84;
 }

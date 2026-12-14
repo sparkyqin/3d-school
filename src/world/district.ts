@@ -155,6 +155,12 @@ function school(scene: T.Scene) {
       if (close) cell.update(p);
     });
   }
+  // Sloped stringers carry the treads; the handrails follow the exact rise/run.
+  const beams = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshStandardMaterial({ roughness: 0.56 }), 20);
+  const beam = new T.Object3D();
+  let part = 0;
+  shell.group.add(beams);
+  beams.castShadow = beams.receiveShadow = true;
   // Alternating east flights; landings are clear across both lanes.
   for (let n = 0; n <= 5; n++) {
     const end = n % 2 ? -10 : 10,
@@ -167,6 +173,16 @@ function school(scene: T.Scene) {
     sign.finish();
     if (n === 5) break;
     const x = n % 2 ? 25.7 : 21.3;
+    for (const side of [-1, 1]) {
+      for (const rail of [false, true]) {
+        beam.position.set(x + side * (rail ? 2.11 : 1.92), y + 3.5 + (rail ? 2.16 : -0.31), 0);
+        beam.rotation.x = (n % 2 ? -1 : 1) * Math.atan2(7, 16);
+        beam.scale.set(rail ? 0.154 : 0.34, rail ? 0.128 : 0.52, Math.hypot(7, 16) + 0.31);
+        beam.updateMatrix();
+        beams.setMatrixAt(part, beam.matrix);
+        beams.setColorAt(part++, new T.Color(rail ? wood : dark));
+      }
+    }
     for (let j = 0; j < 22; j++) {
       const z = (n % 2 ? 1 : -1) * (-8 + ((j + 0.5) * 16) / 22),
         h = y + ((j + 1) * 7) / 22;
@@ -174,7 +190,6 @@ function school(scene: T.Scene) {
       shell.box(x, h, z, 4.36, 0.032, 0.112, 0xe5c071);
       for (const side of [-1, 1]) {
         shell.box(x + side * 2.11, h + 1, z, 0.062, 2, 0.07, dark);
-        shell.box(x + side * 2.11, h + 2, z, 0.115, 0.12, 0.79, wood);
       }
     }
   }
@@ -187,7 +202,31 @@ function school(scene: T.Scene) {
     shell.box(27.94, y + 2.2, 0, 0.19, 0.14, 24, dark);
   }
   shell.pane(27.97, 20, 0, 0.1, 40, 23.6);
+  // Continue the outside paving into the stairwell. The landing slab used to sit below the lawn.
+  const tiles = masonry();
+  tiles.repeat.set(1.52, 4.37);
+  const apron = new T.Mesh(
+    new T.PlaneGeometry(8.87, 25.98),
+    new T.MeshStandardMaterial({ map: tiles, roughness: 0.81 }),
+  );
+  apron.rotation.x = -Math.PI / 2;
+  apron.position.set(23.48, 0.069, 1);
+  apron.receiveShadow = true;
+  shell.group.add(apron);
+  shell.patches.push([21.2, 0.079, 8.2, 8.1, 4.48], [23.5, 0.077, 11.9, 11, 6.35]);
+  for (const s of [-1, 1]) {
+    const x = 23.47 + s * 4.36;
+    shell.box(x, 2.91, 12.18, 0.39, 5.82, 0.59, dark);
+    shell.box(x, 0.57, 12.18, 0.55, 1.14, 0.71, cream);
+    shell.box(x, 3.11, 12.51, 0.28, 1.09, 0.16, dark);
+    shell.lit.push([x, 3.11, 12.61, 0.17, 0.88, 0.06, 0xffdc93]);
+    shell.box(23.4 + s * 1.53, 5.76, 11.68, 0.063, 0.39, 0.075, dark);
+    shell.light(23.4 + s * 2.79, 5.73, 12.46, 0.21, 2.16);
+  }
+  for (let i = -9; i <= 9; i++) shell.box(23.45 + i * 0.45, 5.76, 12.6, 0.26, 0.119, 2.56, wood);
   shell.box(23.45, 5.92, 12.6, 9.4, 0.26, 2.8, green);
+  shell.box(23.45, 5.92, 14.05, 9.44, 0.35, 0.12, dark);
+  shell.box(23.45, 5.88, 14.13, 9.4, 0.046, 0.065, amber);
   shell.box(23.45, 39.8, 0, 9.4, 0.42, 24.4, cream);
   shell.finish();
   addCollider(19, 28, -42, -38);
@@ -457,8 +496,7 @@ function streets(scene: T.Scene) {
     [24.9, 170],
     [0, 119],
   ]) {
-    if (z === 170)
-      for (let i = 0; i < 12; i++) k.box(x, 0.107, z - 8.25 + i * 1.5, 5.4, 0.016, 0.77, white);
+    if (z === 170) for (let i = 0; i < 12; i++) k.box(x, 0.107, z - 8.25 + i * 1.5, 5.4, 0.016, 0.77, white);
     for (const side of [-1, 1]) {
       const u = x + side * 3.84,
         v = z + side * 9.11;

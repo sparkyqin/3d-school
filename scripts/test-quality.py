@@ -32,5 +32,23 @@ with sync_playwright() as pw:
         }""")
         print(result)
         assert result == [level,far,0,level!="low"], result
+    # Cycle every lighting preview. The radio story clock must remain unchanged.
+    times = page.evaluate("""() => {
+        const g=__game, start=g.dayTime, startPeriod=g.period
+        const snapshots=[]
+        for(let i=0;i<5;i++){
+            document.querySelector('#districts').click()
+            document.querySelector('#lighting').click()
+            document.querySelector('#places').close()
+            nextFrame()
+            snapshots.push([document.querySelector('#lighting').textContent,g.skyColor,
+                g.dayTime===start && g.period===startPeriod,g.renderer.getContext().getError()])
+        }
+        return snapshots
+    }""")
+    print(times)
+    assert all(label in result[0] and result[2] and not result[3]
+               for label,result in zip(["清晨","午后","日落","夜晚","自动"],times)),times
+    assert len({r[1] for r in times[:4]})==4,times
     assert not errors,errors
     browser.close()

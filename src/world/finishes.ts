@@ -1,3 +1,4 @@
+import { classroomLight } from './daylight';
 import * as T from 'three';
 import city from '../assets/city.hdr?url';
 import bistro from '../assets/bistro.glb?url';
@@ -41,8 +42,37 @@ export function loadLightProbe(renderer: T.WebGLRenderer) {
     })
     .catch((e) => console.warn('Using direct lighting only', e));
 }
+// A second, non-brick-sized field masks damp at the wall foot and narrow rain tracks.
+// Its projection stays in world space, including on merged piers.
+const deposits = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d')!;
+  let seed = 816;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 1350; i++) {
+    const x = rand() * 512,
+      y = rand() * 512;
+    const sx = i % 4 === 0 ? 1 + rand() * 5 : 3 + rand() * 32,
+      sy = 5 + rand() * 106;
+    g.save();
+    g.translate(x, y);
+    g.scale(sx, sy);
+    const grad = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    grad.addColorStop(0, i % 4 === 0 ? '#00000064' : '#0000001e');
+    grad.addColorStop(1, '#00000000');
+    g.fillStyle = grad;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
+  }
+  const map = new T.CanvasTexture(c);
+  map.wrapS = map.wrapT = T.MirroredRepeatWrapping;
+  return map;
+})();
 export function masonryMaterial() {
-  return reflect(
+  const mat = reflect(
     new T.MeshStandardMaterial({
       map: surface('brick', 1, 1, true),
       normalMap: surface('brick-n', 1, 1),
@@ -51,6 +81,32 @@ export function masonryMaterial() {
       side: T.DoubleSide,
     }),
   );
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.deposits = { value: deposits };
+    s.vertexShader =
+      'varying vec3 facadePos;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      #include <begin_vertex>
+      vec4 point=vec4(position,1.);
+      #ifdef USE_INSTANCING
+        point=instanceMatrix*point;
+      #endif
+      facadePos=(modelMatrix*point).xyz;`,
+      );
+    s.fragmentShader =
+      'uniform sampler2D deposits; varying vec3 facadePos;\n' +
+      s.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+      #include <color_fragment>
+      float wash=texture2D(deposits,vec2(facadePos.x+facadePos.z,facadePos.y)/8.9).r;
+      float damp=1.-smoothstep(.18,1.93,facadePos.y+wash*.76);
+      diffuseColor.rgb*=mix(.61,1.14,wash)*mix(vec3(1.),vec3(.46,.54,.53),damp);`,
+      );
+  };
+  return mat;
 }
 export function oakMaterial(w: number, d: number) {
   const x = w / 10,
@@ -113,12 +169,7 @@ function load(url: string) {
   }
   return loaded.get(url)!;
 }
-export function furniture(
-  parent: T.Group,
-  fallback: T.Group,
-  type: keyof typeof models,
-  points: number[][],
-) {
+export function furniture(parent: T.Group, fallback: T.Group, type: keyof typeof models, points: number[][]) {
   let requested = false;
   const fine = new T.Group();
   fine.name = type + '-detail';
@@ -131,7 +182,13 @@ export function furniture(
         .then((source) => {
           source.traverse((node) => {
             if (!(node instanceof T.Mesh)) return;
-            const batch = new T.InstancedMesh(node.geometry, node.material, points.length);
+            const material =
+              type === 'classroom' &&
+              parent.position.y === 0 &&
+              node.material instanceof T.MeshStandardMaterial
+                ? classroomLight(node.material.clone())
+                : node.material;
+            const batch = new T.InstancedMesh(node.geometry, material, points.length);
             const transform = new T.Matrix4();
             points.forEach(([x, z], i) =>
               batch.setMatrixAt(i, transform.makeTranslation(x, 0.065, z).multiply(node.matrixWorld)),
@@ -147,12 +204,12 @@ export function furniture(
   };
 }
 
-// Soft daylight footprint at street-facing glazing and classroom side lights.
+// Soft daylight footprint for the shopfront glazing.
 // Baked once per layout, independent of the repeating albedo coordinates.
 const daylightMaps = new Map<string, T.CanvasTexture>();
-export function windowLight(mesh: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>, sideWindows: boolean) {
+export function windowLight(mesh: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial>) {
   const { width: w, height: h } = mesh.geometry.parameters;
-  const key = [w, h, sideWindows].join('/');
+  const key = [w, h].join('/');
   if (!daylightMaps.has(key)) {
     const c = document.createElement('canvas');
     c.width = 512;
@@ -178,14 +235,8 @@ export function windowLight(mesh: T.Mesh<T.PlaneGeometry, T.MeshStandardMaterial
     ctx.save();
     ctx.translate(w, h);
     ctx.rotate(Math.PI);
-    light(w, sideWindows ? 16 : 6, 5.8);
+    light(w, 6, 5.8);
     ctx.restore();
-    if (sideWindows) {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.translate(0, h);
-      ctx.rotate(-Math.PI / 2);
-      light(h, 6, 8);
-    }
     const map = new T.CanvasTexture(c);
     map.channel = 1;
     daylightMaps.set(key, map);

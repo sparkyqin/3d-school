@@ -1,5 +1,5 @@
 import { branches, blocks } from './landscape';
-import { spray, shade } from './surfaces';
+import { spray, sprayShape, shade } from './surfaces';
 import { treeBounds } from '../ui/camera';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -58,10 +58,7 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
   // School radio festival. Each row shares the same cloth and cable geometry.
   const rows = [5, 40, 84];
   const cloth = new T.BufferGeometry();
-  cloth.setAttribute(
-    'position',
-    new T.Float32BufferAttribute([-0.39, 0, 0, 0, -0.84, 0.11, 0.39, 0, 0], 3),
-  );
+  cloth.setAttribute('position', new T.Float32BufferAttribute([-0.39, 0, 0, 0, -0.84, 0.11, 0.39, 0, 0], 3));
   cloth.computeVertexNormals();
   const flags = batch(cloth, rows.length * 13, (i) => {
     const x = (i % 13) - 6;
@@ -86,24 +83,29 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
   // Foliage clusters in three dimensions; transparent gaps allow sun and sky through.
   const leaves = spray(),
     colours = [0xd3ae40, 0xe2923f, 0x8e9a46, 0xbdb646, 0xbb5e2d, 0xe7ba53];
-  const crown = batch(new T.PlaneGeometry(), trees.length * 54, (i) => {
-    const k = Math.floor(i / 54),
+  const sprayGeo = sprayShape();
+  const crown = batch(sprayGeo, trees.length * 58, (i) => {
+    const k = Math.floor(i / 58),
       [x, z, h] = trees[k],
-      a = i * 2.4,
-      r = Math.sqrt(rand()) * 4.7;
-    const y = rand() * 4.6 + 1.7 - 0.53 * r;
-    tmp.position.set(x + r * Math.sin(a), h + y, z + r * Math.cos(a));
-    tmp.rotation.set((rand() - 0.5) * 2.6, a, rand() * 3.14, 'YXZ');
-    tmp.scale.setScalar(2.3 + rand() * 1.7);
+      j = i % 58;
+    // Follow the eight trunk forks, with a few vertical shoots at the top.
+    const fork = j % 8,
+      tip = j >= 48;
+    const a = (fork + k) * 2.4 + (rand() - 0.5) * 0.95;
+    const r = tip ? rand() * 2 : 2.35 + rand() * 2.1;
+    const y = (tip ? 11.86 : 8.32 + fork * 0.47) + rand() * 1.92 - 1.07;
+    tmp.position.set(x + r * Math.sin(a), (h * y) / 8, z + r * Math.cos(a));
+    tmp.rotation.set(0.25 + rand() * 1.26, a, (rand() - 0.5) * 1.93, 'YXZ');
+    tmp.scale.set(2.7 + rand() * 1.8, 2.76 + rand() * 1.63, 2.97);
     const colour = new T.Color(colours[(k * 7 + Math.floor(rand() * 2)) % colours.length]);
-    return colour.multiplyScalar(0.65 + 0.29 * y + 0.46 * rand()).getHex();
+    return colour.multiplyScalar(0.49 + 0.13 * (y - 6) + 0.53 * rand()).getHex();
   });
   crown.material.map = leaves;
-  crown.material.alphaTest = 0.36;
+  crown.material.alphaTest = 0.31;
   crown.material.side = T.DoubleSide;
   crown.material.roughness = 1;
   blocks(scene, crown);
-  crown.material.emissive.set(0x382910);
+  crown.material.emissive.set(0x493312);
   crown.material.emissiveIntensity = 0.48;
   const wind = { value: 0 };
   crown.material.onBeforeCompile = (shader) => {
@@ -118,12 +120,12 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     transformed.y+=.013*cos(wind*2.7+instanceMatrix[3].x+position.x*2.);`,
       );
   };
-  const shrubs = batch(new T.PlaneGeometry(), trees.length * 12, (i) => {
+  const shrubs = batch(sprayGeo, trees.length * 12, (i) => {
     const [x, z] = trees[Math.floor(i / 12)],
       a = i * 2.4;
     tmp.position.set(x + Math.sin(a) * 0.91, 0.54, z + Math.cos(a) * 1.09);
-    tmp.rotation.set(-0.55, a, rand() * 2);
-    tmp.scale.setScalar(1.27 + rand() * 0.7);
+    tmp.rotation.set(0.74, a, (rand() - 0.5) * 0.7, 'YXZ');
+    tmp.scale.setScalar(1.46 + rand() * 0.42);
     return [0x5d742f, 0x7b8b42, 0x4d642d][i % 3];
   });
   shrubs.material.emissive.set(0x0e1606);
@@ -131,18 +133,64 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
   shrubs.material.alphaTest = 0.39;
   shrubs.material.side = T.DoubleSide;
   blocks(scene, shrubs);
-  batch(new T.CylinderGeometry(1.88, 1.9, 0.22, 24), trees.length, (i) => {
+  const curb = new T.LatheGeometry(
+    [
+      [1.7, 0.17],
+      [1.7, 0.27],
+      [1.73, 0.31],
+      [1.88, 0.31],
+      [1.91, 0.275],
+      [1.91, 0],
+    ].map(([x, y]) => new T.Vector2(x, y)),
+    24,
+  );
+  const rims = batch(curb, trees.length, (i) => {
+    const [x, z] = trees[i];
+    tmp.position.set(x, 0, z);
+    return i % 2 ? 0x948676 : 0x80796e;
+  });
+  rims.material.side = T.DoubleSide;
+  blocks(scene, rims);
+  batch(new T.CylinderGeometry(1.78, 1.8, 0.22, 20), trees.length, (i) => {
     const [x, z] = trees[i];
     tmp.position.set(x, 0.13, z);
-    return 0x635a45;
+    return 0x463728;
   });
-  batch(new T.CircleGeometry(1, 5), 1800, (i) => {
-    const [x, z] = trees[i % trees.length];
-    tmp.position.set(x + rand() * 14 - 7, 0.062 + rand() * 0.013, z + rand() * 14 - 7);
-    tmp.rotation.set(-Math.PI / 2, 0, rand() * 6);
-    tmp.scale.set(0.06 + rand() * 0.13, 0.065, 1);
-    return [0xffbd39, 0xd75823, 0xf58f31][i % 3];
-  }).castShadow = false;
+  const fallen = batch(
+    new T.ShapeGeometry(
+      new T.Shape(
+        [
+          [0, -0.7],
+          [-0.85, -0.44],
+          [-0.49, -0.13],
+          [-0.97, 0.4],
+          [-0.34, 0.33],
+          [0, 1],
+          [0.26, 0.28],
+          [0.92, 0.39],
+          [0.45, -0.17],
+          [0.74, -0.44],
+        ].map(([x, y]) => new T.Vector2(x, y)),
+      ),
+    ),
+    1560,
+    (i) => {
+      const [x, z] = trees[i % trees.length];
+      const street = z > 110 || x < -94,
+        sz = street ? 2.55 : 7.8;
+      tmp.position.set(
+        x + (rand() * 2 - 1) * sz,
+        (street ? 0.158 : 0.062) + rand() * 0.013,
+        z + (rand() * 2 - 1) * sz,
+      );
+
+      tmp.rotation.set(-Math.PI / 2, 0, rand() * 6);
+      tmp.scale.set(0.106 + rand() * 0.14, 0.16 + rand() * 0.128, 1);
+      return [0xffbd39, 0xd75823, 0xf58f31][i % 3];
+    },
+  );
+  fallen.castShadow = false;
+  blocks(scene, fallen);
   // Tile joints, granite edging and inset brass guide strips
   batch(new T.BoxGeometry(), 250, (i) => {
     tmp.position.set(i % 2 ? 4.88 : -4.88, 0.066, 107 - Math.floor(i / 2));
@@ -177,7 +225,7 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     trees.length,
   );
   trees.forEach(([x, z], i) => {
-    tmp.position.set(x + 3.2, Math.abs(z) > 110 || x < -95 ? 0.151 : 0.079, z + 4.6);
+    tmp.position.set(x - 6.6, Math.abs(z) > 110 || x < -95 ? 0.151 : 0.079, z + 2.6);
     tmp.scale.setScalar(0.92 + rand() * 0.27);
     tmp.rotation.set(-Math.PI / 2, 0, rand() * 3);
     tmp.updateMatrix();
@@ -280,10 +328,10 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     sky.scale.setScalar(Math.min(1, (cam as T.PerspectiveCamera).far / 800));
     if (golden) {
       scene.fog.color.set(0xe3d5c0);
-      sun.position.copy(hero.position).add(new T.Vector3(-80, 85, -126));
-      sun.intensity = 2.65;
+      sun.position.set(148, 73, -58).add(sun.target.position);
+      sun.intensity = 3.08;
       sun.color.set(0xffdfb3);
-      hemi.intensity = 1.59;
+      hemi.intensity = 1.44;
     } else {
       hemi.intensity *= 2;
       sun.intensity *= 2;

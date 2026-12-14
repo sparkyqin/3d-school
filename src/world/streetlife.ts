@@ -1,3 +1,4 @@
+import { fixture } from './daylight';
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Kit } from './architecture';
@@ -80,10 +81,7 @@ function awning() {
     a.setXYZ(
       i,
       x,
-      4.57 -
-        0.62 * t -
-        0.09 * Math.sin(t * Math.PI) -
-        (row === 9 ? 0.38 - 0.11 * hem : row === 8 ? 0.12 : 0),
+      4.57 - 0.62 * t - 0.09 * Math.sin(t * Math.PI) - (row === 9 ? 0.38 - 0.11 * hem : row === 8 ? 0.12 : 0),
       8.33 + t * 1.98 + 0.024 * Math.sin(t * Math.PI) * hem,
     );
   }
@@ -236,8 +234,7 @@ export function windowDetail(k: Kit, x: number, y: number, z: number, id: number
   const side = id % 2 ? 1 : -1;
   const h = 0.29 + Math.abs(Math.sin(id * 3.6)) * 0.89;
   k.box(x, y + 4.36 - h * 0.5, z + 0.201, 3.38, h, 0.012, [0x908373, 0x908d81, 0x8a9393][id % 3]);
-  for (let i = 1; i <= h / 0.16; i++)
-    k.box(x, y + 4.36 - i * 0.16, z + 0.219, 3.38, 0.027, 0.022, 0x4d5654);
+  for (let i = 1; i <= h / 0.16; i++) k.box(x, y + 4.36 - i * 0.16, z + 0.219, 3.38, 0.027, 0.022, 0x4d5654);
   k.box(x + side * 1.65, y + 2.96, z + 0.25, 0.18, 3.15, 0.18, cream);
   k.box(x - side * 1.65, y + 2.96, z + 0.25, 0.18, 3.15, 0.18, cream);
   k.box(x, y + 4.53, z + 0.32, 3.9, 0.15, 0.73, 0xb3a18c);
@@ -266,7 +263,7 @@ export function serviceLane(k: Kit) {
       for (const s of [-1, 0, 1]) {
         const u = x + s * 4.53;
         k.box(u, y + 2.8, 149.9, 3.29, 2.98, 0.16, metal);
-        k.box(u, y + 2.81, 150.01, 3.07, 2.79, 0.091, (s + j + i) % 3 ? 0x506169 : 0x7b8580);
+        k.bays.push([u, y + 2.81, 150.01, 3.07, 2.79, 0]);
         k.box(u, y + 2.8, 150.08, 0.124, 2.9, 0.146, cream);
         k.box(u, y + 3.51, 150.08, 3.16, 0.09, 0.146, cream);
         k.box(u, y + 1.26, 150.17, 3.58, 0.14, 0.6, 0xb3a89a);
@@ -281,20 +278,12 @@ export function serviceLane(k: Kit) {
     for (let j = 0; j < 5; j++) k.box(door, 0.43 + j * 0.12, 150.46, 1.71, 0.072, 0.07, metal);
     k.box(door, 4.91, 150.84, 3.69, 0.23, 1.85, metal);
     k.light(door, 4.78, 150.96, 1.41, 0.19);
-    k.sign(
-      door + 1.94,
-      3.49,
-      150.21,
-      1.03,
-      0.71,
-      String(11 + i * 2).padStart(2, '0'),
-      '梧 桐 里',
-      '#254f4d',
-    );
+    fixture(door, 4.78, 150.96, 0.112, 9);
+    k.sign(door + 1.94, 3.49, 150.21, 1.03, 0.71, String(11 + i * 2).padStart(2, '0'), '梧 桐 里', '#254f4d');
     const bins = x + (i % 2 ? 3.5 : -3.5);
     k.box(bins, 3.88, 150.16, 4.9, 1.84, 0.28, metal);
     for (let j = -1; j <= 1; j++) {
-      k.box(bins + j * 1.56, 3.88, 150.33, 1.45, 1.62, 0.075, 0x708687);
+      k.bays.push([bins + j * 1.56, 3.88, 150.33, 1.45, 1.62, 0]);
       k.box(bins + j * 1.56, 4.17, 150.38, 1.54, 0.07, 0.054, metal);
     }
     k.box(bins, 2.94, 150.31, 5.02, 0.11, 0.57, cream);

@@ -1,3 +1,4 @@
+import { lighting } from '../world/daylight';
 import { route } from './route';
 import { visits, spaces } from '../world/architecture';
 import './explore.css';
@@ -17,11 +18,23 @@ export function explore(
   nav.textContent = '地点  ↗';
   dialog.id = 'places';
   dialog.innerHTML =
-    '<form method="dialog"><button>关闭 ×</button></form><h2>校园与街区</h2><p>选择地点直接前往。靠近玻璃门会自动开门，走进室内切换到第一人称。</p><button id="quality" type="button"></button><section></section><button id="viewmode"></button>';
+    '<form method="dialog"><button>关闭 ×</button></form><h2>校园与街区</h2><p>选择地点直接前往。靠近玻璃门会自动开门，走进室内切换到第一人称。</p><button id="quality" type="button"></button><button id="lighting" type="button"></button><section></section><button id="viewmode"></button>';
   document.body.append(nav, dialog);
   let first = false;
   const qualityButton = dialog.querySelector<HTMLButtonElement>('#quality')!;
+  const choice = dialog.querySelector<HTMLButtonElement>('#lighting')!;
+  let preview = Math.max(
+    0,
+    ['auto', 'morning', 'afternoon', 'sunset', 'night'].indexOf(
+      new URLSearchParams(location.search).get('light') || 'auto',
+    ),
+  );
+  choice.onclick = () => {
+    preview = (preview + 1) % lighting.length;
+    refresh();
+  };
   function refresh() {
+    choice.textContent = '光照 · ' + lighting[preview][0] + '   ↻';
     const level = quality.level();
     qualityButton.textContent =
       '画质 · ' + (level === 'high' ? '精细' : level === 'mid' ? '均衡' : '流畅') + '   ↻';
@@ -75,6 +88,9 @@ export function explore(
   move(new URLSearchParams(location.search).get('visit') || '');
   const look = new T.Euler(0, 0, 0, 'YXZ');
   return {
+    get lightHour() {
+      return lighting[preview][1];
+    },
     get open() {
       return dialog.open;
     },

@@ -9,7 +9,7 @@ const graphite = 0x29393b,
   cream = 0xe4d8c3,
   walnut = 0x905533;
 // One texture fetch for variable aggregate, fine streaks and soiling on large architectural surfaces.
-export function plaster() {
+function grainMap() {
   const data = new Uint8Array(256 * 256);
   let seed = 196;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -26,9 +26,13 @@ export function plaster() {
   t.minFilter = T.LinearMipMapLinearFilter;
   t.magFilter = T.LinearFilter;
   t.needsUpdate = true;
+  return t;
+}
+const grain = grainMap();
+export function plaster() {
   const mat = new T.MeshStandardMaterial({ roughness: 0.8 });
   mat.onBeforeCompile = (s) => {
-    s.uniforms.grain = { value: t };
+    s.uniforms.grain = { value: grain };
     s.vertexShader =
       'varying vec3 vWall;\n' +
       s.vertexShader.replace(
@@ -45,7 +49,9 @@ export function plaster() {
         '#include <color_fragment>',
         `#include <color_fragment>
      float dirt=texture2D(grain,vWall.xy*.31).r;
-     float shade = .76 + .26*smoothstep(.0,.26,vWall.z);
+     float run = texture2D(grain,vWall.xy*vec2(.112,.015)).r;
+     float shade = .67+.35*smoothstep(.0,.19,vWall.z);
+     shade*=1.-.26*smoothstep(.68,1.,vWall.z)*(1.-smoothstep(.53,.88,run));
      diffuseColor.rgb *= mix(1., shade*(.51+.59*dirt), step(.0001,vWall.z));`,
       );
   };
@@ -198,7 +204,7 @@ export function residence(k: Kit) {
     for (let i = 0; i < 2; i++) {
       const x = side * (5.18 + i * 6.49);
       k.box(x, 3.14, -10.17, 4.24, 3.38, 0.13, graphite);
-      k.box(x, 3.14, -10.26, 3.98, 3.08, 0.099, 0x46585b);
+      k.bays.push([x, 3.14, -10.25, 3.98, 3.08, Math.PI]);
       for (const d of [-1, 1]) k.box(x + d * 0.66, 3.14, -10.34, 0.077, 3.13, 0.12, cream);
       k.box(x, 3.95, -10.36, 4.19, 0.085, 0.15, cream);
       k.box(x, 1.44, -10.42, 4.42, 0.16, 0.66, cream);

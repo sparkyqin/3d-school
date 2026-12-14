@@ -6,6 +6,8 @@
 
 从[梧桐苑门厅](https://sparkyqin.github.io/3d-school/?visit=yard)沿花园步道出门，过街后穿过[梧桐里](https://sparkyqin.github.io/3d-school/?visit=lane)，就能走到书店和咖啡馆。教学楼外墙的钟与游戏时间同步。
 
+在「地点」里点击「光照」，可以在自动、清晨、午后、日落和夜晚之间循环切换。预览只改变光照，不会跳过课程或推进剧情。到[一楼教室](https://sparkyqin.github.io/3d-school/?visit=study)观察窗格投影，或沿着[夜晚的商业街](https://sparkyqin.github.io/3d-school/?visit=street&light=night)走到[梧桐里](https://sparkyqin.github.io/3d-school/?visit=lane&light=night)。商店楼上的装饰窗通过视差模拟室内纵深，不能进入。
+
 在「地点」里点击「画质」或按 F9，可以循环切换流畅、精细、均衡三档。手机初次进入默认使用流畅档。精细档在 WebGL 2 下增加屏幕空间环境光遮蔽，均衡档保留实时阴影，流畅档使用预先布置的接触阴影。切换结果保存在本机浏览器中。
 
 在[庭院](https://sparkyqin.github.io/3d-school/?visit=court)转动视角瞄准，按 E 或点「交互」射门。每轮五球，进球得 1 分，命中金环得 2 分。球会自动回到白点，最佳成绩保存在当前浏览器。还可以到[书桌旁](https://sparkyqin.github.io/3d-school/?visit=desk)开合窗帘，到床头柜旁开关灯，或去[南门接送区](https://sparkyqin.github.io/3d-school/?visit=traffic)看车流。

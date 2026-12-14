@@ -1,3 +1,4 @@
+import {updateDaylight} from './world/daylight'
 import {ambientOcclusion} from './world/occlusion'
 import {drive} from './world/vehicles'
 import {district} from './world/district'
@@ -159,7 +160,8 @@ const story = createStory();
 const res = { flowers: 0, stickers: 0, cards: 0 };
 
 function applySky() {
-  const s = skyState(dayFrac(dayTime));
+  const hour=tour.lightHour ?? hourNow(dayTime);
+  const s = skyState(tour.lightHour===null?dayFrac(dayTime):(hour-7)/15);
   scene.background.copy(s.sky);
   scene.fog.color.copy(s.fog);
   sun.color.copy(s.sunC);
@@ -169,7 +171,7 @@ function applySky() {
   sun.position.set(gx + s.dir[0] * 260, gy + s.dir[1] * 300, gz + s.dir[2] * 260);
   sun.target.position.set(gx, 0, gz);
   sun.target.updateMatrixWorld();
-  const n = nightFactor(hourNow(dayTime));
+  const n = nightFactor(hour);
   // 路灯灯头已合并为 InstancedMesh 共享材质（campus.lampHeads[0] 即材质本体）
   lampHeads.forEach(h => { h.emissiveIntensity = 0.06 + 3.2 * n; });
   // 地铁乘车：压暗环境模拟隧道（留一点深蓝层次，配合车厢内灯光不再纯黑）
@@ -1544,7 +1546,7 @@ function update(dt) {
     armL.rotation.x=-.83*follow
     armR.rotation.x=.66*follow
   }
-  updateBuildings(dt, occupants,radio.active?1:Math.max(0,Math.min(1,sun.intensity)),hourNow(dayTime))
+
   // 马尾飘动
   const t = performance.now() * 0.005;
   if (ponytails.length) {
@@ -1682,7 +1684,11 @@ function update(dt) {
   applySky();
   updateCamera();
   if(radio.open)promptEl.style.display="none";else updatePrompt();
-  season(dt,camera,radio.active);
+  season(dt,camera,radio.active && tour.lightHour===null);
+  const lightHour=tour.lightHour ?? hourNow(dayTime)
+  const night=nightFactor(lightHour)
+  updateDaylight(sun,night)
+  updateBuildings(dt, occupants,(1-night)*Math.min(1,sun.intensity),hourNow(dayTime))
   radio.tick(dt,camYaw);
   tour.tick(camYaw,camPitch,floorLevel,radio.open||commute.atHome||commute.rideActive||!!currentRooftop,!!girl.userData.sitting)
 }
