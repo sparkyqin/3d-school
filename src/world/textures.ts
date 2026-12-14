@@ -47,34 +47,6 @@ export function makeWallTexture(baseColor, winColor = '#bfe3ff', cols = 6, rows 
   t.wrapS = THREE.RepeatWrapping;
   return t;
 }
-export function makeCityWindowTexture(baseColor, lit = false) {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const x = c.getContext('2d');
-  x.fillStyle = baseColor;
-  x.fillRect(0, 0, 256, 256);
-  const cols = 8,
-    rows = 8,
-    margin = 12,
-    gap = 8;
-  const ww = (256 - margin * 2 - gap * (cols - 1)) / cols;
-  const wh = (256 - margin * 2 - gap * (rows - 1)) / rows;
-  for (let r = 0; r < rows; r++)
-    for (let i = 0; i < cols; i++) {
-      const wx = margin + i * (ww + gap),
-        wy = margin + r * (wh + gap);
-      x.fillStyle = '#3a4a5a';
-      x.fillRect(wx, wy, ww, wh);
-      if (lit && Math.random() > 0.5) {
-        x.fillStyle = ['#ffe082', '#fff59d', '#ffd54f'][Math.floor(Math.random() * 3)];
-        x.fillRect(wx, wy, ww, wh);
-      }
-    }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
 const streets = new Map<boolean, THREE.CanvasTexture>();
 export function makeRoadTexture(horizontal = true) {
   const cached = streets.get(horizontal);

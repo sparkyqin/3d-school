@@ -47,10 +47,30 @@ export function neighbours(scene: T.Scene) {
       [21.4, -11, 1],
       [16, -11, 1],
     ],
+    [
+      [-24, 213, 3],
+      [-23, 213, 1],
+      [-12, 213, 4],
+      [-23, 213, 0],
+    ],
+    [
+      [-44, 224, 2],
+      [0, 224, 1],
+      [0, 255, 1],
+      [12, 255, 3],
+      [0, 255, 1],
+      [0, 224, 0],
+    ],
+    [
+      [45, 224, 1],
+      [23, 224, 3],
+      [7, 224, 0],
+      [23, 224, 2],
+    ],
   ];
   const agents = paths.map((path, i) => {
     const group = makeStudent({
-      top: [0x356481, 0x8b482e, 0x387160, 0x594375, 0xcd7f38][i],
+      top: [0x356481, 0x8b482e, 0x387160, 0x594375, 0xcd7f38, 0xa76457, 0x428183, 0x486498][i],
       articulated: true,
       cap: i % 2 === 0,
       ponytails: i % 2 === 1,
@@ -81,8 +101,7 @@ export function neighbours(scene: T.Scene) {
           speed = Math.min(d / dt, hour < 9 ? 4.3 : 3.1);
           const yaw = Math.atan2(x - q.x, z - q.z);
           g.rotation.y +=
-            Math.atan2(Math.sin(yaw - g.rotation.y), Math.cos(yaw - g.rotation.y)) *
-            (1 - Math.exp(-12 * dt));
+            Math.atan2(Math.sin(yaw - g.rotation.y), Math.cos(yaw - g.rotation.y)) * (1 - Math.exp(-12 * dt));
           q.x += ((x - q.x) * speed * dt) / d;
           q.z += ((z - q.z) * speed * dt) / d;
           a.phase += dt * speed * 2.62;

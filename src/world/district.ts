@@ -1,3 +1,5 @@
+import { market } from './market';
+import { flatDetails } from './flat';
 import { lawn, masonry } from './surfaces';
 import { residence } from './facades';
 import { hedge } from './landscape';
@@ -394,7 +396,7 @@ function apartment(scene: T.Scene) {
   k.box(-1.8, 2.64, -9.21, 5.79, 2.94, 0.08, 0x415362);
   k.box(-1.8, 0.52, -9, 7, 1, 1.57, wood);
   block(-1.8, -9, 7, 1.57);
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 5; i++) {
     const x = 4.6 + i * 1.91;
     k.box(x, 1, -8.77, 1.87, 2, 1.82, 0x53766e);
     k.box(x, 2.06, -8.77, 1.91, 0.18, 2, white);
@@ -403,11 +405,7 @@ function apartment(scene: T.Scene) {
   block(9.3, -8.77, 11.5, 2);
   k.box(7, 2.2, -8.76, 2.8, 0.07, 1.24, dark);
   k.box(10.9, 2.2, -8.76, 2.45, 0.09, 1.1, 0x8c9b9d);
-  k.table(10, -1, 5, 2.3, 1.74);
-  block(10, -1, 5, 2.3);
-  for (const s of [-1, 1]) for (const t of [-1, 1]) k.seat(10 + 1.39 * s, -1 + t * 1.81, t);
-  k.pot(10, -1, 1.86);
-  k.pot(14, 3);
+  const fitout = flatDetails(k, block);
   k.pot(-4.55, -8.48);
   floor(
     k,
@@ -421,7 +419,7 @@ function apartment(scene: T.Scene) {
   for (const y of [1.13, 3.18]) door.box(2, y, 0, 3.45, 1.71, 0.24, 0x814629);
   door.box(3.54, 2.17, 0, 0.41, 0.12, 0.54, amber);
   door.finish();
-  return { door: door.group, room: k.group, decor };
+  return { door: door.group, room: k.group, decor, fitout };
 }
 
 function streets(scene: T.Scene) {
@@ -534,6 +532,7 @@ function streets(scene: T.Scene) {
 export function district(scene: T.Scene) {
   const schoolTick = school(scene),
     home = apartment(scene),
+    shopping = market(scene),
     traffic = streets(scene);
   spaces.push(
     { x: 24, z: 207, hw: 16, hd: 10, top: 12, bedroom: home.room },
@@ -550,12 +549,15 @@ export function district(scene: T.Scene) {
     if (h === 6 && p.z < 213.15 && near(p, 24, 211.9, 3.2) && (!open || Math.abs(p.z - 211.9) > 0.55))
       return open ? '关闭家门' : '打开家门';
     if ((h === 0 || h === 6) && near(p, 24, 215.3, 2.58)) return h ? '乘电梯到一楼' : '乘电梯到二楼';
-    if (h === 6) return home.decor.action(p.x, p.z);
+    const buy = shopping.action(p, h);
+    if (buy) return buy;
+    if (h === 6) return home.fitout.action(p.x, p.z) || home.decor.action(p.x, p.z);
     if (h === 0 && play?.near(p)) return '踢球';
     return '';
   }
   function use(p: T.Vector3, h: number, yaw: number) {
     const a = action(p, h);
+    if (shopping.use(p, h) || home.fitout.use(a)) return h;
     if (a.includes('床头灯') || a.includes('窗帘')) {
       home.decor.toggle(a);
       return h;
@@ -579,6 +581,7 @@ export function district(scene: T.Scene) {
       p.x = T.MathUtils.clamp(p.x, 8.78, 39.22);
       p.z = T.MathUtils.clamp(p.z, 197.8, 216.18);
       repel(p, flat);
+      if (home.fitout.closed()) repel(p, [[33.39, 208.68, 0.16, 3.08]]);
       repel(p, open ? [[22, 209.9, 0.19, 4]] : [[24, 211.9, 4, 0.2]]);
       if (Math.abs(p.x - 24) < 3.2) p.z = Math.min(p.z, 215.33);
       return h;
@@ -650,7 +653,11 @@ export function district(scene: T.Scene) {
       schoolTick(p);
       people.tick(dt, p, hour);
       home.room.visible = near(p, 24, 207, 54);
-      if (home.room.visible) home.decor.tick(dt);
+      shopping.tick(p, home.fitout.meal);
+      if (home.room.visible) {
+        home.decor.tick(dt);
+        home.fitout.tick(dt);
+      }
       home.door.rotation.y += ((open ? Math.PI / 2 : 0) - home.door.rotation.y) * (1 - Math.exp(-dt * 10));
       if (near(p, 31, 188, 46) && !loading) {
         loading = true;

@@ -1,3 +1,4 @@
+import {skyline} from './skyline';
 import {fixture} from './daylight';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hedge } from './landscape';
@@ -13,7 +14,7 @@ import {
   MAIN, LIB, GYM, LAB, CAF, DORM, ADMIN, FIELD, COURT, PLAY, FOUNTAIN, GARDEN, FLAG,
   WEST_GATE,
 } from './config';
-import { makeGroundTexture, makeWallTexture, makeCityWindowTexture, makeRoadTexture } from './textures';
+import { makeGroundTexture, makeWallTexture, makeRoadTexture } from './textures';
 import { addCollider } from './collision';
 import { stdMat } from './matCache';
 
@@ -1879,19 +1880,6 @@ const cityBase = new THREE.Mesh(new THREE.PlaneGeometry(700, 700),
 cityBase.rotation.x = -Math.PI / 2; cityBase.position.set(0, 0.01, 0); cityBase.receiveShadow = true;
 scene.add(cityBase);
 
-// 道路矩形登记（用于城市建筑避让 + 汽车轨迹约束）
-const roadRects = [];
-function addRoadRect(x0, x1, z0, z1) { roadRects.push([x0, x1, z0, z1]); }
-addRoadRect(-CITY_MAX, CITY_MAX, ringZ1 - ROAD_W / 2, ringZ1 + ROAD_W / 2);   // 南环
-addRoadRect(-CITY_MAX, CITY_MAX, ringZ2 - ROAD_W / 2, ringZ2 + ROAD_W / 2);   // 北环
-addRoadRect(ringX1 - ROAD_W / 2, ringX1 + ROAD_W / 2, -CITY_MAX, CITY_MAX);   // 东环
-addRoadRect(ringX2 - ROAD_W / 2, ringX2 + ROAD_W / 2, -CITY_MAX, CITY_MAX);   // 西环
-addRoadRect(-CITY_MAX, CITY_MAX, 170 - ROAD_W / 2, 170 + ROAD_W / 2);         // 外南
-addRoadRect(-CITY_MAX, CITY_MAX, -170 - ROAD_W / 2, -170 + ROAD_W / 2);       // 外北
-addRoadRect(165 - ROAD_W / 2, 165 + ROAD_W / 2, -CITY_MAX, CITY_MAX);         // 外东
-addRoadRect(-165 - ROAD_W / 2, -165 + ROAD_W / 2, -CITY_MAX, CITY_MAX);       // 外西
-addRoadRect(ringX2 - ROAD_W / 2, ringX1 - ROAD_W / 2, WEST_GATE.z - 3, WEST_GATE.z + 3); // 西门引道（横穿西环路）
-
 function roadMesh(w, d, x, z, horizontal) {
   const tex = makeRoadTexture(horizontal);
   tex.repeat.set(horizontal?w/10:1,horizontal?1:d/10);
@@ -2015,79 +2003,7 @@ crosswalk(ringX2, WEST_GATE.z, false);
   scene.add(dropKid);
 }
 
-// 城市建筑（避开校园区域与所有道路）
-const cityPalette = ['#78909c', '#90a4ae', '#b0bec5', '#607d8b', '#546e7a', '#cfd8dc', '#7986cb', '#9575cd', '#4db6ac', '#a1887f'];
-const tallPalette = ['#37474f', '#455a64', '#263238'];
-function makeCityBuilding(x, z, w, d, h, style) {
-  const baseColor = cityPalette[Math.floor(Math.random() * cityPalette.length)];
-  const lit = Math.random() > 0.5;
-  const tex = makeCityWindowTexture(baseColor, lit);
-  tex.repeat.set(Math.max(1, Math.floor(w / 20)), Math.max(1, Math.floor(h / 30)));
-  const grp = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide }));
-  body.position.y = h / 2; body.castShadow = true; body.receiveShadow = true;
-  grp.add(body);
-  const topCol = tallPalette[Math.floor(Math.random() * tallPalette.length)];
-  if (style === 'tiered') {
-    const t1 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, h * 0.3, d * 0.7),
-      new THREE.MeshStandardMaterial({ color: topCol, roughness: 0.85 }));
-    t1.position.y = h + h * 0.15; t1.castShadow = true; grp.add(t1);
-    const t2 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.4, h * 0.2, d * 0.4),
-      new THREE.MeshStandardMaterial({ color: topCol, roughness: 0.85 }));
-    t2.position.y = h + h * 0.4; t2.castShadow = true; grp.add(t2);
-  } else if (style === 'flat') {
-    const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.6, d + 0.4),
-      new THREE.MeshStandardMaterial({ color: topCol, roughness: 0.9 }));
-    top.position.y = h + 0.3; top.castShadow = true; grp.add(top);
-    if (Math.random() > 0.5) {
-      const ac = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 2),
-        stdMat({ color: 0x90a4ae, roughness: 0.8 }));
-      ac.position.set(w * 0.2, h + 1, d * 0.2); ac.castShadow = true; grp.add(ac);
-    }
-  } else if (style === 'antenna') {
-    const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.6, d + 0.4),
-      new THREE.MeshStandardMaterial({ color: topCol, roughness: 0.9 }));
-    top.position.y = h + 0.3; top.castShadow = true; grp.add(top);
-    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 6 + Math.random() * 6, 6),
-      new THREE.MeshStandardMaterial({ color: 0x555555, metalness: 0.5 }));
-    ant.position.y = h + 3.5; grp.add(ant);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6),
-      new THREE.MeshStandardMaterial({ color: 0xff5252, emissive: 0xff5252, emissiveIntensity: 0.8 }));
-    bulb.position.y = h + 6.5; grp.add(bulb);
-  } else if (style === 'dome') {
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(Math.min(w, d) * 0.45, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-      stdMat({ color: 0xb0bec5, metalness: 0.4, roughness: 0.5 }));
-    dome.position.y = h; dome.castShadow = true; grp.add(dome);
-  }
-  grp.position.set(x, 0, z);
-  scene.add(grp);
-}
-const styles = ['flat', 'tiered', 'antenna', 'dome'];
-function intersectsRoad(x0, x1, z0, z1) {
-  return roadRects.some(r => x0 < r[1] && x1 > r[0] && z0 < r[3] && z1 > r[2]);
-}
-// The outer blocks use a regular street line. Keep the south and west plots for retail.
-for (const side of [-1,1]) {
-  for(let i=0;i<9;i++){
-    const x=(i-4)*21
-    const z=side*191
-    const h=21+(i*13+31*side+62)%41
-    if(side>0 && x>=0 && x<=48)continue
-    makeCityBuilding(x,z,18,17,h,i%3?'flat':'tiered')
-    addCollider(x-9,x+9,z-8.5,z+8.5)
-    for(const xx of [side*184,...(side>0?[132]:[])]){
-      if(Math.abs(x)<16&&xx===132)continue
-      makeCityBuilding(xx,x,16,18,h*.74,'flat')
-      addCollider(xx-8,xx+8,x-9,x+9)
-    }
-  }
-}
-for(let i=0;i<8;i++){
- const x=-77+i*22
- makeCityBuilding(x,-145,19,18,27+i%3*6,'flat')
- addCollider(x-9.5,x+9.5,-154,-136)
-}
+skyline(scene);
 // 可上楼的城市建筑（带门 + 楼顶护栏）
 const accessibleBuildings = [
   { x: 0,    z: 140, w: 14, d: 14, h: 30, name: '南街公寓',   entry: new THREE.Vector3(0, 0, 140 - 7 - 1) },

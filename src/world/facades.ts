@@ -215,6 +215,27 @@ export function residence(k: Kit) {
     k.lit.push([side * 2.29, 3.33, -10.82, 0.21, 0.89, 0.07, 0xffddb2]);
     k.patches.push([side * 9, 0.115, -10, 21, 4]);
   }
+  for (const side of [-1, 1]) {
+    for (const h of [0.54, 6, 11.98]) {
+      k.box(side * 16.12, h, 0, 0.64, h < 1 ? 1.08 : 0.26, 20.6, h === 6 ? cream : graphite);
+    }
+    for (const y of [3.14, 9.14]) {
+      for (const z of [-6.42, 0, 6.42]) {
+        k.box(side * 16.12, y, z, 0.14, 3, 3.95, graphite);
+        k.bays.push([side * 16.2, y, z, 3.72, 2.78, side * Math.PI / 2]);
+        k.box(side * 16.27, y, z, 0.12, 2.86, 0.09, cream);
+        k.box(side * 16.28, y + 0.75, z, 0.12, 0.09, 3.86, cream);
+        k.box(side * 16.31, y - 1.49, z, 0.71, 0.16, 4.22, cream);
+      }
+    }
+    for (const x of [4, 11.5]) {
+      k.box(x * side, 3.1, 10.12, 4.7, 3.1, 0.17, graphite);
+      k.bays.push([x * side, 3.1, 10.22, 4.47, 2.88, 0]);
+      k.box(x * side, 3.1, 10.29, 0.09, 3, 0.12, cream);
+      k.box(x * side, 1.56, 10.32, 4.92, 0.17, 0.73, cream);
+    }
+  }
+  k.box(0, 6.02, 10.19, 32.3, 0.3, 0.72, cream);
   piers(k, parts);
   k.box(0, 6.01, -10.38, 32.7, 0.24, 1, cream);
   k.box(0, 5.84, -11.72, 8.6, 0.3, 3.57, graphite);

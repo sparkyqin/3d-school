@@ -79,6 +79,9 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     return 0x304658;
   });
   for (const x of [10.7, 37.3]) for (const z of [185, 191]) trees.push([x, z, 6.65]);
+  for (const z of [221, 258])
+    for (const x of [-96, -60, -36, -12, 12, 36, 60, 96]) trees.push([x, z, 6.2 + rand() * 1.85]);
+  for (const z of [-70, -38, 38, 70]) trees.push([109.9, z, 7 + rand() * 2]);
   branches(scene, trees);
   // Foliage clusters in three dimensions; transparent gaps allow sun and sky through.
   const leaves = spray(),
@@ -176,7 +179,7 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     1560,
     (i) => {
       const [x, z] = trees[i % trees.length];
-      const street = z > 110 || x < -94,
+      const street = z > 110 || Math.abs(x) > 94,
         sz = street ? 2.55 : 7.8;
       tmp.position.set(
         x + (rand() * 2 - 1) * sz,
@@ -225,7 +228,7 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     trees.length,
   );
   trees.forEach(([x, z], i) => {
-    tmp.position.set(x - 6.6, Math.abs(z) > 110 || x < -95 ? 0.151 : 0.079, z + 2.6);
+    tmp.position.set(x - 6.6, Math.abs(z) > 110 || Math.abs(x) > 95 ? 0.151 : 0.079, z + 2.6);
     tmp.scale.setScalar(0.92 + rand() * 0.27);
     tmp.rotation.set(-Math.PI / 2, 0, rand() * 3);
     tmp.updateMatrix();
@@ -305,7 +308,8 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
       const { x, y, z } = actor.position;
       if (!actor.visible || y > 3 || count >= feet.instanceMatrix.count) continue;
       const sidewalk =
-        (z > 128 && z < 134 && Math.abs(x) < 90) || (x < -108 && x > -114 && Math.abs(z) < 107);
+        (z > 128 && z < 134 && Math.abs(x) < 90) ||
+        (Math.abs(x) > 108 && Math.abs(x) < 114 && Math.abs(z) < 107);
       const park = z > 180 && z < 196 && Math.abs(x - 24) < 16;
       tmp.position.set(x, sidewalk ? 0.156 : park ? 0.126 : 0.104, z);
       tmp.scale.setScalar(1 - Math.max(y, 0) * 0.18);

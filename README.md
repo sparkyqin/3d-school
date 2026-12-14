@@ -12,7 +12,11 @@
 
 在[庭院](https://sparkyqin.github.io/3d-school/?visit=court)转动视角瞄准，按 E 或点「交互」射门。每轮五球，进球得 1 分，命中金环得 2 分。球会自动回到白点，最佳成绩保存在当前浏览器。还可以到[书桌旁](https://sparkyqin.github.io/3d-school/?visit=desk)开合窗帘，到床头柜旁开关灯，或去[南门接送区](https://sparkyqin.github.io/3d-school/?visit=traffic)看车流。
 
-两条街的 12 家商铺可进一楼参观。南街公寓、阳光大厦、中央广场、东江大楼和西城酒店可从门厅搭电梯到楼层或屋顶。靠近电梯按 E 或点「交互」，选 1F 回到街上。
+沿[滨河步道](https://sparkyqin.github.io/3d-school/?visit=quay)散步，走过[木桥](https://sparkyqin.github.io/3d-school/?visit=bridge)看对岸的楼群。支持浮点渲染的设备在精细档靠近河岸时可看到实时倒影。
+
+在[河畔集市](https://sparkyqin.github.io/3d-school/?visit=market)的三个摊位分别按 E 或点「交互」，带上苹果、青菜和鲜花。回梧桐苑搭电梯到二楼，进 201，在[厨房餐桌](https://sparkyqin.github.io/3d-school/?visit=kitchen)旁交互摆好晚餐。采购进度和晚餐会保存在本机浏览器。
+
+南街、西街和东街共 20 处店铺和场馆可进入一楼，包括[东街美术馆](https://sparkyqin.github.io/3d-school/?visit=gallery)。南街公寓、阳光大厦、中央广场、东江大楼和西城酒店可从门厅搭电梯到楼层或屋顶。靠近电梯按 E 或点「交互」，选 1F 回到街上。
 
 沿黄标找阿川，选择追球票或借书卡。穿过四道光圈，调查磁带，在喷泉旁找到小满。选择「再录一份告别礼物」可解锁采音支线。前往指定地点调频，信号达到 90% 后收录。两条路线共有四个结局。任务阶段和追逐检查点保存在当前浏览器，刷新后从校园广场出发。通关后点击「广播站 · 重玩」可以重新开始。
 
@@ -94,3 +98,5 @@ src/
 [庭院足球](https://sparkyqin.github.io/3d-school/?visit=court)进入附近区域后加载 Rapier，靠近球按 E 或「交互」朝镜头前方踢出。回到起点可取球。球受重力、反弹及庭院障碍影响，建筑仍使用分层碰撞。住宅电梯在楼层间切换，没有轿厢内乘坐动画。
 
 用 Python Playwright 运行端到端路线测试。构建后在一个终端运行 `python -m http.server 5299 -d dist`，另一个运行 `python scripts/test-walk.py`。可用 CHROME 指定 Chromium 路径。测试完成初次渲染后暂停绘制并用固定时间步模拟键盘输入，验证卧室至教室、五段楼梯的双向通行和玩家手臂的蒙皮结构，不测量帧率。
+
+运行 `python scripts/test-riverside.py` 验证采购、乘梯回家、摆餐、移门碰撞、电视、河岸护栏、美术馆出入和刷新存档。可通过 GAME_URL 指定测试服务地址。

@@ -103,7 +103,21 @@
     font-size: 12px;
   }
 }
-#places :is(#quality,#lighting) {
+#places :is(#quality, #lighting) {
   margin: 0 6px 12px 0;
   color: #ffdc84;
+}
+#errand {
+  position: fixed;
+  top: max(65px, calc(env(safe-area-inset-top) + 51px));
+  left: 50%;
+  transform: translateX(-50%);
+  background: #142e32e0;
+  color: #fff0c5;
+  font: 600 13px system-ui;
+  padding: 7px 13px;
+  border-radius: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 18;
 }

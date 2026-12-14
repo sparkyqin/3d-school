@@ -1,3 +1,4 @@
+import {quay} from './world/quay'
 import {updateDaylight} from './world/daylight'
 import {ambientOcclusion} from './world/occlusion'
 import {drive} from './world/vehicles'
@@ -197,6 +198,7 @@ let fastForward = false;
 const girl = makeStudent({ articulated:true,top: 0xc93b35, bottom: 0x223553, ponytails: true, mouth: true });
 scene.add(girl);
 const town=district(scene);
+const waterfront=quay(scene);
 const season = autumn(scene,girl,sun,hemi)
 const radio = createRadio(scene,girl,camera,()=>{dayTime=resumeTime;currentPeriod=periodAt(hourNow(dayTime));repathAll();res.cards++;saveNow()})
 
@@ -1688,6 +1690,7 @@ function update(dt) {
   const lightHour=tour.lightHour ?? hourNow(dayTime)
   const night=nightFactor(lightHour)
   updateDaylight(sun,night)
+  waterfront(dt,girl.position,PERF==="high"&&renderer.capabilities.isWebGL2&&renderer.extensions.has("EXT_color_buffer_float"))
   updateBuildings(dt, occupants,(1-night)*Math.min(1,sun.intensity),hourNow(dayTime))
   radio.tick(dt,camYaw);
   tour.tick(camYaw,camPitch,floorLevel,radio.open||commute.atHome||commute.rideActive||!!currentRooftop,!!girl.userData.sitting)

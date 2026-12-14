@@ -1,3 +1,4 @@
+import { gallery } from './gallery';
 import { classroomDetails } from './studio';
 import { roomWindows, type Bay } from './windows';
 import { classroomLight, dusk, windowSpill, fixture, lightPools } from './daylight';
@@ -275,6 +276,14 @@ const diffuser = new T.CylinderGeometry(0.44, 0.44, 0.039, 24);
 
 export const visits: Record<string, [string, number, number, number, number?]> = {
   home: ['梧桐苑 · 卧室', 9.75, 202.65, -2.27, 6],
+  living: ['客厅', 26.14, 210.09, 0.47, 6],
+  kitchen: ['厨房与餐桌', 27.68, 207.91, -0.72, 6],
+  bath: ['洗手间', 34.89, 209.92, -0.51, 6],
+  market: ['河畔集市', -37.12, 215.68, -0.91],
+  quay: ['滨河步道', -14, 225.47, -2.42],
+  bridge: ['木桥', 0, 232, Math.PI],
+  boulevard: ['东环街区', 112.39, 66, -0.81],
+  gallery: ['东街美术馆', 116.21, 62, -Math.PI / 2],
   garden: ['小区花园', 24, 182, Math.PI],
   yard: ['梧桐苑 · 门厅', 23.8, 191.6, Math.PI],
   lane: ['梧桐里', 25.4, 157, 0],
@@ -651,6 +660,14 @@ export function architecture(scene: T.Scene, towers: any[]) {
     [16, 142, Math.PI, '梧桐咖啡', 'WUTONG   COFFEE', '#613f2b', 3],
     [35, 142, Math.PI, '拾光文具', 'PENCILS   &   PAPER', '#27506b', 1],
     [73, 142, Math.PI, '花间集', 'GARDEN   /   STUDIO', '#476342', 4],
+    [122, -78, -Math.PI / 2, '东街园艺', 'GREENHOUSE', '#3d5541', 4],
+    [122, -62, -Math.PI / 2, '晨间食堂', 'BREAKFAST', '#77452a', 3],
+    [122, -46, -Math.PI / 2, '良品杂货', 'GENERAL STORE', '#3c5868', 1],
+    [122, -30, -Math.PI / 2, '松风书社', 'SONGFENG BOOKS', '#2e5144', 0],
+    [122, 30, -Math.PI / 2, '小麦工坊', 'BAKEHOUSE', '#916037', 2],
+    [122, 46, -Math.PI / 2, '白鹭花铺', 'EGRET FLORAL', '#69414e', 4],
+    [122, 62, -Math.PI / 2, '东街美术馆', 'EAST GALLERY', '#244151', 1],
+    [122, 78, -Math.PI / 2, '北岸咖啡', 'NORTH COFFEE', '#4e332b', 3],
     ...(['知味面馆', '河畔书局', '清晨便利', '榆树花房', '白露茶社', '小满烘焙'].map((name, i) => [
       -122,
       26 + i * 15,
@@ -754,7 +771,12 @@ export function architecture(scene: T.Scene, towers: any[]) {
     r.finishType = 'shop';
     floor(r, w, d, 0.051, kind !== 1);
     ceiling(r, w, d, 5.86);
-    if (name === '梧桐咖啡') bistroInterior(r);
+    if (name === '东街美术馆') {
+      gallery(r);
+      zone(r, 42);
+      return;
+    }
+    if (name.endsWith('咖啡')) bistroInterior(r);
     for (const s of [-1, 1]) {
       r.shelf(s * 3.65, -7.61, 5.76, kind);
       r.block(s * 3.65, -7.2, 5.8, 0.82);
@@ -864,11 +886,17 @@ export function architecture(scene: T.Scene, towers: any[]) {
       }
     }
     const gaps =
-      angle === Math.PI
-        ? [-84, -64, -41, -24, -8, 8, 24, 41, 68, 84]
-        : [-94, -79, -64, -49, -34, -11, 10, 27, 44, 61, 78, 95];
+      angle < 0
+        ? [-86, -70, -54, -38, -22, 22, 38, 54, 70, 86]
+        : angle === Math.PI
+          ? [-84, -64, -41, -24, -8, 8, 24, 41, 68, 84]
+          : [-94, -79, -64, -49, -34, -11, 10, 27, 44, 61, 78, 95];
     for (const gap of gaps) {
-      if ((angle === Math.PI ? [24, -41, 41, -64] : [-64, -34, 27, 61]).includes(gap)) {
+      if (
+        angle < 0
+          ? [-70, -38, 38, 70].includes(gap)
+          : (angle === Math.PI ? [24, -41, 41, -64] : [-64, -34, 27, 61]).includes(gap)
+      ) {
         k.block(gap, 1.1, 2.22, 2.22, 1.48);
         continue;
       }
@@ -904,9 +932,11 @@ export function architecture(scene: T.Scene, towers: any[]) {
   alley.finish();
   pavement(0, 131, Math.PI, 178);
   pavement(-111, 0, Math.PI / 2, 214);
+  pavement(111, 0, -Math.PI / 2, 214);
   for (const [x, z, a] of [
     [-60, 131, Math.PI],
     [-111, 21, Math.PI / 2],
+    [111, 10, -Math.PI / 2],
   ]) {
     const k = new Kit(scene, x, z, a);
     k.block(0, -1.56, 9, 0.15);
@@ -922,14 +952,14 @@ export function architecture(scene: T.Scene, towers: any[]) {
     k.finish();
   }
   for (const z of [137.6, 143.6, 149.6]) fixture(25.5, 5.47, z, 0.102, 6.5);
-  const pools = lightPools(scene);
+  let pools: ReturnType<typeof lightPools>;
   const fill = new T.PointLight(0xffe4c1, 0, 12, 2);
   scene.add(fill);
   const local = new T.Vector3();
   return (dt: number, people: T.Object3D[], daylight = 1, hour = 8) => {
     updateClock(hour);
     spill();
-    pools();
+    (pools ??= lightPools(scene))();
     lamp.color.setRGB(1.53 + dusk.value * 1.22, 1.32 + dusk.value * 0.67, 1.05 + dusk.value * 0.28);
     shopMat.emissiveIntensity = 0.086 * dusk.value;
     for (const m of daylit) m.lightMapIntensity = daylight * 1.75;
