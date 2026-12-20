@@ -196,7 +196,7 @@ let fastForward = false;
 /* ============================================================
    玩家
 ============================================================ */
-const girl = makeStudent({ articulated:true,top: 0xc93b35, bottom: 0x223553, ponytails: true, mouth: true });
+const girl = makeStudent({ articulated:true,backpack:false,top: 0xc93b35, bottom: 0x223553, ponytails: true, mouth: true });
 scene.add(girl);
 const town=district(scene);
 const waterfront=quay(scene);
@@ -534,6 +534,7 @@ function tryInteract() {
   if (currentFloorBuilding) { elev.open(currentFloorBuilding); return; }
   if (stateLock) { exitState(); return; }
 
+  if (book.inClassroom) { book.classMenu(); return; }
   const next=town.use(girl.position,floorLevel,camYaw)
   if(next!==null){
     if(next!==floorLevel){
@@ -591,6 +592,7 @@ function tryInteract() {
         reading.interact();
         return;
       }
+      if (book.active && it.state === 'class') { book.classMenu(); return; }
       // 教室：早读时段进入=早读（读课文），其余=上课
       if (it.state === 'class') {
         if (currentPeriod.type === 'read') { enterState('morningRead', it); return; }
@@ -637,7 +639,7 @@ function startFade(action) {
 
 // HUD —— 已抽取到 ui/hud.ts（时段/时钟/属性条/资源/篮球/快进/大课间倒计时）
 const hud = createHud({
-  stats, res,
+  res,
   getPeriod: () => currentPeriod,
   getDayTime: () => dayTime,
   getDayCount: () => dayCount,
@@ -1086,6 +1088,7 @@ function updatePrompt() {
   if (chat.active) { promptEl.style.display = 'none'; return; }
   if (commute.pickupActive) { promptEl.style.display = 'none'; return; }
   if (readingBook) { promptEl.style.display = 'none'; return; }
+  if (book.inClassroom) { promptEl.style.display = 'none'; return; }
   const act=town.action(girl.position,floorLevel)
   if(act==='踢球'){promptEl.style.display='none';return}
   if(!stateLock&&!elev.active&&act){
@@ -1166,6 +1169,7 @@ function updatePrompt() {
     if (isTouch() && found.state === 'basket') t = '点 <b>交互</b> 打<b>篮球</b>（拖拽转视角，点<b>投篮</b>按钮投篮）';
     // 教室入口：早读时段提示改为"早读"
     if (found.state === 'class' && currentPeriod.type === 'read') t = '按 <b>E</b> 进教室<b>早读</b>📖';
+    if (book.active && found.state === 'class') t = '按 <b>E</b> 查看课表';
     // 音乐教室：按支线阶段动态换提示（苏雅怯场支线）
     if (found.state === 'music') {
       const s = suya.stage();
@@ -1687,7 +1691,7 @@ function update(dt) {
   applySky();
   updateCamera();
   if(radio.open)promptEl.style.display="none";else updatePrompt();
-  season(dt,camera,radio.active && tour.lightHour===null);
+  season(dt,camera,radio.active && tour.lightHour===null,book.season);
   const lightHour=tour.lightHour ?? hourNow(dayTime)
   const night=nightFactor(lightHour)
   updateDaylight(sun,night)
@@ -1866,6 +1870,7 @@ if (teacherNPC) {
   sched.placeTeacherBySchedule();
 }
 animate();
+document.body.classList.remove("booting");
 loadLightProbe(renderer);
 
 // 调试钩子：仅当 URL 带 #debug 时暴露内部状态供自动化验证，不影响正常游戏

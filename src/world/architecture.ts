@@ -305,6 +305,7 @@ export const visits: Record<string, [string, number, number, number, number?]> =
   west: ['西门生活街', -110.8, 83, 1.16],
   books: ['街角书店', -16, 129, Math.PI],
   cafe: ['梧桐咖啡', 16, 129, Math.PI],
+  lesson: ['二楼课堂', 8.5, -25.9, 0, 7],
   study: ['教室内', 9.8, -21, -0.42],
   coffee: ['咖啡馆内', 16.85, 136, Math.PI + 0.64],
   lobby: ['南街公寓', 0, 129, Math.PI],

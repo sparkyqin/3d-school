@@ -1,3 +1,4 @@
+import { schoolday } from './schoolday';
 import { clubhouse, pals, type Piece } from '../world/club';
 import { activities, restoreLayouts } from './clubhouse';
 import * as T from 'three';
@@ -7,6 +8,11 @@ import { visits } from '../world/architecture';
 import './storybook.css';
 const key = 'orchard-book-v1';
 const initial = {
+  term: 0,
+  period: 0,
+  schoolDay: 1,
+  answer: 0,
+  bag: 'carry',
   lamps: false,
   stage: 0,
   layouts: [] as Piece[][],
@@ -233,6 +239,7 @@ export function storybook(
       read('到了，点左上角的' + chapters[i][2] + '，我们一起玩吧。');
     }
   }
+  const school = schoolday(scene, girl, state, { page, btn, read, save, sound, jump, close });
   const clubUI = activities(state, {
     page,
     btn,
@@ -719,6 +726,7 @@ export function storybook(
     else locate(i);
   };
   sync();
+  school.tick(active, false, 0);
   document.addEventListener('visibilitychange', () => {
     stamp = performance.now();
     if (document.hidden) read('');
@@ -726,6 +734,13 @@ export function storybook(
   let stalled = 0,
     last = new T.Vector3();
   return {
+    classMenu: school.schedule,
+    get inClassroom() {
+      return school.inClassroom && !tour.blocked() && !tour.open && !book.open;
+    },
+    get season() {
+      return school.season;
+    },
     get open() {
       return book.open;
     },
@@ -740,6 +755,7 @@ export function storybook(
       }
       stamp = now;
       const hide = tour.open || tour.blocked();
+      school.tick(active, hide, dt);
       start.hidden = hide || active;
       bar.hidden = hide || !active;
       if (!book.open) {

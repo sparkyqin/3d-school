@@ -352,3 +352,34 @@ body:not(.kids) #club-visit {
     top: 68px;
   }
 }
+body:not(.kids) #lesson-visit {
+  display: none;
+}
+#schooltime {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  right: calc(max(14px, env(safe-area-inset-right)) + 88px);
+  background: #fff7db;
+  color: #174d48;
+  font: 700 16px system-ui;
+  min-height: 44px;
+  cursor: pointer;
+  z-index: 28;
+  padding: 8px 15px;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 3px 0 #68441926;
+}
+@media (max-width: 705px) {
+  #schooltime {
+    top: max(66px, calc(env(safe-area-inset-top) + 54px));
+    right: max(14px, env(safe-area-inset-right));
+    font-size: 14px;
+  }
+}
+@media (max-width: 490px) {
+  #schooltime {
+    right: auto;
+    left: 14px;
+  }
+}

@@ -23,22 +23,6 @@
   #info #period { color: #ffd966; font-weight: bold; font-size: 15px; }
   #info #clock { font-family: monospace; font-size: 15px; margin: 0 6px; }
   #info #day { color: #a5d6ff; }
-  #stats {
-    display: flex; gap: 12px; background: rgba(0,0,0,0.45);
-    padding: 8px 14px; border-radius: 12px; line-height: 1.4;
-  }
-  .stat { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-  .stat i { font-style: normal; width: 26px; }
-  .stat .bar {
-    width: 84px; height: 8px; background: rgba(255,255,255,0.18);
-    border-radius: 4px; overflow: hidden;
-  }
-  .stat .bar > div { height: 100%; border-radius: 4px; transition: width 0.3s; }
-  .stat em { font-style: normal; font-family: monospace; font-size: 12px; min-width: 22px; text-align: right; }
-  #st-grades { background: #64b5f6; }
-  #st-energy { background: #81c784; }
-  #st-mood   { background: #ffd54f; }
-  #st-know   { background: #ba68c8; }
   #bball {
     background: rgba(0,0,0,0.45); padding: 8px 14px; border-radius: 12px;
     font-size: 14px; display: none;
@@ -315,22 +299,12 @@
   body.touch #prompt { font-size: 19px; padding: 14px 30px; bottom: 96px; }
 
   /* ---- 小屏适配（手机竖屏 / 窄屏 pad）---- */
-  /* 顶栏收纳：info 与 stats 分两行，属性条 2x2 网格，资源栏随行 */
   @media (max-width: 560px) {
     #topbar { padding: 6px 8px; font-size: 12px; gap: 4px; }
     #info { padding: 4px 10px; border-radius: 10px; line-height: 1.4; }
     #info #period { font-size: 13px; }
     #info #clock { font-size: 13px; margin: 0 4px; }
     #info #day { font-size: 11px; }
-    #stats {
-      flex: 1 1 100%; order: 3; gap: 6px 10px; padding: 6px 10px;
-      border-radius: 10px; line-height: 1.2;
-      display: grid; grid-template-columns: 1fr 1fr;
-    }
-    .stat { font-size: 11px; gap: 4px; }
-    .stat i { width: 20px; }
-    .stat .bar { flex: 1; width: auto; height: 7px; }
-    .stat em { font-size: 11px; min-width: 18px; }
     #bball { padding: 4px 10px; border-radius: 10px; font-size: 12px; }
     #res { padding: 4px 10px; border-radius: 10px; font-size: 12px; line-height: 1.3; }
     #res b { font-size: 13px; }
@@ -361,9 +335,6 @@
   /* 手机横屏（短边小）：HUD 单行贴顶、更紧凑 */
   @media (orientation: landscape) and (max-height: 500px) {
     #topbar { padding: 4px 10px; }
-    #stats { flex-wrap: nowrap; gap: 8px; padding: 4px 10px; }
-    .stat .bar { width: 56px; }
-    .stat i { width: 18px; }
     #prompt { bottom: 96px; }
     body.touch #prompt { bottom: 110px; }
     #touchBtns { bottom: calc(18px + env(safe-area-inset-bottom)); flex-direction: row; right: calc(14px + env(safe-area-inset-right)); }
@@ -393,19 +364,14 @@
   }
   /* 仅触屏 + 竖屏 + 窄屏时显示（PC 竖屏窗口不受影响） */
   body.touch.portrait-narrow #rotateHint { display: flex; }
+  .booting :is(#ui,#help,#lockhint,#crosshair,#friends) {display:none!important}
 </style>
 </head>
-<body>
+<body class="booting">
 <div id="ui">
   <div id="topbar">
     <div id="info">
       <span id="period">早读</span><span id="clock">07:00</span><span id="day">第1天</span>
-    </div>
-    <div id="stats">
-      <div class="stat"><i>成绩</i><div class="bar"><div id="st-grades"></div></div><em id="v-grades">60</em></div>
-      <div class="stat"><i>体力</i><div class="bar"><div id="st-energy"></div></div><em id="v-energy">100</em></div>
-      <div class="stat"><i>心情</i><div class="bar"><div id="st-mood"></div></div><em id="v-mood">90</em></div>
-      <div class="stat"><i>知识</i><div class="bar"><div id="st-know"></div></div><em id="v-know">40</em></div>
     </div>
     <div id="bball">🏀 命中 <b id="bball-score">0</b></div>
     <div id="res"><span title="小红花">🌸 <b id="res-flowers">0</b></span><span title="赞赏贴纸">⭐ <b id="res-stickers">0</b></span><span title="成长卡牌">🃏 <b id="res-cards">0</b></span></div>

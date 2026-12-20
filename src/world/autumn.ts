@@ -237,16 +237,21 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
   scene.add(dapple);
 
   const inner = hero.children[0];
+  const bag = new T.Group();
+  bag.name = 'school-bag';
+  inner.add(bag);
   function pack(w, h, d, x, y, z, color) {
     const m = new T.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.08), new T.MeshStandardMaterial({ color }));
     m.position.set(x, y, z);
     m.castShadow = true;
-    inner.add(m);
+    if (z > 0) m.name = 'strap';
+    bag.add(m);
   }
   pack(0.91, 1, 0.45, 0, 1.68, -0.5, 0x142a4b);
   pack(0.76, 0.39, 0.21, 0, 1.46, -0.765, 0xf19d38);
   pack(0.35, 0.16, 0.04, 0, 1.96, -0.74, 0xfff8dd);
   for (const s of [-1, 1]) pack(0.13, 0.32, 0.34, s * 0.35, 2.12, -0.29, 0x233653);
+  for (const s of [-1, 1]) pack(0.105, 0.85, 0.08, s * 0.33, 1.78, 0.3, 0x263753);
   const dust = new T.BufferGeometry(),
     p = new Float32Array(3 * 240);
   for (let i = 0; i < p.length; i += 3) {
@@ -298,7 +303,56 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = 0.045;
   // Keep the fog distance paired with the active camera far plane.
-  return (dt: number, cam: T.Camera, golden: boolean) => {
+  const foliage = scene.children.filter(
+    (m): m is T.InstancedMesh =>
+      m instanceof T.InstancedMesh &&
+      (m.material === crown.material || m.material === fallen.material || m.material === shrubs.material),
+  );
+  const arrays = foliage.map((m) => m.instanceColor!.array.slice());
+  const palettes = [
+    [0xff9bb4, 0xffb8c9, 0x8dbf4d, 0xe494b9, 0xaaca5a, 0xffcbd5],
+    [0x307745, 0x539636, 0x226040, 0x60903b, 0x407f32, 0x7cad36],
+    colours,
+    [0xcce4ed, 0xe9f6ff, 0xa2b9c4, 0xf2fbff, 0xbfd4df, 0xfafcff],
+  ];
+  let previous = -1;
+  return (dt: number, cam: T.Camera, golden: boolean, season = 2) => {
+    if (previous !== season) {
+      previous = season;
+      const shade = new T.Color();
+      foliage.forEach((mesh, j) => {
+        const attr = mesh.instanceColor!,
+          src = arrays[j];
+        if (mesh.material === fallen.material) mesh.visible = season !== 1;
+        if (season === 2) attr.array.set(src);
+        else
+          for (let i = 0; i < mesh.count; i++) {
+            const ground = mesh.material === fallen.material;
+            const col = ground
+              ? season === 3
+                ? 0xf1fbff
+                : 0xffb7d0
+              : mesh.material === shrubs.material && season !== 3
+                ? 0x659848
+                : palettes[season][(j + Math.floor(i / 58)) % 6];
+            const light = Math.max(src[i * 3], src[i * 3 + 1], src[i * 3 + 2]);
+            shade
+              .set(col)
+              .multiplyScalar(ground ? 1 : season === 3 ? 0.68 + light * 0.54 : 0.5 + light * 0.82);
+            mesh.setColorAt(i, shade);
+          }
+        attr.needsUpdate = true;
+      });
+      crown.material.emissive.set([0x492327, 0x103709, 0x493312, 0x737f90][season]);
+      motes.material.color.set([0xffb4cf, 0xf5ff8c, 0xffda80, 0xffffff][season]);
+      motes.material.size = [0.119, 0.052, 0.075, 0.13][season];
+      motes.name = 'season-drift';
+      motes.userData.season = season;
+    }
+    motes.visible = hero.visible;
+    motes.position.set(hero.position.x, hero.position.y, hero.position.z - 12);
+    motes.scale.set(0.38, 1, 0.4);
+
     wind.value += dt;
     dapple.visible = !sun.castShadow;
     dapple.material.opacity = golden ? 0.61 : Math.min(0.54, sun.intensity * 0.4);
@@ -320,8 +374,8 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     feet.count = count;
     feet.instanceMatrix.needsUpdate = true;
     for (let i = 0; i < p.length; i += 3) {
-      p[i] += dt * 0.64;
-      p[i + 1] -= dt * (0.5 + (i % 5) * 0.15);
+      p[i] += dt * (season === 3 ? 0.33 : 0.64);
+      p[i + 1] -= dt * (season === 3 ? 2.4 : season === 1 ? 0.08 : 0.5 + (i % 5) * 0.15);
       if (p[i + 1] < 0) {
         p[i + 1] = 13;
         p[i] = rand() * 90 - 45;
@@ -331,10 +385,10 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     sky.position.copy(cam.position);
     sky.scale.setScalar(Math.min(1, (cam as T.PerspectiveCamera).far / 800));
     if (golden) {
-      scene.fog.color.set(0xe3d5c0);
+      scene.fog.color.set([0xf7e1da, 0xcde8ee, 0xe3d5c0, 0xe5eff8][season]);
       sun.position.set(148, 73, -58).add(sun.target.position);
       sun.intensity = 3.08;
-      sun.color.set(0xffdfb3);
+      sun.color.set([0xfff1db, 0xfff9e3, 0xffdfb3, 0xe8f3ff][season]);
       hemi.intensity = 1.44;
     } else {
       hemi.intensity *= 2;

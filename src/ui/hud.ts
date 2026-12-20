@@ -2,7 +2,6 @@
 // 从 main.ts 抽取的纯 DOM 更新函数；数据全部通过 getter 注入（闭包惰性求值）。
 
 export interface HudContext {
-  stats: { grades: number; energy: number; mood: number; knowledge: number };
   res: { flowers: number; stickers: number; cards: number };
   getPeriod(): { name: string };
   getDayTime(): number;
@@ -19,14 +18,6 @@ export function createHud(ctx: HudContext) {
   const periodEl = document.getElementById('period')!;
   const clockEl = document.getElementById('clock')!;
   const dayEl = document.getElementById('day')!;
-  const gradesBar = document.getElementById('st-grades')!;
-  const energyBar = document.getElementById('st-energy')!;
-  const moodBar = document.getElementById('st-mood')!;
-  const knowBar = document.getElementById('st-know')!;
-  const vGrades = document.getElementById('v-grades') as HTMLElement;
-  const vEnergy = document.getElementById('v-energy') as HTMLElement;
-  const vMood = document.getElementById('v-mood') as HTMLElement;
-  const vKnow = document.getElementById('v-know') as HTMLElement;
   const bballEl = document.getElementById('bball')!;
   const bballScoreEl = document.getElementById('bball-score') as HTMLElement;
   const resFlowersEl = document.getElementById('res-flowers') as HTMLElement | null;
@@ -60,15 +51,6 @@ export function createHud(ctx: HudContext) {
     updateFFUI();
   }
   function updateStatsUI() {
-    const s = ctx.stats;
-    gradesBar.style.width = s.grades + '%';
-    energyBar.style.width = s.energy + '%';
-    moodBar.style.width = s.mood + '%';
-    knowBar.style.width = s.knowledge + '%';
-    vGrades.textContent = String(Math.round(s.grades));
-    vEnergy.textContent = String(Math.round(s.energy));
-    vMood.textContent = String(Math.round(s.mood));
-    vKnow.textContent = String(Math.round(s.knowledge));
     // 资源经济 HUD（GDD：小红花/赞赏贴纸/成长卡牌）
     if (resFlowersEl) {
       resFlowersEl.textContent = String(ctx.res.flowers);

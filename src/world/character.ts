@@ -11,6 +11,7 @@ export interface StudentOptions {
   ponytails?: boolean;
   mouth?: boolean;
   articulated?: boolean;
+  backpack?: boolean;
   cap?: boolean;
   ribbon?: boolean;
 }
@@ -108,7 +109,7 @@ export function makeStudent(o: StudentOptions = {}) {
     put(ball, 0xb52b32, s * 0.082, 1.959, 0.418, 0.113, 0.063, 0.044, s * 0.32);
   }
   for (let i = 0; i < 3; i++) put(ball, ivory, 0, 1.8 - i * 0.15, 0.4, 0.026, 0.026, 0.02);
-  if(o.articulated){
+  if(o.articulated && o.backpack!==false){
     for(const s of [-1,1]){
       put(ball,navy,.31*s,1.8,.276,.054,.433,.053,-s*.18);
       put(ball,ivory,.335*s,1.68,.315,.061,.065,.052)
