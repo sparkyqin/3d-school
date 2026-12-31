@@ -56,7 +56,7 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
   for (const [x, z, h] of trees)
     treeBounds.push(new T.Box3(new T.Vector3(x - 0.53, 0, z - 0.53), new T.Vector3(x + 0.53, h, z + 0.53)));
   // School radio festival. Each row shares the same cloth and cable geometry.
-  const rows = [5, 40, 84];
+  const rows = [23, 40, 84];
   const cloth = new T.BufferGeometry();
   cloth.setAttribute('position', new T.Float32BufferAttribute([-0.39, 0, 0, 0, -0.84, 0.11, 0.39, 0, 0], 3));
   cloth.computeVertexNormals();

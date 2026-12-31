@@ -304,12 +304,15 @@ export const visits: Record<string, [string, number, number, number, number?]> =
   street: ['南门商业街', -12, 129.9, 2.44],
   west: ['西门生活街', -110.8, 83, 1.16],
   books: ['街角书店', -16, 129, Math.PI],
+  assembly: ['升旗广场', 0, 10, 0],
   cafe: ['梧桐咖啡', 16, 129, Math.PI],
   lesson: ['二楼课堂', 8.5, -25.9, 0, 7],
-  study: ['教室内', 9.8, -21, -0.42],
-  coffee: ['咖啡馆内', 16.85, 136, Math.PI + 0.64],
+  study: ['一楼教室', 0, -20, 0],
+  bookstore: ['书店内', -16, 136, Math.PI],
+  coffee: ['咖啡馆内', 16, 136, Math.PI + 0.22],
   lobby: ['南街公寓', 0, 129, Math.PI],
 };
+export const shops: {x:number; z:number; a:number; kind:number; name:string}[]=[];
 export const spaces: { x: number; z: number; hw: number; hd: number; top: number; bedroom?: T.Group }[] = [];
 export function architecture(scene: T.Scene, towers: any[]) {
   let updateClock: (hour: number) => void;
@@ -416,7 +419,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
     [CAF, 12, '学生食堂', '03    /    DINING HALL', 5.89],
     [LAB, 4, '科学楼', '04    /    SCIENCE', 6.2],
     [GYM, 6, '体育馆', '05    /    SPORTS HALL', 9.75],
-    [DORM, 4, '梧桐公寓', '06    /    RESIDENCE', 6.2],
+    [DORM, 4, '宿舍', '06    /    DORMITORY', 6.2],
     [ADMIN, 4, '行政楼', '07    /    STUDENT SERVICES', 6.2],
   ];
   for (const [b, width, title, sub, h] of buildings) {
@@ -778,6 +781,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
       zone(r, 42);
       return;
     }
+    shops.push({x,z,a,kind,name});
     if (name.endsWith('咖啡')) bistroInterior(r);
     for (const s of [-1, 1]) {
       r.shelf(s * 3.65, -7.61, 5.76, kind);

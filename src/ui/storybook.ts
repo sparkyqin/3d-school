@@ -1,3 +1,4 @@
+import { shopLife } from './shops';
 import { schoolday } from './schoolday';
 import { clubhouse, pals, type Piece } from '../world/club';
 import { activities, restoreLayouts } from './clubhouse';
@@ -8,6 +9,7 @@ import { visits } from '../world/architecture';
 import './storybook.css';
 const key = 'orchard-book-v1';
 const initial = {
+  assemblyDay: 0,
   term: 0,
   period: 0,
   schoolDay: 1,
@@ -239,6 +241,7 @@ export function storybook(
       read('到了，点左上角的' + chapters[i][2] + '，我们一起玩吧。');
     }
   }
+  const shops = shopLife(scene,girl,{page,btn,save,close,sound});
   const school = schoolday(scene, girl, state, { page, btn, read, save, sound, jump, close });
   const clubUI = activities(state, {
     page,
@@ -734,6 +737,10 @@ export function storybook(
   let stalled = 0,
     last = new T.Vector3();
   return {
+    get lesson(){return school.lesson},
+    get hour(){return school.hour},
+    get raising(){return school.raising},
+    shops,
     classMenu: school.schedule,
     get inClassroom() {
       return school.inClassroom && !tour.blocked() && !tour.open && !book.open;
@@ -755,6 +762,7 @@ export function storybook(
       }
       stamp = now;
       const hide = tour.open || tour.blocked();
+      shops.tick();
       school.tick(active, hide, dt);
       start.hidden = hide || active;
       bar.hidden = hide || !active;

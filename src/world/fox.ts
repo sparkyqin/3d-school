@@ -85,7 +85,7 @@ export function companion(scene: T.Scene, girl: T.Group) {
     },
     tick(dt: number, active: boolean, yaw: number, atClub = false) {
       const p = girl.position;
-      if (!active || (!girl.visible && !atClub)) {
+      if (!active) {
         fox.visible = false;
         return;
       }
@@ -96,6 +96,27 @@ export function companion(scene: T.Scene, girl: T.Group) {
         p.y,
         p.z - 1.48 * Math.sin(yaw) + 0.98 * Math.cos(yaw),
       );
+      // Interior camera looks along local -Z. Keep the companion in the lower field of view.
+      if (!girl.visible && !atClub) {
+        dest.set(
+          p.x + 0.94 * Math.cos(yaw) - 4.6 * Math.sin(yaw),
+          p.y,
+          p.z - 0.94 * Math.sin(yaw) - 4.6 * Math.cos(yaw),
+        );
+        if (p.y < 0.15) {
+          // Find a clear spot along the aisle without crossing shelving or a wall.
+          const x = dest.x,
+            z = dest.z;
+          for (let i = 1; i <= 10; i++) {
+            dest.set(p.x + ((x - p.x) * i) / 10, p.y, p.z + ((z - p.z) * i) / 10);
+            const ox = dest.x,
+              oz = dest.z;
+            collidePlayer(dest);
+            if (dest.x !== ox || dest.z !== oz) break;
+          }
+        }
+      }
+      if (document.body.classList.contains('feeding-cat')) dest.set(p.x + 2.15, 0, p.z + 0.5);
       if (atClub) {
         if (p.x < 11.5) {
           fox.visible = false;

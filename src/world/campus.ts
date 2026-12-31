@@ -155,7 +155,7 @@ for (let z = -CAMPUS_HALF_Z + 22; z < CAMPUS_HALF_Z; z += 22) {
   wallGroup.add(post(CAMPUS_HALF_X, z), post(-CAMPUS_HALF_X, z));
 }
 
-// 校门（南门）：两座陶板面砖门柱 + 柱顶灯 + 横匾式校名 + 内开 40° 的深灰铁艺推拉门
+// 校门（南门）：两座陶板面砖门柱 + 柱顶灯 + 横匾式校名 + 内开 57° 的深灰铁艺推拉门
 // 真实小学大门的样子——比人高的方柱、金属大门、柱顶一盏小灯，没有夸张的牌坊横梁。
 const gateGroup = new THREE.Group(); scene.add(gateGroup);
 const gatePostMat = stdMat({ color: 0xb0a99f, roughness: 0.8 });            // 浅暖灰陶板面砖
@@ -164,6 +164,7 @@ const gateLeafMat = stdMat({ color: 0x4a5459, metalness: 0.6, roughness: 0.45 })
 
 // 门柱本体：主体段 + 深灰压顶 + 混凝土基座 + 柱身凹槽线条 + 侧壁夜灯
 function gatePillar(x) {
+  addCollider(x-1.95,x+1.95,GATE_Z-1.95,GATE_Z+1.95);
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 7.2, 3.2), gatePostMat);
   body.position.set(x, 0.55 + 7.2 / 2, GATE_Z); body.castShadow = true; body.receiveShadow = true; g.add(body);
@@ -199,12 +200,18 @@ const gateSignTex = (() => {
   return t;
 })();
 const gateSign = new THREE.Mesh(new THREE.BoxGeometry(15, 2.2, 0.5), gatePostTrimMat);
+gateSign.scale.x=1.22;
 gateSign.position.set(0, 8.0, GATE_Z); gateSign.castShadow = true; gateGroup.add(gateSign);
 const gateSignFace = new THREE.Mesh(new THREE.PlaneGeometry(14.4, 1.7),
   new THREE.MeshStandardMaterial({ map: gateSignTex }));
-gateSignFace.position.set(0, 8.0, GATE_Z - 0.26); gateGroup.add(gateSignFace);
+gateSignFace.position.set(0, 8.0, GATE_Z - 0.26); gateSignFace.rotation.y=Math.PI;
+gateGroup.add(gateSignFace);
+const outsideSign=gateSignFace.clone();
+outsideSign.rotation.y=0;
+outsideSign.position.z=GATE_Z+.26;
+gateGroup.add(outsideSign);
 
-// 双开铁艺大门：门扇从门柱向中间延伸，向内（校内）打开约 40°，中门洞可通行
+// 双开铁艺大门：门扇从门柱向中间延伸，向内（校内）打开约 57°，中门洞可通行
 function gateLeaf(hingeX, dir) {   // dir: -1 西侧门扇 / +1 东侧门扇
   const leaf = new THREE.Group();
   leaf.position.set(hingeX, 0, GATE_Z);
@@ -226,7 +233,13 @@ function gateLeaf(hingeX, dir) {   // dir: -1 西侧门扇 / +1 东侧门扇
   // 门扇内端竖向拉手杆（推门的位置）
   const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.6, 8), gateLeafMat);
   handle.position.set(-dir * (W - 0.35), H * 0.55, 0.16); handle.castShadow = true; leaf.add(handle);
-  leaf.rotation.y = -dir * 0.7;   // 门洞端向内（-z）摆
+
+  // Sample the actual hinge transform, including the free end of the leaf.
+  leaf.rotation.y = -dir * 0.99;
+  for (let i=0;i<=24;i++) {
+    const p = leaf.localToWorld(new THREE.Vector3(-dir * W * i / 24,0,0));
+    addCollider(p.x-.18,p.x+.18,p.z-.18,p.z+.18,H);
+  }
   gateGroup.add(leaf);
 }
 gateLeaf(-8.8, -1);
@@ -234,7 +247,7 @@ gateLeaf(8.8, 1);
 
 /* ------------------------------------------------------------
    西门（行人/电动车门，WEST_GATE）：铺砖广场 + 矮砖柱 + 电动伸缩门 + 闸机
-   全部纯装饰不加 collider（沿用南门惯例），门洞 z∈[71,85] 对齐寻路格中心 74/78/82
+   中间保留 z=78 通行线，闸机和护栏均有碰撞
 ------------------------------------------------------------ */
 const westGateGroup = new THREE.Group(); scene.add(westGateGroup);
 {
@@ -249,12 +262,14 @@ const westGateGroup = new THREE.Group(); scene.add(westGateGroup);
       stdMat({ color: 0x5d4037, roughness: 0.85 }));
     cap.position.y = 2.75; cap.castShadow = true; pg.add(cap);
     pg.position.set(WEST_GATE.x, 0, pz);
+    addCollider(-90.75,-89.25,pz-.75,pz+.75);
     westGateGroup.add(pg);
   }
   // 电动伸缩门（折叠栅格）：门洞大半收拢在南半侧，北半侧敞开走人；黄色彩钢
   const extMat = stdMat({ color: 0xf9a825, metalness: 0.4, roughness: 0.5 });
   const extGroup = new THREE.Group();
-  extGroup.position.set(WEST_GATE.x, 0, gz + 4.5);   // 收拢段占 z∈[81,86] 一带
+  addCollider(-90.45,-89.55,80.35,85.8);
+  extGroup.position.set(WEST_GATE.x, 0, gz + 7.4);   // 收拢段占 z∈[81,86] 一带
   for (let i = 0; i < 5; i++) {
     const f = new THREE.Group();                     // 一节菱形栅格
     const zoff = -i * 1.1;
@@ -272,7 +287,7 @@ const westGateGroup = new THREE.Group(); scene.add(westGateGroup);
   westGateGroup.add(extGroup);
   // 人行闸机 ×3（门洞内，矮闸门式翼闸）
   const tgMat = stdMat({ color: 0x546e7a, metalness: 0.5, roughness: 0.4 });
-  for (const tz of [gz - 3, gz, gz + 3]) {
+  for (const tz of [gz - 5, gz - 2, gz + 2]) {
     const tg = new THREE.Group();
     const post1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.1, 0.5), tgMat);
     post1.position.set(WEST_GATE.x - 1.2, 0.55, 0); post1.castShadow = true; tg.add(post1);
@@ -282,11 +297,14 @@ const westGateGroup = new THREE.Group(); scene.add(westGateGroup);
       stdMat({ color: 0x66bb6a, roughness: 0.5, transparent: true, opacity: 0.85 }));
     wing.position.set(WEST_GATE.x - 1.0, 0.55, 0.5); wing.rotation.y = 0.5; tg.add(wing);
     tg.position.set(0, 0, tz);
+    for(const x of [-91.2,-88.8]) addCollider(x-.26,x+.26,tz-.26,tz+.26,1.1);
+    addCollider(-91.27,-90.7,tz,tz+1.02,1.1);
     westGateGroup.add(tg);
   }
   // 黄色隔离护栏（门外引导排队 + 门内分流）：低栏 + 竖管
   const railMat = stdMat({ color: 0xfbc02d, metalness: 0.3, roughness: 0.5 });
   function wgRail(x, z0, z1) {
+    addCollider(x-.08,x+.08,z0,z1,1);
     const len = z1 - z0;
     const r = new THREE.Group();
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, len), railMat);
@@ -299,8 +317,8 @@ const westGateGroup = new THREE.Group(); scene.add(westGateGroup);
     r.position.set(x, 0, z0);
     westGateGroup.add(r);
   }
-  wgRail(WEST_GATE.x - 3, gz - 6, gz + 1);          // 门外西侧（西环路缘）
-  wgRail(WEST_GATE.x + 3, gz + 1, gz + 8);          // 门内东侧（引导进广场）
+  wgRail(WEST_GATE.x - 3, gz - 6, gz - 1.6);          // 门外西侧（西环路缘）
+  wgRail(WEST_GATE.x + 3, gz + 1.6, gz + 8);          // 门内东侧（引导进广场）
   // 门牌
   const wgSign = makeBuildingSign('行人通道 · 西门', 7, 1.8, '#ffffff', '#1f3a5f');
   wgSign.position.set(WEST_GATE.x, 3.2, gz);
@@ -380,7 +398,9 @@ const flagGeo = new THREE.PlaneGeometry(3.2, 2.1, 10, 7);
 const flag = new THREE.Mesh(flagGeo, new THREE.MeshStandardMaterial({
   map: makeFlagTexture(), side: THREE.DoubleSide, roughness: 0.85,
 }));
-flag.position.set(FLAG.x + 1.6, 9.3, FLAG.z); flag.castShadow = true; scene.add(flag);
+flag.name='school-flag';
+addCollider(FLAG.x-.17,FLAG.x+.17,FLAG.z-.17,FLAG.z+.17);
+flag.position.set(FLAG.x + 1.6, 7.82, FLAG.z); flag.castShadow = true; scene.add(flag);
 
 /* ============================================================
    主教学楼（6 层，地面层为室内教室）
@@ -652,10 +672,10 @@ let teacherNPC = null;
 {
   teacherNPC = makeStudent({
     skin: 0xf5cba0, hair: 0x212121, top: 0x2e7d32, bottom: 0x263238, shoe: 0x1a1a1a,
-    ponytails: false, mouth: true,
+    ponytails: false, mouth: true, backpack:false,
   });
   teacherNPC.scale.setScalar(1.12);
-  teacherNPC.position.set(0, 0, -38);      // 讲台前，面朝学生（+z）
+  teacherNPC.position.set(0, 0, -40.15);      // 讲台前，面朝学生（+z）
   teacherNPC.rotation.y = 0;
   teacherNPC.visible = false;              // 仅在上课/早读时显示
   teacherNPC.userData.idleT = 0;
@@ -680,7 +700,7 @@ let gatekeeperNPC = null;
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.05, 16),
     stdMat({ color: 0x14283f, roughness: 0.7 }));
   brim.position.set(0, 2.9, 0.06); brim.scale.z = 1.15; brim.castShadow = true; inner.add(brim);
-  gatekeeperNPC.position.set(-84, 0, 87);  // 西门传达室门前（广场北侧），不挡门洞
+  gatekeeperNPC.position.set(-83, 0, 84.6);  // 西门传达室门前（广场北侧），不挡门洞
   gatekeeperNPC.rotation.y = Math.PI / 2; // 面朝校内（+x）
   gatekeeperNPC.userData.idleT = 0;
   buildGroup.add(gatekeeperNPC);
@@ -705,7 +725,7 @@ let gatekeeperNPC = null;
   // 木门（朝南，正对广场）
   const door = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 2.1),
     new THREE.MeshStandardMaterial({ color: 0x4e342e, side: THREE.DoubleSide, roughness: 0.8 }));
-  door.position.set(0.8, 1.05, bd / 2 + 0.01); booth.add(door);
+  door.position.set(0.8, 1.05, -bd / 2 - 0.01); booth.add(door);
   booth.position.set(bx, 0, bz); scene.add(booth);
   addCollider(bx - bw / 2 - 0.2, bx + bw / 2 + 0.2, bz - bd / 2 - 0.2, bz + bd / 2 + 0.2);
 }
@@ -713,16 +733,17 @@ let gatekeeperNPC = null;
 // 西门遮阳伞（传达室旁）：伞柱 + 锥面 + 小圆桌，入学签名卡领取台就设在伞下
 {
   const umb = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8),
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.4, 8),
     stdMat({ color: 0x5d4037, roughness: 0.7 }));
-  pole.position.y = 1.3; pole.castShadow = true; umb.add(pole);
+  pole.position.y = 2.2; pole.castShadow = true; umb.add(pole);
   const canopy = new THREE.Mesh(new THREE.ConeGeometry(2.2, 0.8, 10),
     stdMat({ color: 0xef5350, roughness: 0.8 }));
-  canopy.position.y = 2.6; canopy.castShadow = true; umb.add(canopy);
+  canopy.position.y = 4.22; canopy.castShadow = true; umb.add(canopy);
   const table = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 12),
     stdMat({ color: 0xffffff, roughness: 0.6 }));
   table.position.y = 0.75; table.castShadow = true; umb.add(table);
   umb.position.set(-85, 0, 85.5);
+  addCollider(-85.6,-84.4,84.9,86.1,1.5);
   scene.add(umb);
 }
 // 黑板上的科目提示牌（显示当前上什么课）
@@ -1213,6 +1234,14 @@ const micHead = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8),
   stdMat({ color: 0x424242, metalness: 0.5, roughness: 0.4 }));
 micHead.position.set(-24, 2.7, 94.5); scene.add(micHead);
 // 舞台灯架 + 暖色射灯（emissive）
+const rig = new Kit(scene,-28,96);
+for(const x of [-10.3,10.3]){
+  rig.box(x,1.23,0,1.16,.26,1.16,0x30383c);
+  rig.box(x,4.89,0,.34,7.18,.34,0x364048);
+  rig.box(x,8.49,1.22,.27,.29,2.74,0x364048);
+}
+rig.box(0,8.54,0,21,.31,.37,0x30383c);
+rig.finish();
 for (const lx of [-36, -28, -20]) {
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 6),
     new THREE.MeshStandardMaterial({ color: 0x37474f }));
@@ -1415,16 +1444,6 @@ function makeBed(x, z, rotY = 0) {
 [[37, 51, 0], [43, 51, 0], [37, 59, 0], [43, 59, 0]].forEach(([x, z, r]) => scene.add(makeBed(x, z, r)));
 // 行政楼（可进入）
 hollowCampusBox(ADMIN.cx, ADMIN.cz, ADMIN.w, ADMIN.d, 14, '#e0e0e0', '#b3e5fc', 4);
-// 行政楼内部：前台桌
-const adminDesk = new THREE.Mesh(new THREE.BoxGeometry(4, 0.1, 1.4),
-  stdMat({ color: 0xa1887f, roughness: 0.8 }));
-adminDesk.position.set(ADMIN.cx, 0.75, ADMIN.cz); adminDesk.castShadow = true; scene.add(adminDesk);
-for (let lx of [-1.6, 1.6]) for (let lz of [-0.5, 0.5]) {
-  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.75, 6),
-    stdMat({ color: 0x6d4c41, roughness: 0.8 }));
-  leg.position.set(ADMIN.cx + lx, 0.375, ADMIN.cz + lz); scene.add(leg);
-}
-
 // 独立厕所（男/女，北侧）——空心墙体 + 南面留门洞，玩家可走进室内
 function makeToilet(x, z, color, signColor, name) {
   const grp = new THREE.Group();
@@ -1686,16 +1705,20 @@ const seesaw = makeSeesaw(); seesaw.position.z = 3; seesaw.position.x = 1; playG
   const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.02, 6, 12, Math.PI * 0.6),
     stdMat({ color: 0xe65100, roughness: 0.9 }));
   stripe.rotation.x = Math.PI / 2; stripe.rotation.z = -0.4; stripe.position.set(-0.05, 0.24, 0); cat.add(stripe);
-  cat.position.set(0.55, 0.08, 1.3); cat.rotation.y = -0.8; catHouse.add(cat);
+  cat.name="courtyard-cat";
+  cat.position.set(0.55, 0.08, 1.3); cat.rotation.y = -1.67; catHouse.add(cat);
   // 食盆（浅碗 + 猫粮）
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.14, 0.09, 12),
     stdMat({ color: 0x48958e, roughness: 0.5 }));
-  bowl.position.set(-1.1, 0.045, 1.0); bowl.castShadow = true; catHouse.add(bowl);
+  bowl.position.set(-.03, 0.045, 1.92); bowl.castShadow = true; catHouse.add(bowl);
   const kibble = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.03, 10),
     stdMat({ color: 0x8d6e63, roughness: 1 }));
-  kibble.position.set(-1.1, 0.09, 1.0); catHouse.add(kibble);
+  kibble.name='cat-food';
+  kibble.visible=false;
+  kibble.position.set(-.03, 0.1, 1.92); catHouse.add(kibble);
   catHouse.position.set(84, 0, 98);
-  catHouse.rotation.y = -Math.PI / 4;                      // 门朝西北（校内）
+  catHouse.rotation.y = -3*Math.PI / 4;
+  addCollider(83.1,84.9,97.1,98.9);                      // 门朝西北（校内）
   scene.add(catHouse);
 
   // ---- 四驱车跑道拼块（playGroup 旁散落 5 块直道/弯道）----
@@ -1809,12 +1832,13 @@ makeBench(-60, 35, 0.6);
 const lampHeads = [];
 {
   const lampSpots: [number, number][] = [];
-  [24, 40, 56, 72, 90].forEach(z => { lampSpots.push([-6, z], [6, z]); });
-  [-70, -20, 30, 70].forEach(x => lampSpots.push([x, 10]));
+  [24, 40, 56, 72, 90].forEach(z => { lampSpots.push([z===72 ? -22 : -6, z], [6, z]); });
+  [-70, -20, 30, 40].forEach(x => lampSpots.push([x, 10]));
   const n = lampSpots.length;
   const postGeo = new THREE.CylinderGeometry(0.12, 0.16, 5, 8);
   const headGeo = new THREE.CylinderGeometry(.34,.225,.68,8);
   for(const [x,z] of lampSpots){
+    addCollider(x-.22,x+.22,z-.22,z+.22,5);
     fixture(x,5,z,.084,10)
     trim(x,5.39,z,.86,.12,.86)
     trim(x,4.64,z,.55,.14,.55)

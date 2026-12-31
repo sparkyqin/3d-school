@@ -230,6 +230,9 @@ carveRect(DORM.cx - DORM.w / 2 + 1, DORM.cx + DORM.w / 2 - 1, DORM.cz - 10, DORM
 carveRect(LAB.cx - LAB.w / 2 + 1, LAB.cx + LAB.w / 2 - 1, LAB.cz - 6, LAB.cz + LAB.d / 2 - 1);
 carveRect(ADMIN.cx - ADMIN.w / 2 + 1, ADMIN.cx + ADMIN.w / 2 - 1, ADMIN.cz - 6, ADMIN.cz + ADMIN.d / 2 - 1);
 
+// Keep the 4 m navigation grid open only through the clear gate lanes.
+carveRect(-1,1,97,113);
+carveRect(-97,-83,78,78);
 // NPC 学生运行时状态（makeStudent 返回 Group + limb userData）
 interface NPCState {
   def: { name: string; hair: number; top: number; bottom: number; desk: number; break: number; shoe: number };
@@ -241,7 +244,7 @@ interface NPCState {
   lookT?: number; greetCool?: number; activity?: any; activityT?: number; chatterGroup?: any;
 }
 const npcs: NPCState[] = npcDefs.map((def, i) => {
-  const grp = makeStudent(def);
+  const grp = makeStudent({...def,articulated:true,backpack:false});
   grp.position.set(breakSpots[def.break].x, 0, breakSpots[def.break].z);
   scene.add(grp);
   const desk = new THREE.Vector3(npcDeskPos[def.desk][0], 0, npcDeskPos[def.desk][1] + 0.9);
@@ -269,7 +272,9 @@ friendships['周大爷'] = 0;  // 门卫周大爷（常驻西门传达室前）
 // 家长修改指南（升难度/加题目）见 src/quiz/quizBank.ts 顶部注释
 
 // 自由活动时段：课间 / 活动课 / 放学 / 夜晚（上课、午休、课间操时不贴身跟随）
+let kidsLesson:string|null=null;
 function freeTime() {
+  if(kidsLesson!==null)return !kidsLesson;
   const t = currentPeriod.type;
   return t === 'break' || t === 'activity' || t === 'after' || t === 'night';
 }
@@ -312,7 +317,10 @@ const slideSpot = new THREE.Vector3(PLAY.cx - 2, 0, PLAY.cz);
 const swingSpot = new THREE.Vector3(PLAY.cx + 3, 0, PLAY.cz + 6);
 const seesawSpot = new THREE.Vector3(PLAY.cx + 1, 0, PLAY.cz + 3);
 const basketSpot = new THREE.Vector3(COURT.cx, 0, COURT.cz + 2);
-const catSpot = new THREE.Vector3(84, 0, 95);   // 猫窝（操场东南角围墙内）
+const courtyardCat=scene.getObjectByName('courtyard-cat')!;
+const catFood=scene.getObjectByName('cat-food')!;
+const catTarget=courtyardCat.getWorldPosition(new THREE.Vector3());
+const catSpot = new THREE.Vector3(catTarget.x, 0, catTarget.z-2.47);   // 猫窝（操场东南角围墙内）
 // 可进入的体育馆/宿舍/实验楼/行政楼（门点 + 室内座位）
 const gymDoorPt   = new THREE.Vector3(GYM.cx, 0, GYM.cz + GYM.d / 2 + 2);
 const gymSeat     = new THREE.Vector3(GYM.cx, 0, GYM.cz - 6);
@@ -321,7 +329,7 @@ const dormSeat    = new THREE.Vector3(DORM.cx, 0, DORM.cz - 3);
 const labDoorPt   = new THREE.Vector3(LAB.cx, 0, LAB.cz + LAB.d / 2 + 2);
 const labSeat     = new THREE.Vector3(LAB.cx, 0, LAB.cz - 3);
 const adminDoorPt = new THREE.Vector3(ADMIN.cx, 0, ADMIN.cz + ADMIN.d / 2 + 2);
-const adminSeat   = new THREE.Vector3(ADMIN.cx, 0, ADMIN.cz - 3);
+const adminSeat   = new THREE.Vector3(ADMIN.cx, 0, ADMIN.cz + 2.2);
 
 // 家场景坐标（HOME / homeEatPt 等）已移入 systems/commute.ts，此处从该模块导入
 
@@ -338,7 +346,7 @@ const stateDefs = {
   rest:    { name: '休息中',   sit: true,  time: 22,  rot: -0.5,    path: [benchSeat],           fx: () => { stats.energy += 15; stats.mood += 3; } },
   fountain:{ name: '赏喷泉',   sit: false, time: 18,  rot: Math.PI, path: [fountainSpot],        fx: () => { stats.mood += 8; } },
   garden:  { name: '逛花园',   sit: false, time: 18,  rot: Math.PI, path: [gardenSpot],          fx: () => { stats.mood += 7; } },
-  cat:     { name: '撸猫中',   sit: false, time: 14,  rot: 2.36,    path: [catSpot],            fx: () => { stats.mood += 9; } },
+  cat:     { name: '喂猫中',   sit: false, time: 14,  rot: 0,       path: [catSpot],            fx: () => { stats.mood += 9; } },
   sport:   { name: '操场锻炼', sit: false, time: 22,  rot: 0,       path: [fieldSpot],           fx: () => { stats.energy -= 8; stats.mood += 10; } },
   play:    { name: '玩滑梯',   sit: false, time: 22,  rot: Math.PI, path: [slideSpot],           fx: () => { stats.mood += 10; } },
   swing:   { name: '荡秋千',   sit: true,  time: 26, rot: Math.PI, path: [swingSpot],           fx: () => { stats.mood += 12; } },
@@ -347,7 +355,7 @@ const stateDefs = {
   gym:     { name: '体育馆锻炼', sit: false, time: 22, rot: Math.PI, path: [gymDoorPt, gymSeat],  fx: () => { stats.energy -= 8; stats.mood += 10; } },
   dorm:    { name: '宿舍午休', sit: true,  time: 28, rot: Math.PI, path: [dormDoorPt, dormSeat], fx: () => { stats.energy += 25; stats.mood += 3; } },
   lab:     { name: '做实验',   sit: true,  time: 30, rot: Math.PI, path: [labDoorPt, labSeat],   quiz: 'english', fx: () => { stats.knowledge += 12; stats.mood += 2; } },
-  admin:   { name: '交作业',   sit: true,  time: 22,  rot: Math.PI, path: [adminDoorPt, adminSeat], fx: () => { stats.grades += 5; } },
+  admin:   { name: '交作业',   sit: false,  time: 22,  rot: Math.PI, path: [adminDoorPt, adminSeat], fx: () => { stats.grades += 5; } },
   homeEat:   { name: '吃晚饭', sit: true,  time: 24, rot: Math.PI,  path: [homeEatPt],   fx: () => { stats.energy += 20; stats.mood += 4; } },
   homeWork:  { name: '写作业', sit: true,  time: 30, rot: 0,       path: [homeWorkPt],  fx: () => { stats.grades += 6; stats.knowledge += 5; stats.energy -= 4; } },
   homePlay:  { name: '玩耍',   sit: false, time: 24, rot: 0,       path: [homePlayPt],  fx: () => { stats.mood += 14; stats.energy -= 3; } },
@@ -386,7 +394,7 @@ const interactables: Interactable[] = [
   { name: '喷泉',   pos: new THREE.Vector3(FOUNTAIN.x, 0, FOUNTAIN.z + 2), radius: 4, prompt: '按 <b>E</b> <b>赏喷泉</b>', state: 'fountain' },
   { name: '花园',   pos: new THREE.Vector3(GARDEN.x, 0, GARDEN.z + 2), radius: 4, prompt: '按 <b>E</b> <b>逛花园</b>', state: 'garden' },
   // 猫窝（操场东南角）：撸猫心情 +
-  { name: '猫窝',   pos: new THREE.Vector3(84, 0, 97), radius: 4, prompt: '按 <b>E</b> <b>撸猫</b>🐱', state: 'cat' },
+  { name: '猫窝',   pos: new THREE.Vector3(84, 0, 97), radius: 4, prompt: '按 <b>E</b> <b>喂猫</b>🐱', state: 'cat' },
   // 分餐台（食堂南墙内侧）：错峰分餐小知识 + 高峰排队体验（第二批）
   { name: '分餐台', pos: new THREE.Vector3(CAF.cx, 0, CAF.cz - CAF.d / 2 + 2.6), radius: 3.5, prompt: '按 <b>E</b> 去<b>分餐台</b>取餐 🍽', state: 'servery' },
   // 音乐教室（苏雅怯场支线，阶段3）：放学后可在此陪苏雅练琴/看她的微型演出
@@ -447,6 +455,11 @@ function enterState(name, it) {
   stateLock = true;
   stateTimer = 0;
   let path = def.path;
+  if(name==='cat') {
+    const p=girl.position;
+    const side=p.x>84?86:82;
+    path=p.z>96 && p.x>82.4 ? [new THREE.Vector3(side,0,p.z),new THREE.Vector3(side,0,95),catSpot] : [catSpot];
+  }
   if (name === 'toilet' && it && it.seat) path = [it.seat];
   girl.userData.path = path ? path.slice() : null;
   girl.userData.targetRot = def.rot;
@@ -466,6 +479,12 @@ function exitState() {
   if (currentState && stateDefs[currentState] && stateDefs[currentState].fx) {
     stateDefs[currentState].fx();
     clampStats();
+  }
+  if(currentState==='cat'){
+    girl.userData.head.rotation.x=0;
+    courtyardCat.position.y=.08;
+    catFood.visible=false;
+    document.body.classList.remove('feeding-cat');
   }
   if (currentState === 'basket') { bball.active = false; if (bball.ball) removeBall(); updateBballHUD(); }
   if (currentState === 'play') { slidePhase = -1; slideTimer = 0; girl.position.y = 0; onGround = true; yVel = 0; }
@@ -490,6 +509,7 @@ function clampStats() {
   stats.knowledge = Math.max(0, Math.min(100, stats.knowledge));
 }
 function tryInteract() {
+  if (book.raising || book.open) return;
   if (!book.active && !stateLock && !chat.active && !quiz.state.active && !elev.active && !readingBook && !commute.atHome && !commute.rideActive && radio.interact()) return;
   // 开学日事件面板打开：按 E 关闭面板
   if (firstDay.uiActive) { firstDay.closePanel(); return; }
@@ -534,6 +554,7 @@ function tryInteract() {
   if (currentFloorBuilding) { elev.open(currentFloorBuilding); return; }
   if (stateLock) { exitState(); return; }
 
+  if (book.shops.use()) return;
   if (book.inClassroom) { book.classMenu(); return; }
   const next=town.use(girl.position,floorLevel,camYaw)
   if(next!==null){
@@ -803,7 +824,8 @@ const sched = createScheduler({
   npcs, girl,
   findPath,
   exerciseSpots,
-  getPeriodType: () => currentPeriod.type,
+  atSchoolLesson: () => !!kidsLesson,
+  getPeriodType: () => kidsLesson===null ? currentPeriod.type : kidsLesson ? 'class' : 'after',
   getPeriodSubject: () => (currentPeriod as any).subject,
   freeTime: () => freeTime(),
   isChatActive: () => chat.active,
@@ -811,7 +833,7 @@ const sched = createScheduler({
   getTeacherChat: () => chat.teacherChat,
   getGatekeeperChat: () => chat.gatekeeperChat,
   teacherNPC, gatekeeperNPC, subjectBoard, drawSubjectBoard,
-  getSubjectLabel: (s) => SUBJECT_LABEL[s],
+  getSubjectLabel: (s) => kidsLesson?.replace(/课$/,'') || SUBJECT_LABEL[s],
   atHomeOrRiding: () => commute.atHome || commute.rideActive || commute.pickupWalkHome,
   onRooftopOrFloor: () => !!(currentRooftop || currentFloorBuilding),
   isStateLock: () => stateLock,
@@ -1089,7 +1111,7 @@ function updatePrompt() {
   if (commute.pickupActive) { promptEl.style.display = 'none'; return; }
   if (readingBook) { promptEl.style.display = 'none'; return; }
   if (book.inClassroom) { promptEl.style.display = 'none'; return; }
-  const act=town.action(girl.position,floorLevel)
+  const act=book.shops.action || town.action(girl.position,floorLevel)
   if(act==='踢球'){promptEl.style.display='none';return}
   if(!stateLock&&!elev.active&&act){
     promptEl.innerHTML=fitPrompt('按 <b>E</b> '+act);promptEl.style.display='block';return
@@ -1147,6 +1169,7 @@ function updatePrompt() {
     else if (currentState === 'swing') txt = fitPrompt('正在<b>荡秋千</b>　按 <b>E</b> 下来');
     else if (currentState === 'play') txt = fitPrompt('正在<b>玩滑梯</b>　按 <b>E</b> 结束');
     else if (currentState === 'basket') txt = isTouch() ? '瞄准篮筐，点<b>投篮</b>按钮投篮　点<b>交互</b>结束' : '瞄准篮筐，按 <b>空格</b>/<b>点击</b>投篮　按 <b>E</b> 结束';
+    else if (currentState === 'cat') txt = fitPrompt('正在喂猫　按 <b>E</b> 结束');
     else if (currentState === 'gym') txt = fitPrompt('正在<b>体育馆锻炼</b>　按 <b>E</b> 结束');
     else if (currentState === 'dorm') txt = fitPrompt('正在<b>宿舍午休</b>　按 <b>E</b> 起床');
     else if (currentState === 'lab') txt = fitPrompt('正在<b>做实验</b>　按 <b>E</b> 结束');
@@ -1265,6 +1288,11 @@ let walkPhase = 0;
 let statTicker = 0;
 
 function update(dt) {
+  if(kidsLesson!==book.lesson){
+    kidsLesson=book.lesson;
+    routeStudentAll();
+    sched.placeTeacherBySchedule();
+  }
   // 大课间（局域限时节点）：时钟冻结，只走真实倒计时
   if (radio.active) {
     // Hold the afternoon while the radio episode is running.
@@ -1494,7 +1522,9 @@ function update(dt) {
       const tp = path[0];
       girl.rotation.y = Math.atan2(tp.x - girl.position.x, tp.z - girl.position.z);
     } else if (girl.userData.targetRot !== undefined) {
-      girl.rotation.y = girl.userData.targetRot;
+      girl.rotation.y = currentState === 'cat'
+        ? Math.atan2(catTarget.x - girl.position.x, catTarget.z - girl.position.z)
+        : girl.userData.targetRot;
     } else if (!stateLock) {
       const delta=yaw-girl.rotation.y
       girl.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*18));
@@ -1696,7 +1726,7 @@ function update(dt) {
   const night=nightFactor(lightHour)
   updateDaylight(sun,night)
   waterfront(dt,girl.position,PERF==="high"&&renderer.capabilities.isWebGL2&&renderer.extensions.has("EXT_color_buffer_float"))
-  updateBuildings(dt, occupants,(1-night)*Math.min(1,sun.intensity),hourNow(dayTime))
+  updateBuildings(dt, occupants,(1-night)*Math.min(1,sun.intensity),book.hour ?? hourNow(dayTime))
   radio.tick(dt,camYaw);
   tour.tick(camYaw,camPitch,floorLevel,radio.open||commute.atHome||commute.rideActive||!!currentRooftop,!!girl.userData.sitting)
 }
@@ -1769,6 +1799,25 @@ function animate() {
   const dt = Math.min(loopClock.getDelta(), 0.05);
   if(document.hidden)return;
   if(!tour.open&&!book.open)update(dt);
+  if(currentState==='cat'&&!girl.userData.path){
+    girl.visible=true;
+    document.body.classList.add('feeding-cat');
+    catFood.visible=true;
+    courtyardCat.position.y=.08+.046*Math.sin(performance.now()*.006);
+    camera.position.set(78.8,3.85,93.2);
+    camera.lookAt(82.85,1.27,96.4);
+    girl.userData.head.rotation.x=.45;
+    armR.rotation.x=-.94+.1*Math.sin(performance.now()*.005);
+  }
+  if(book.raising){
+    girl.position.set(0,0,10);
+    girl.rotation.y=yaw=Math.PI;
+    moveVel.set(0,0,0);
+    girl.visible=true;
+    camera.position.set(2.1,4.1,16);
+    camera.lookAt(.8,4,-5);
+    promptEl.style.display='none';
+  }
   book.tick(dt,camYaw);
   if(book.open)return;
   if (PERF === "low") renderer.render(scene,camera); else ambient.draw();
@@ -1860,6 +1909,7 @@ const tour=explore(camera,girl,([_,x,z,angle,height=0])=>{
   Object.keys(keys).forEach(k=>keys[k]=false)
 },()=>!!(stateLock||radio.open||elev.active||commute.rideActive||commute.atHome||fadePhase||chat.active||quiz.state.active||firstDay.uiActive||commute.pickupActive||readingBook||canteen.menuActive||reading.active||trip.active||typing.active||detective.active||jobs.active||blackboard.active||suya.active||finale.active),{level:()=>PERF,cycle:cycleQuality})
 const book=storybook(scene,girl,tour)
+kidsLesson=book.lesson;
 // 启动：状态 UI + 属性 UI + NPC 初始路由
 updateStateUI();
 updateStatsUI();

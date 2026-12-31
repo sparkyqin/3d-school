@@ -228,12 +228,6 @@ export function residence(k: Kit) {
         k.box(side * 16.31, y - 1.49, z, 0.71, 0.16, 4.22, cream);
       }
     }
-    for (const x of [4, 11.5]) {
-      k.box(x * side, 3.1, 10.12, 4.7, 3.1, 0.17, graphite);
-      k.bays.push([x * side, 3.1, 10.22, 4.47, 2.88, 0]);
-      k.box(x * side, 3.1, 10.29, 0.09, 3, 0.12, cream);
-      k.box(x * side, 1.56, 10.32, 4.92, 0.17, 0.73, cream);
-    }
   }
   k.box(0, 6.02, 10.19, 32.3, 0.3, 0.72, cream);
   piers(k, parts);

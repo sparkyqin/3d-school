@@ -58,7 +58,7 @@ export const npcDefs = [
 
 // 周大爷（门卫老爷爷）：常驻西门传达室前，不做作息调度
 // 位置在西门（西墙 x=-90, z=78）内北侧传达室门前，不挡门洞走廊
-export const GATEKEEPER_POS = new THREE.Vector3(-84, 0, 87);
+export const GATEKEEPER_POS = new THREE.Vector3(-83, 0, 84.6);
 export const GATEKEEPER_DEF = {
   name: '周大爷',
   skin: 0xd7b899, hair: 0xf5f5f5,      // 满头白发

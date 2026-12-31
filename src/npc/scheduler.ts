@@ -14,6 +14,7 @@ export interface SchedulerContext {
   findPath(x0: number, z0: number, x1: number, z1: number): THREE.Vector3[] | null;
   exerciseSpots: THREE.Vector3[];
   getPeriodType(): string;
+  atSchoolLesson?(): boolean;
   freeTime(): boolean;
   isChatActive(): boolean;
   getChatNpc(): any;
@@ -33,9 +34,9 @@ export interface SchedulerContext {
 
 const TEACHER_SPEED = 4.6;
 // 老师办公位：行政楼前台桌后，面朝南（玩家进门即可看到）
-const teacherDeskPos = new THREE.Vector3(ADMIN.cx, 0, ADMIN.cz - 1.2);
+const teacherDeskPos = new THREE.Vector3(ADMIN.cx, 0, ADMIN.cz - 2.26);
 // 讲台位：教室北墙前，面朝学生（+z）
-const teacherPodiumPos = new THREE.Vector3(0, 0, -38);
+const teacherPodiumPos = new THREE.Vector3(0, 0, -40.15);
 
 export function createScheduler(ctx: SchedulerContext) {
   // 老师当前所处位置（讲台/办公室/家），用于聊天时的朝向与提示
@@ -66,6 +67,13 @@ export function createScheduler(ctx: SchedulerContext) {
       arrive = 'goHome';
     }
     else { target = st.break; arrive = 'idle'; }
+    // Children's days begin in class. Seat the class before the first rendered frame.
+    if (target===st.desk && ctx.atSchoolLesson?.()) {
+      st.group.position.copy(st.desk);
+      st.state=st.arrive='sit';
+      st.path=[];
+      return;
+    }
     const path = ctx.findPath(st.group.position.x, st.group.position.z, target.x, target.z);
     // 找不到路径时不要摆出走路姿势原地踏步，直接进入到达状态
     if (path && path.length) { st.path = path; st.state = 'walk'; }
@@ -206,11 +214,14 @@ export function createScheduler(ctx: SchedulerContext) {
         }
       }
       const ud = st.group.userData;
+      const atDesk=st.state==='sit' && (st.zoneKey==='class'||st.zoneKey==='read');
+      for(const leg of [ud.legL,ud.legR])if(leg.userData.knee)leg.userData.knee.rotation.x=atDesk?1.24:0;
       if (st.state === 'sit') {
         ud.legL.rotation.x = -1.2; ud.legR.rotation.x = -1.2;
         ud.armL.rotation.x = -0.6; ud.armR.rotation.x = -0.6;
         // 坐姿：同样落到凳面高度（走路分支每帧先归 y=0，此处加偏移不会累积）
-        st.group.position.y = SIT_Y;
+        if(atDesk)st.group.position.copy(st.desk);
+        st.group.position.y = atDesk ? -0.58 : SIT_Y;
         if (!st.path.length) st.group.rotation.y = Math.PI;
       } else if (st.state === 'walk') {
         const s = Math.sin(st.walkPhase);
@@ -413,7 +424,7 @@ export function createScheduler(ctx: SchedulerContext) {
         if (!teacherPath.length) {
           teacherMode = teacherArriveMode;
           if (teacherArriveMode === 'gone') npc.visible = false;
-          else npc.position.y = teacherArriveMode === 'office' ? SIT_Y : 0;
+          else npc.position.copy(teacherArriveMode === 'office' ? teacherDeskPos : teacherPodiumPos);
         }
       } else {
         const v = TEACHER_SPEED * dt;
@@ -459,12 +470,12 @@ export function createScheduler(ctx: SchedulerContext) {
       npc.visible = true;
       if (ctx.subjectBoard) ctx.subjectBoard.visible = false;
       if (ctx.isChatActive() && ctx.getChatNpc() === ctx.getTeacherChat()) return;   // 聊天中保持面向玩家
-      // 办公室坐姿：面朝南（0），批改作业的手臂动作
+      // 服务台后站立：面朝南（0），批改作业的手臂动作
       ud.idleT += dt;
       const t = ud.idleT;
-      npc.position.y = SIT_Y;
+      npc.position.y = 0;
       if (ctx.getTeacherChat().baseRot === undefined) npc.rotation.y = 0;
-      ud.legL.rotation.x = -1.2; ud.legR.rotation.x = -1.2;
+      ud.legL.rotation.x = ud.legR.rotation.x = 0;
       // 批改作业：手臂前伸小幅挥动（红笔批注）
       ud.armL.rotation.x = -0.7 + Math.sin(t * 3.2) * 0.1;
       ud.armR.rotation.x = -0.6 + Math.cos(t * 3.2) * 0.12;

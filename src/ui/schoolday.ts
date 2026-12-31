@@ -68,7 +68,14 @@ const lessons: Lesson[][] = [
     ],
   ],
 ];
-type Day = { term: number; schoolDay: number; period: number; bag: string; answer: number };
+type Day = {
+  assemblyDay: number;
+  term: number;
+  schoolDay: number;
+  period: number;
+  bag: string;
+  answer: number;
+};
 type UI = {
   page: (t: string, p: string) => HTMLElement;
   btn: (s: string, f: () => void, c?: string, p?: HTMLElement) => HTMLButtonElement;
@@ -80,6 +87,26 @@ type UI = {
 };
 export function schoolday(scene: T.Scene, girl: T.Group, state: Day, ui: UI) {
   const { page, btn, read, save, sound, jump, close } = ui;
+  const flag = scene.getObjectByName('school-flag')!;
+  let raising = 0;
+  const morning = () => state.period === 0 && state.assemblyDay !== state.schoolDay && !state.answer;
+  const assembly = new T.Group();
+  assembly.name = 'morning-assembly';
+  scene.add(assembly);
+  for (const side of [-1, 1])
+    for (let i = 0; i < 3; i++) {
+      const pupil = makeStudent({ top: i % 2 ? 0x32668a : 0xad3035, ponytails: side === 1, backpack: false });
+      pupil.position.set(side * 3.3, 0, 3.5 + i * 3.25);
+      pupil.rotation.y = Math.PI;
+      assembly.add(pupil);
+    }
+  function attend() {
+    if (!morning()) return;
+    previewing = -1;
+    jump('assembly');
+    raising = 0.001;
+    read('早上八点，升旗仪式开始。请面向国旗，立正，行注目礼。');
+  }
   if (!Number.isInteger(state.term) || !seasons[state.term]) state.term = 0;
   if (!Number.isSafeInteger(state.schoolDay) || state.schoolDay < 1) state.schoolDay = 1;
   if (![0, 1, 2].includes(state.period)) state.period = 0;
@@ -91,6 +118,12 @@ export function schoolday(scene: T.Scene, girl: T.Group, state: Day, ui: UI) {
   scene.add(classroom);
   classroom.name = 'season-class';
   const teacher = makeStudent({ articulated: true, backpack: false, top: 0x286666, mouth: true });
+  const receptionist = makeStudent({ top: 0x48698d, backpack: false, ponytails: true });
+  receptionist.position.set(-9.3, 0.04, 67.72);
+  receptionist.scale.setScalar(1.06);
+  receptionist.name = 'service-desk';
+  scene.add(receptionist);
+  teacher.name = 'lesson-teacher';
   teacher.position.set(5.42, 7, -38.2);
   teacher.scale.setScalar(1.16);
   teacher.rotation.y = 0.5;
@@ -205,8 +238,9 @@ export function schoolday(scene: T.Scene, girl: T.Group, state: Day, ui: UI) {
     const [title, right, b, c, clue] = lesson[state.answer + 1] as Question;
     const wrap = page(
       '第 ' + (state.period + 1) + ' 节 · ' + lesson[0] + '　' + (state.answer + 1) + '/2',
-      title,
+      '老师问，' + title,
     );
+    wrap.classList.add('lesson-answers');
     const tip = document.createElement('article');
     tip.className = 'wide';
     tip.hidden = true;
@@ -275,6 +309,7 @@ export function schoolday(scene: T.Scene, girl: T.Group, state: Day, ui: UI) {
         '。' +
         (done ? '今天放学啦！' : '今天上' + lessons[state.term].map((l) => l[0]).join('和') + '。'),
     );
+    if (morning() && state.bag !== 'desk') btn('08:00 · 参加升旗', attend, 'wide');
     if (state.bag !== 'carry' && !here(state.bag)) {
       btn(state.bag === 'desk' ? '回家取书包' : '回教室找书包', () => jump(state.bag), 'primary wide');
     } else if (state.bag === 'desk') btn('背上书包', () => moveBag('carry'), 'primary wide');
@@ -330,24 +365,57 @@ export function schoolday(scene: T.Scene, girl: T.Group, state: Day, ui: UI) {
   let wasActive = false;
   return {
     schedule,
+    get hour() {
+      if (!active) return null;
+      if (raising) return 8;
+      if (morning() && state.bag !== 'lesson') return 7.9;
+      return [8.5, 10, 16][state.period];
+    },
+    get raising() {
+      return raising > 0;
+    },
+    get lesson() {
+      return active ? subject()?.[0] || '' : null;
+    },
     get inClassroom() {
-      return active && previewing < 0 && here('lesson');
+      const p = girl.position;
+      return (
+        active &&
+        previewing < 0 &&
+        (here('lesson') || (p.y < 1 && p.z < -18 && p.z > -41 && Math.abs(p.x) < 17))
+      );
     },
     get season() {
       return active ? (previewing < 0 ? state.term : previewing) : 2;
     },
     tick(enabled: boolean, hide: boolean, dt: number) {
       active = enabled;
+      if (!enabled || hide || !here('assembly')) raising = 0;
+      if (raising) {
+        raising += dt;
+        if (raising >= 7) {
+          raising = 0;
+          state.assemblyDay = state.schoolDay;
+          save('08:00 · 参加升旗仪式');
+          read('礼毕。回教室上课啦！');
+        }
+      }
+      assembly.visible = raising > 0;
+      flag.position.y = enabled && morning() ? 1.55 + 6.27 * Math.min(raising / 6, 1) : 7.82;
+      trigger.disabled = raising > 0;
       trigger.hidden = !enabled || hide;
       if (wasActive !== enabled) {
         wasActive = enabled;
         positionBag();
       }
+      receptionist.visible =
+        enabled && state.period < 2 && girl.position.distanceToSquared(receptionist.position) < 32 * 32;
       classroom.visible = enabled && Math.abs(girl.position.y - 7) < 2 && Math.abs(girl.position.z + 30) < 25;
       if (!enabled) {
         previewing = -1;
         return;
       }
+      teacher.visible = state.period < 2;
       if (classroom.visible) {
         time += dt;
         teacher.userData.armR.rotation.z = 1.45 + Math.sin(time * 2) * 0.26;
@@ -373,8 +441,13 @@ export function schoolday(scene: T.Scene, girl: T.Group, state: Day, ui: UI) {
                 : here('desk')
                   ? '放书包'
                   : '去上课';
-      const label =
-        previewing >= 0 ? seasons[previewing] + ' · 结束预览' : seasons[state.term] + ' · ' + action;
+      const label = raising
+        ? '08:00 · 升旗中'
+        : morning() && action === '去上课'
+          ? seasons[state.term] + ' · 升旗 / 上课'
+          : previewing >= 0
+            ? seasons[previewing] + ' · 结束预览'
+            : seasons[state.term] + ' · ' + action;
       if (old !== label) {
         trigger.textContent = old = label;
       }

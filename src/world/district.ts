@@ -249,9 +249,22 @@ function apartment(scene: T.Scene) {
     outer.box(s * 2.1, 2.2, -10, 0.22, 4.4, 0.52, green);
     outer.pot(3.3 * s, -10.85);
   }
-  outer.block(0, 10, 32, 0.3);
+  // Continuous rear passage to the towpath. The lift stays in the middle.
+  outer.block(-4.5,10,23,.3);
+  outer.block(13.5,10,5,.3);
   outer.box(0, 5.2, -10, 4, 1.6, 0.3, cream);
-  outer.box(0, 3, 10, 32, 6, 0.3, cream);
+  // Both lift lobbies face the same river bank (+Z).
+  const rearWest=new Kit(outer.group,-4.5,0), rearEast=new Kit(outer.group,13.5,0);
+  windowRow(rearWest,9.9,23,6,10);
+  windowRow(rearEast,9.9,5,6,2);
+  rearWest.finish();
+  rearEast.finish();
+  outer.box(9,5.32,9.9,4,1.36,.3,cream);
+  for(const x of [7,11])outer.box(x,2.32,9.9,.2,4.64,.48,green);
+  const exit=new Kit(outer.group,9,9.69,Math.PI);
+  exit.sign(0,5.25,0,3.9,1.03,'通往河畔','RIVERSIDE', '#235746');
+  exit.finish();
+
   outer.sign(0, 5.1, -9.73, 4, 1.1, '梧桐苑', '01  /  LOBBY', '#274641');
   const entry = new Kit(outer.group, 0, -10.91, Math.PI);
   entry.sign(0, 5.15, 0, 6.7, 1.2, '梧桐苑 · 1号楼', 'WUTONG   RESIDENCE', '#274641');
@@ -260,6 +273,7 @@ function apartment(scene: T.Scene) {
   k.group.position.y = 6;
   for (const s of [-1, 1]) windowRow(k, s * 9.9, 32, 6, 14);
   for (const l of [outer, k]) {
+    l.box(0,3,9.86,5.7,6,.29,cream);
     const lift = new Kit(l.group, 0, 9.54, Math.PI);
     lift.box(0, 2.55, 0, 5, 5.1, 0.48, dark);
     for (const s of [-1, 1]) lift.box(s * 1.05, 2.15, 0.32, 2.04, 4.29, 0.21, 0x929b9b);

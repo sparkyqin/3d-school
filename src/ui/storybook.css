@@ -383,3 +383,20 @@ body:not(.kids) #lesson-visit {
     left: 14px;
   }
 }
+
+/* Keep the teacher and board visible above the lesson sheet on landscape phones. */
+@media (orientation: landscape) {
+  #foxbook:has(.lesson-answers) {
+    margin: auto auto 6px;
+    max-height: 58dvh;
+    padding: 8px 16px;
+  }
+  #foxbook:has(.lesson-answers)::backdrop { background: #14273922; }
+  #foxbook:has(.lesson-answers) p { margin: 5px 0; }
+}
+body.feeding-cat #prompt {
+  top: max(18px, env(safe-area-inset-top));
+  bottom: auto;
+  padding: 7px 15px;
+  font-size: 15px;
+}
