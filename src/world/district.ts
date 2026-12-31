@@ -1,3 +1,4 @@
+import type {HomeLayout} from './companionRoute';
 import { clubBounds } from './club';
 import { market } from './market';
 import { flatDetails } from './flat';
@@ -319,6 +320,7 @@ function apartment(scene: T.Scene) {
   const shades: T.MeshStandardMaterial[] = [];
   cushion(-11, 1.29, 1, 6.38, 0.48, 6.53, white);
   for (const side of [-1, 1]) {
+    block(-11+side*4,3.38,1.41,1.49);
     k.box(-11 + side * 4, 0.64, 3.38, 1.35, 1.24, 1.43, wood);
     k.box(-11 + side * 4, 1.29, 3.38, 1.41, 0.09, 1.49, cream);
     k.box(-11 + side * 4, 1.7, 3.38, 0.086, 0.86, 0.086, dark);
@@ -360,6 +362,7 @@ function apartment(scene: T.Scene) {
   block(-11, 1, 6.55, 6.72);
   k.table(-11, -8.2, 6, 2, 1.73);
   k.seat(-11, -6.9, 1);
+  block(-11,-6.9,1.12,.96);
   block(-11, -8.2, 6, 2);
   k.box(-11, 2.56, -8.53, 2.5, 1.48, 0.19, dark);
   k.box(-11, 2.57, -8.41, 2.33, 1.28, 0.06, 0x497b93);
@@ -405,9 +408,9 @@ function apartment(scene: T.Scene) {
   k.box(-1.9, 1.38, 1.83, 5.58, 1.74, 0.42, green);
   for (let j = 0; j < 3; j++) cushion(-3.63 + j * 1.73, 1.16, 0.71, 1.68, 0.34, 1.69, 0xa6b3a3);
   block(-1.9, 0.84, 5.53, 2.14);
-  k.table(-1.8, -2.31, 4, 1.53, 1.21);
-  block(-1.8, -2.31, 4, 1.53);
-  k.pot(-3, -2.31, 1.32);
+  k.table(-1.8, -2.85, 4, 1.53, 1.21);
+  block(-1.8, -2.85, 4, 1.53);
+  k.pot(-3, -2.85, 1.32);
   k.box(-1.8, 2.64, -9.36, 6, 3.1, 0.22, dark);
   k.box(-1.8, 2.64, -9.21, 5.79, 2.94, 0.08, 0x415362);
   k.box(-1.8, 0.52, -9, 7, 1, 1.57, wood);
@@ -592,6 +595,10 @@ export function district(scene: T.Scene) {
     }
     return null;
   }
+  function homeLayout(): HomeLayout {
+    return { walls:flat, pieces:clubBounds, bathClosed:home.fitout.closed(),
+      door:open ? [22,209.9,.19,4] : [24,211.9,4,.2] };
+  }
   function surface(p: T.Vector3, h: number, oldX: number, oldZ: number) {
     if (h === 6 && Math.abs(p.x - 24) < 17 && p.z > 195) {
       p.x = T.MathUtils.clamp(p.x, 8.78, 39.22);
@@ -599,7 +606,7 @@ export function district(scene: T.Scene) {
       repel(p, flat);
       if (p.x < 20 && p.z > 211 && document.body.classList.contains('kids')) repel(p, clubBounds);
       if (home.fitout.closed()) repel(p, [[33.39, 208.68, 0.16, 3.08]]);
-      repel(p, open ? [[22, 209.9, 0.19, 4]] : [[24, 211.9, 4, 0.2]]);
+      repel(p,[homeLayout().door]);
       if (Math.abs(p.x - 24) < 3.2) p.z = Math.min(p.z, 215.33);
       return h;
     }
@@ -658,6 +665,7 @@ export function district(scene: T.Scene) {
     action,
     use,
     surface,
+    homeLayout,
     actors: people.actors,
     get swing() {
       return play?.swing ?? 0;

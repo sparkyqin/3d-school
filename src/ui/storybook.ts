@@ -1,3 +1,4 @@
+import type {HomeLayout} from '../world/companionRoute';
 import { shopLife } from './shops';
 import { schoolday } from './schoolday';
 import { clubhouse, pals, type Piece } from '../world/club';
@@ -53,11 +54,12 @@ function load() {
 export function storybook(
   scene: T.Scene,
   girl: T.Group,
+  layout:()=>HomeLayout,
   tour: { move: (key: string) => void; open: boolean; blocked: () => boolean },
 ) {
   const state = load(),
     club = clubhouse(scene, girl),
-    pet = companion(scene, girl),
+    pet = companion(scene, girl,layout),
     rewards = keepsakes(scene, palette),
     dress = clothes(girl);
   state.layouts = restoreLayouts(state.layouts);

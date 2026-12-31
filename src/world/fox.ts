@@ -1,9 +1,12 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { companionRoute, type HomeLayout } from './companionRoute';
 import { collidePlayer } from './collision';
 
 // Assemble coloured surfaces by joint so moving ears, paws and tail stay inexpensive.
-export function companion(scene: T.Scene, girl: T.Group) {
+export function companion(scene: T.Scene, girl: T.Group, layout: () => HomeLayout) {
+  const route = companionRoute(layout);
+  let upstairs = false;
   const fox = new T.Group();
   fox.name = 'orchard-fox';
   scene.add(fox);
@@ -97,6 +100,7 @@ export function companion(scene: T.Scene, girl: T.Group) {
         p.z - 1.48 * Math.sin(yaw) + 0.98 * Math.cos(yaw),
       );
       // Interior camera looks along local -Z. Keep the companion in the lower field of view.
+      const home = p.y >= 5.8 && p.z > 196 && p.z < 218 && p.x > 8 && p.x < 40;
       if (!girl.visible && !atClub) {
         dest.set(
           p.x + 0.94 * Math.cos(yaw) - 4.6 * Math.sin(yaw),
@@ -117,17 +121,14 @@ export function companion(scene: T.Scene, girl: T.Group) {
         }
       }
       if (document.body.classList.contains('feeding-cat')) dest.set(p.x + 2.15, 0, p.z + 0.5);
-      if (atClub) {
-        if (p.x < 11.5) {
-          fox.visible = false;
-          return;
-        }
-        dest.set(Math.max(9.4, p.x - 5.3), 6.08, 214.43);
-      }
-      if (!fox.visible || fox.position.distanceToSquared(dest) > 36) {
+      if (home) {
+        if (atClub) dest.set(Math.max(9.4, p.x - 4.6), 6.08, 214.43);
+        route(p, fox.position, dest, dt, !upstairs || !fox.visible);
+      } else if (upstairs || !fox.visible || fox.position.distanceToSquared(dest) > 36) {
         fox.position.copy(dest);
-        if (atClub) fox.rotation.y = Math.PI / 2;
       }
+      upstairs = home;
+      fox.scale.setScalar(home ? 0.73 : 1);
       fox.visible = true;
       delta.subVectors(dest, fox.position);
       delta.y = 0;
@@ -137,7 +138,7 @@ export function companion(scene: T.Scene, girl: T.Group) {
       if (p.y < 0.1) collidePlayer(fox.position);
       phase += speed * dt * 2.8;
       fox.position.y =
-        (atClub ? 6.08 : p.y) +
+        (home ? 6.08 : p.y) +
         (joy > 0
           ? 0.41 * Math.abs(Math.sin(joy * Math.PI * 2))
           : moving

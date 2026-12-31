@@ -105,7 +105,9 @@ export function explore(
       );
       nav.hidden = blocked();
       guide.tick(p, yaw, nav.hidden || dialog.open);
-      if (!exempt && (first || inside)) {
+      // When an obstacle forces the camera inside the avatar, use her eye point.
+      const close = ground===0 && Math.hypot(camera.position.x-p.x,camera.position.z-p.z)<1.85;
+      if (!exempt && (first || inside || close)) {
         camera.position.copy(p);
         camera.position.y = Math.min(p.y + 3.05, ground + (inside ? Math.min(inside.top - 0.36, 4.45) : 8));
         camera.quaternion.setFromEuler(look.set(pitch, yaw, 0));

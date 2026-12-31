@@ -53,8 +53,6 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
     [-109.9, -61],
   ])
     trees.push([x, z, 7 + rand() * 4]);
-  for (const [x, z, h] of trees)
-    treeBounds.push(new T.Box3(new T.Vector3(x - 0.53, 0, z - 0.53), new T.Vector3(x + 0.53, h, z + 0.53)));
   // School radio festival. Each row shares the same cloth and cable geometry.
   const rows = [23, 40, 84];
   const cloth = new T.BufferGeometry();
@@ -82,6 +80,8 @@ export function autumn(scene: T.Scene, hero: T.Group, sun: T.DirectionalLight, h
   for (const z of [221, 258])
     for (const x of [-96, -60, -36, -12, 12, 36, 60, 96]) trees.push([x, z, 6.2 + rand() * 1.85]);
   for (const z of [-70, -38, 38, 70]) trees.push([109.9, z, 7 + rand() * 2]);
+  for (const [x,z,h] of trees)
+    treeBounds.push(new T.Box3(new T.Vector3(x-.56,0,z-.56),new T.Vector3(x+.56,h,z+.56)));
   branches(scene, trees);
   // Foliage clusters in three dimensions; transparent gaps allow sun and sky through.
   const leaves = spray(),

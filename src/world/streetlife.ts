@@ -1,3 +1,4 @@
+import { cameraStops } from './collision';
 import { fixture } from './daylight';
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -156,6 +157,14 @@ function display(
   }
 }
 export function storefront(k: Kit, index: number, kind: number, name: string, bg: string) {
+  const guard=(u:number,v:number,w:number,d:number,bottom:number,height:number)=>{
+    const c=Math.cos(k.angle),s=Math.sin(k.angle);
+    const x=k.group.position.x+c*u+s*v,z=k.group.position.z+c*v-s*u;
+    const hw=(Math.abs(w*c)+Math.abs(d*s))/2,hd=(Math.abs(w*s)+Math.abs(d*c))/2;
+    cameraStops.push({x0:x-hw,x1:x+hw,z0:z-hd,z1:z+hd,bottom,height});
+  };
+  guard(0,7.94,14.6,.32,0,6.1);
+  guard(0,9.29,14.1,2.19,3.53,4.75);
   const awn = new T.Mesh(canopy, fabric(bg, kind === 2 || kind === 4 || kind === 1));
   awn.castShadow = true;
   awn.receiveShadow = true;
@@ -176,6 +185,7 @@ export function storefront(k: Kit, index: number, kind: number, name: string, bg
   k.box(0, 3.92, 10.25, 14.06, 0.076, 0.073, metal);
   // Projecting blade visible in both directions. Keep posts and boards off the walking line.
   const sx = index % 2 ? -6.82 : 6.82;
+  guard(sx,10.72,.23,1.46,3.56,5.96);
   k.box(sx, 5.84, 9.9, 0.13, 0.12, 3.11, metal);
   for (const dz of [-0.45, 0.45]) k.box(sx, 5.58, 10.72 + dz, 0.047, 0.53, 0.052, metal);
   k.box(sx, 4.52, 10.72, 0.155, 1.78, 1.35, metal);

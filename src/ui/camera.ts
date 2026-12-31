@@ -2,7 +2,7 @@
 // 从 main.ts 抽取。相机由独立 camYaw/camPitch 状态驱动，不从相机读回角度，
 // 避免"位置→朝向→位置"正反馈导致绕角色旋转。
 
-import { colliders } from '../world/collision';
+import { colliders,cameraStops } from '../world/collision';
 import * as THREE from 'three';
 import { HOME, HOME_DOOR } from '../systems/commute';
 import { MAIN, LIB, CAF, GYM, DORM, LAB, ADMIN } from '../world/config';
@@ -72,6 +72,12 @@ function protectView(player: THREE.Vector3, eye: THREE.Vector3) {
       continue;
     box.min.set(c.x0 - 0.08, 0, c.z0 - 0.08);
     box.max.set(c.x1 + 0.08, c.height ?? 10, c.z1 + 0.08);
+    clip(box);
+  }
+  for(const c of cameraStops){
+    if(Math.abs(player.x-c.x0)>27||Math.abs(player.z-c.z0)>27)continue;
+    box.min.set(c.x0-.12,c.bottom-.12,c.z0-.12);
+    box.max.set(c.x1+.12,c.height!+.12,c.z1+.12);
     clip(box);
   }
   for (const tree of treeBounds) clip(tree);

@@ -763,6 +763,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
       k.box(s * 4.3, 3.85, 7.98, 4.76, 0.09, 0.17, iron);
       k.box(s * 4.34, 4.41, 7.95, 5.14, 0.15, 0.36, iron);
       k.pot(s * 6.19, 8.91, 0.12);
+      k.block(s*6.19,8.91,.9,.9,2.1);
     }
     entrance(k, 8, 3.6);
     k.box(0, 5.26, 7.92, w, 1.54, 0.51, oak);
@@ -820,6 +821,7 @@ export function architecture(scene: T.Scene, towers: any[]) {
           r.shelf(xx, zz, 3.94, kind);
           r.block(xx, zz + 0.25, 4, 0.72);
         } else if (kind === 4) {
+          r.block(xx,zz,5.4,.96,2.1);
           for (let j = 0; j < 4; j++) r.pot(xx + (j - 1.5), zz);
         } else {
           const { proxy, points } = seating!;

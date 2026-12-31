@@ -4,6 +4,8 @@
 import { WORLD_MIN, WORLD_MAX } from './config';
 
 export interface Collider { x0: number; x1: number; z0: number; z1: number; height?: number; }
+// Overhead objects and open doorways stop a third-person camera, never the walker.
+export const cameraStops: (Collider & {bottom:number})[]=[];
 export const colliders: Collider[] = [];
 export function addCollider(x0: number, x1: number, z0: number, z1: number, height=10): void { colliders.push({ x0, x1, z0, z1, height }); }
 export const girlRadius = 0.6;

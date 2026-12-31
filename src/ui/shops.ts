@@ -31,19 +31,40 @@ const books = [
 ];
 export function shopLife(scene: T.Scene, girl: T.Group, ui: UI) {
   const { page, btn, save, close, sound } = ui;
-  const staff = Array.from({ length: 4 }, (_, i) => {
-    const actor = makeStudent({
-      articulated: true,
+  // One identity per shop. Share immutable geometry and materials across matching uniforms.
+  const uniforms = [
+    [0xeebaa9, 0x674057, 0x3c232b],
+    [0xb7d6cf, 0x265058, 0x542922],
+    [0xdfacc7, 0x60344f, 0x292130],
+    [0xf3cc91, 0x824237, 0x412825],
+    [0xd3c6eb, 0x584d79, 0x6f4332],
+  ].map(([top, bottom, hair]) => {
+    const model = makeStudent({
       backpack: false,
-      top: [0x287675, 0x783e35, 0x344a75, 0xac6538][i],
+      top,
+      bottom,
+      hair,
       mouth: true,
-      ponytails: i % 2 === 1,
+      ponytails: true,
+      ribbon: true,
     });
+    model.userData.head.name = 'clerk-head';
+    return model.children[0];
+  });
+  const staff = shops.map((s, i) => {
+    const actor = new T.Group(),
+      style = (i + s.kind) % uniforms.length;
+    actor.add(uniforms[style].clone());
     actor.name = 'shopkeeper';
-    actor.visible = false;
+    actor.userData = { shop: s.name, style };
     actor.scale.setScalar(1.08);
+    actor.visible = false;
+    const co = Math.cos(s.a),
+      si = Math.sin(s.a);
+    actor.position.set(s.x + 4 * co - 5.76 * si, 0.06, s.z - 4 * si - 5.76 * co);
+    actor.rotation.y = s.a;
     scene.add(actor);
-    return actor;
+    return { actor, head: actor.getObjectByName('clerk-head')! };
   });
   type Shop = (typeof shops)[number];
   function inside() {
@@ -58,22 +79,13 @@ export function shopLife(scene: T.Scene, girl: T.Group, ui: UI) {
     );
   }
   function tick() {
-    let i = 0;
-    for (const s of shops) {
-      if (Math.hypot(s.x - girl.position.x, s.z - girl.position.z) > 19 || i === staff.length) continue;
-      const g = staff[i++],
-        co = Math.cos(s.a),
-        si = Math.sin(s.a);
-      g.visible = true;
-      g.position.set(s.x + 4 * co - 5.76 * si, 0.06, s.z - 4 * si - 5.76 * co);
-      g.rotation.y = s.a;
-      g.userData.head.rotation.y = T.MathUtils.clamp(
-        Math.sin(Math.atan2(girl.position.x - g.position.x, girl.position.z - g.position.z) - s.a),
-        -0.62,
-        0.62,
-      );
+    for (const { actor, head } of staff) {
+      actor.visible = actor.position.distanceToSquared(girl.position) < 42 ** 2;
+      if (!actor.visible) continue;
+      const angle =
+        Math.atan2(girl.position.x - actor.position.x, girl.position.z - actor.position.z) - actor.rotation.y;
+      head.rotation.y = T.MathUtils.clamp(Math.sin(angle), -0.62, 0.62);
     }
-    while (i < staff.length) staff[i++].visible = false;
   }
   function read(s: Shop, book: string[], n: number) {
     page('📖 ' + book[0] + '　' + n + '/3', book[n]);

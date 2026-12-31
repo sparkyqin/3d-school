@@ -1908,7 +1908,7 @@ const tour=explore(camera,girl,([_,x,z,angle,height=0])=>{
   camera.position.set(x+Math.sin(angle)*9.4,3.98,z+Math.cos(angle)*9.4)
   Object.keys(keys).forEach(k=>keys[k]=false)
 },()=>!!(stateLock||radio.open||elev.active||commute.rideActive||commute.atHome||fadePhase||chat.active||quiz.state.active||firstDay.uiActive||commute.pickupActive||readingBook||canteen.menuActive||reading.active||trip.active||typing.active||detective.active||jobs.active||blackboard.active||suya.active||finale.active),{level:()=>PERF,cycle:cycleQuality})
-const book=storybook(scene,girl,tour)
+const book=storybook(scene,girl,town.homeLayout,tour)
 kidsLesson=book.lesson;
 // 启动：状态 UI + 属性 UI + NPC 初始路由
 updateStateUI();
@@ -1926,7 +1926,7 @@ loadLightProbe(renderer);
 // 调试钩子：仅当 URL 带 #debug 时暴露内部状态供自动化验证，不影响正常游戏
 if (location.hash === '#debug') {
   window.__game = {
-    scene, camera, renderer, girl, colliders, cars, npcs, bball, stats, sun, hemi,
+    scene, camera, renderer, girl, colliders, homeLayout: town.homeLayout, cars, npcs, bball, stats, sun, hemi,
     hoopPos, hourNow, collidePlayer, enterState, exitState, tryInteract, removeBall,
     findPath, updateNPCs, friendships, accessibleBuildings,
     commute: { arriveHome: () => commute.arriveHome(), leaveHomeToNextDay: () => commute.leaveHomeToNextDay() },
