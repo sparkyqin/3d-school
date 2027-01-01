@@ -65,6 +65,16 @@ export function ground(scene: T.Scene) {
   path([38, 202, 38, 298, 140, 298], 6, '#a8a8a2');
   for (const x of [-118, -161, 36, 142]) path([x, -15, x, -124], 4, '#b6b4a9');
   for (let i = 0; i < 25; i++) rect(-100 + 4 * i, 232, 3, 0.14, '#ebe4ce');
+  // East access lane curves round the south edge of the school.
+  const lane = [
+    95, 8, 95, 188, 94, 195, 90, 199, 84, 201, -82, 201, -92, 198, -96, 190, -96, 68, -83, 38, -83, 12,
+  ];
+  path(lane, 11, '#cec8b9');
+  path(lane, 6.7, '#8b8b89');
+
+  path([43, 201, 43, 286, 50, 300], 5, '#959187');
+  path([-80, 149, -5, 149, 2, 153, 9, 159, 11, 192], 4, '#e5daca');
+  for (const x of [-71, -18]) path([x, 42, x, 146], 3.6, '#c6baac');
   const road = '#646972',
     paint = '#efece1';
   for (const [line, width] of [
@@ -95,9 +105,12 @@ export function ground(scene: T.Scene) {
       }
   }
   for (const x of [-20, 66]) for (let i = 0; i < 5; i++) rect(x + i * 0.68, 0, 0.31, 15, paint);
-  for (let i = -10; i < 10; i++) {
-    const u = i * 2;
-    for (const s of [-1, 1]) path([u, 1, u + s * 6, 7], 0.11, '#e8b644');
+  for (const s of [-1, 1]) {
+    for (let j = 0; j < 5; j++) rect(s * (50 + j * 0.78), s * 4, 0.25, 7.43, paint);
+    rect(0, s * 7.62, 34, 0.18, '#e7c47b');
+    for (let i = -7; i <= 7; i++)
+      for (const dir of [-1, 1])
+        path([2 * i, 0, 2 * i + dir * 3.6, s * 3.8, 2 * i, s * 7.6], 0.125, '#efcc87');
   }
   // Oval running lanes, two half pitches and the eastern row of courts.
   rect(47, 126, 71, 117, '#688e76');

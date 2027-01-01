@@ -41,7 +41,26 @@ sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.normalBias = 0.038;
 sun.shadow.bias = -0.00028;
 scene.add(sun, sun.target, new T.HemisphereLight(0xe2f1ff, 0xf4d7c0, 1.74));
-scene.background = new T.Color(0xafd9f0);
+const sky = new T.Mesh(
+  new T.SphereGeometry(570, 32, 20),
+  new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    vertexShader: `varying float elevation;
+ void main(){
+ elevation=normalize(position).y;
+ gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+ }`,
+    fragmentShader: `varying float elevation;
+ void main(){
+ gl_FragColor=vec4(mix(vec3(.82,.88,.91),vec3(.15,.48,.89),smoothstep(-.04,.79,elevation)),1.);
+ #include <colorspace_fragment>
+ }`,
+  }),
+);
+sky.frustumCulled = false;
+sky.renderOrder = -1;
+scene.add(sky);
 const fog = new T.Fog(0xdce7e8, 56, 247);
 scene.fog = fog;
 const traffic = city(scene);
@@ -71,7 +90,7 @@ function footShadow(root: T.Group, actor: T.Group, y: number) {
 const p = girl.position,
   trail: T.Vector3[] = [];
 const stops: [string, number, number, number][] = [
-  ['科技三路 · 校门', -0.5, 10.7, Math.PI - 0.28],
+  ['科技三路 · 校门', -0.5, 10.7, Math.PI - 0.062],
   ['过街天桥', 34, 0, Math.PI / 2],
   ['教学楼庭院', -44, 81, 0],
   ['田径场', 35, 161, 0],
@@ -92,7 +111,7 @@ let mx = 0,
 const keys = new Set<string>();
 function visit(i: number) {
   const [, x, z, a] = stops[i];
-  go(x, z, a, i === 1 ? 0.32 : i === 0 ? -0.045 : i === 8 ? -0.26 : 0.11, i === 1);
+  go(x, z, a, i === 1 ? 0.32 : i === 0 ? 0.165 : i === 8 ? -0.26 : 0.11, i === 1);
 }
 function go(x: number, z: number, a: number, look: number, onBridge = false) {
   bridge = onBridge;
@@ -298,6 +317,7 @@ for (const s of [-1, 1])
         new T.Vector3(37 + i * 0.4, 7.2 - i / 6, s * 14 + 2.3),
       ),
     );
+const gateView = new T.Vector3(-0.5, 0, 10.7);
 function view() {
   if (overview) {
     girl.visible = true;
@@ -342,13 +362,19 @@ function view() {
   target.y += 1.39;
   ray.origin.copy(target);
   ray.direction.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-  let d = roomAt(p) >= 0 ? 0 : bridge ? 3.45 : 5.4;
+  // Pull back for the street elevation, then ease into a following camera.
+  const approach = bridge
+    ? 0
+    : (1 - T.MathUtils.smoothstep(p.distanceTo(gateView), 0.3, 6)) *
+      T.MathUtils.smoothstep(-Math.cos(yaw), 0.92, 0.995) *
+      (1 - T.MathUtils.smoothstep(Math.abs(pitch - 0.165), 0.01, 0.16));
+  let d = roomAt(p) >= 0 ? 0 : bridge ? 3.45 : 5.4 + approach * 11.4;
   for (const b of obstructions) if (ray.intersectBox(b, hit)) d = Math.min(d, hit.distanceTo(target) - 0.2);
   if (ray.direction.y < 0) d = Math.min(d, (target.y - 0.23) / -ray.direction.y);
   girl.visible = d > 0.95;
   ray.at(girl.visible ? d : 0, eye);
   camera.position.copy(eye);
-  camera.rotation.set(-pitch - (girl.visible ? 0.105 : 0), yaw, 0, 'YXZ');
+  camera.rotation.set(0.402 * approach - pitch - (girl.visible ? 0.105 : 0), yaw, 0, 'YXZ');
 }
 const hint = $('#hint'),
   door = $('#door') as HTMLButtonElement;
@@ -368,10 +394,12 @@ function info() {
     if (x > 40 && z < -21 && x < 146) return '丹轩梓园';
     if (x < -106 && z < -15) return '枫叶新新家园';
     if (x < -105 && z > 31 && z < 88) return '银河科技公寓';
-    if ((x > 90 && x < 144 && z > 10) || (x > 40 && z > 202)) return '万科金域国际';
+    if ((x > 101 && x < 144 && z > 10) || (x > 40 && z > 202)) return '万科金域国际';
     if (z < -21) return '科技三路北侧';
+    if (x > 15 && x < 41 && z > 206 && z < 230) return '美术馆';
     if (z > 194) return '南侧街区';
     if (x < -90 || (x < -74 && z < 58)) return '校园西侧';
+    if (x > 88 && x < 101 && z > 16 && z < 192) return '万科金域国际西侧';
     if (x > 88) return '高新一路街区';
     if (x > 58 && z > 75 && z < 173) return '篮球场';
     if (x > 12 && z > 64) return '田径场';
@@ -453,6 +481,7 @@ function frame(now: number) {
     sun.position.set(p.x - 45, 104, p.z + 56);
   }
   info();
+  traffic.setTime(school.hour());
   traffic.tick(dt, p, buddy.fox.position);
   walkers(t);
   view();

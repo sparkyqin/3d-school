@@ -33,6 +33,13 @@ with sync_playwright() as pw:
       function at(x,y,z){
         if(Math.hypot(x-p.x,y-p.y,z-p.z)>.15)throw Error('stuck '+p.toArray());
       }
+      window.verifyTower=()=>{
+        const [h,m]=g.school.hour().split(':').map(Number);
+        const rot=name=>g.scene.getObjectByName('tower-'+name).rotation.z;
+        if(Math.abs(rot('hour')-(h+m/60)*Math.PI/6)>1e-6||
+          Math.abs(rot('minute')-m*Math.PI/30)>1e-6)throw Error('tower clock');
+      };
+      verifyTower();
       walk(0,14);at(-.5,0,24.7);
       walk(0,60.3);walk(-37,0);at(-37.5,0,85);
       g.visit(0);walk(0,-5);if(p.z<8.5)throw Error('road');
@@ -48,6 +55,12 @@ with sync_playwright() as pw:
         g.go(x,14,0,.1);tick(120);walk(0,-28);at(x,0,-14);
         walk(0,28);at(x,0,14);
       }
+      for(const x of [-72.25,82]){
+        g.go(x,14,Math.PI,0);walk(0,9);
+        if(p.z>20)throw Error('side fence');
+      }
+      g.go(95,14,Math.PI,0);walk(0,177);at(95,0,191);
+      g.go(85,201,0,0);walk(-164,0);at(-79,0,201);
       g.visit(0);document.querySelector('#map').click();tick()
     }""")
     assert js("""()=>{
@@ -76,7 +89,7 @@ with sync_playwright() as pw:
       window.bindDay=()=>{
         plan.click();press('去操场升旗');tick(126);
         if(g.school.state.assemblyDay!==g.school.state.schoolDay)throw Error('flag');
-        plan.click();press('去教室');check(-44,0,70);
+        verifyTower();plan.click();press('去教室');check(-44,0,70);
         door.click();tick();door.click();tick();
       };
       for(let d=0;d<4;d++){

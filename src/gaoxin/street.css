@@ -272,3 +272,9 @@
 .gx #hint {
   max-width: 44vw;
 }
+@media (orientation: landscape) {
+  .gx #hint {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    padding: 6px 12px;
+  }
+}

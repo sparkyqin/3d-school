@@ -314,6 +314,7 @@ export function day(
   }
   return {
     state,
+    hour,
     action,
     tick,
     schedule,

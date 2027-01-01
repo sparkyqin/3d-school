@@ -1,3 +1,4 @@
+import { frontage } from './front';
 import * as T from 'three';
 import { Kit } from '../world/architecture';
 import { branches } from '../world/landscape';
@@ -34,7 +35,8 @@ export function city(scene: T.Scene) {
     k.block(x, z, w, d, h);
   }
   function building(x: number, z: number, w: number, d: number, n: number, kind = 'school', raised = 0) {
-    const school = kind === 'school',
+    const street = kind === 'front';
+    const school = street || kind === 'school',
       glass = kind === 'office',
       step = school ? 3.65 : 3.2,
       H = n * step;
@@ -42,7 +44,7 @@ export function city(scene: T.Scene) {
     // Leave the lower storey open for the playable rooms, built in rooms.ts.
     if (raised) b(x, (H + raised) / 2, z, w, H - raised, d, col);
     else solid(x, z, w, H, d, col);
-    b(x, H + 0.31, z, w + 0.48, 0.62, d + 0.48, school ? brick : stone);
+    b(x, H + 0.31, z, w + 0.48, 0.62, d + 0.48, school ? (street ? ivory : brick) : stone);
     b(x, H + 0.65, z, w + 0.7, 0.14, d + 0.66, ivory);
     b(x - w * 0.27, H + 1.6, z, w * 0.19, 2.1, d * 0.52, col);
     for (const s of [-1, 1]) {
@@ -53,23 +55,31 @@ export function city(scene: T.Scene) {
         b(x, y - step * 0.3, f, w + 0.22, 0.15, 0.56, glass ? metal : milk);
         if (school) {
           b(x, y + 0.75, f, w - 0.4, 0.07, 0.23, ivory);
-          if (j > 0) b(x, y - 1.59, f, w - 0.58, 0.72, 0.155, 0xefd774);
+          if (j > 0) b(x, y - 1.59, f, w - 0.58, 0.72, 0.155, street ? 0xe5d595 : 0xefd774);
         }
         b(x + (s * w) / 2, y, z, 0.2, step * 0.61, d - 0.98, glass ? 0x526a7a : 0x47606a);
       }
-      const count = Math.ceil(w / (school ? 3.3 : 4.5));
+      const count = Math.ceil(w / (street ? 2.53 : school ? 3.3 : 4.5));
       for (let j = 0; j <= count; j++) {
         let a = x - w / 2 + (w * j) / count;
         b(
           a,
           (H + raised) / 2,
           f,
-          H > 65 ? 0.22 : j % 4 ? 0.33 : 1,
+          street ? 0.45 : H > 65 ? 0.22 : j % 4 ? 0.33 : 1,
           H - raised,
           0.52,
-          glass ? 0xa5b1ae : j % 4 ? ivory : brick,
+          glass ? 0xa5b1ae : street ? ivory : !school ? (j % 3 ? col : milk) : j % 4 ? ivory : brick,
         );
-        if (school && j < count) b(a + w / count / 2, (H + raised) / 2, f, 0.09, H - raised, 0.26, milk);
+        if (street && j < count) {
+          for (let floor = 0; floor < n; floor++) {
+            const h = step * (floor + 0.54);
+            b(a + (w / count) * 0.5, h, f + s * 0.119, 0.075, 2.18, 0.086, metal);
+            b(a + (w / count) * 0.5, h - 0.49, f + s * 0.119, w / count - 0.4, 0.069, 0.09, metal);
+            b(a + (w / count) * 0.5, h - 1.06, f + s * 0.17, w / count - 0.42, 0.08, 0.28, metal);
+          }
+        } else if (school && j < count)
+          b(a + w / count / 2, (H + raised) / 2, f, 0.09, H - raised, 0.26, milk);
       }
       for (let j = -2; j <= 2; j++)
         b(
@@ -81,7 +91,7 @@ export function city(scene: T.Scene) {
           school ? 1.3 : 0.56,
           glass ? ivory : school ? brick : col,
         );
-      if (school && !raised) {
+      if (school && !raised && (!street || s > 0)) {
         b(x + w * 0.32, H / 2, f, 5, H + 0.8, 1, brick);
         b(x, 1.6, f + s * 0.18, 5, 3.2, 0.41, metal);
         b(x, 3.4, f + s * 1.24, 7, 0.24, 2.74, ivory);
@@ -103,8 +113,21 @@ export function city(scene: T.Scene) {
         for (const t of [11, 17.5, 24]) solid(x, z + t, 0.68, 14.6, 0.7, ivory);
       }
   }
-  building(-42, 32, 58, 21, 5);
-  building(24, 35, 34, 19, 5);
+  building(-42, 32, 58, 21, 6, 'front');
+  // Narrow red window bay on the front elevation.
+  b(-21.1, 16.82, 20.74, 3.08, 8.65, 1.44, 0xdb462c);
+  b(-21.1, 18.7, 19.98, 0.88, 1.09, 0.1, 0x823021);
+  for (let j = 0; j < 9; j++) b(-21.1, 13.1 + j * 0.94, 20, 3.05, 0.022, 0.06, 0xb53823);
+  // Courtyard links, including the short span leading to the first wing.
+  for (let j = 1; j < 5; j++) {
+    b(-18, j * 3.65, 50.25, 3.5, 0.35, 15.5, ivory);
+    for (const side of [-1, 1]) b(-18 + side * 1.6, j * 3.65 + 0.62, 50.25, 0.18, 1.16, 15.5, brick);
+  }
+  solid(-18, 50.25, 0.62, 14.6, 0.62, ivory);
+  for (const z of [83, 119, 158]) building(-83, z, 10, 11, 2);
+  building(-82, 177, 11, 13, 2);
+  building(24, 35, 34, 19, 5, 'front');
+  building(34, 50, 14, 11, 4);
   building(52, 43, 19, 26, 3);
 
   building(-58, 177, 33, 13, 3);
@@ -117,17 +140,41 @@ export function city(scene: T.Scene) {
     for (const side of [-1, 1]) b(-6.5, 3.65 * (j + 0.54), -36 + side * 7.4, 6, 2.1, 0.15, 0x496580);
   building(25, -66, 13, 63, 5);
   building(93, -41, 91, 26, 8, 'home');
-  for (const z of [48, 130]) building(121, z, 35, 58, 23, 'office');
+  for (const z of [48, 134]) building(121, z, 35, 58, 23, 'office');
+  // Two commercial frontages facing the access lane by the playing field.
+  const shops = ['民宿', '文具店', '小野猫花艺生活馆', '每一天便利店'];
+  for (const [i, z] of [42, 76, 116, 147].entries()) {
+    solid(102, z, 3, 4.55, 13, 0xc7bbaa);
+    b(100.44, 1.69, z, 0.12, 3.12, 12.7, metal);
+    for (let j = -3; j <= 3; j++) {
+      b(100.33, 1.69, z + j * 1.76, 0.15, 2.98, 1.62, 0x59757b);
+      b(100.19, 1.47, z + j * 1.76, 0.12, 0.093, 1.65, ivory);
+    }
+    b(99.89, 3.29, z, 1.71, 0.16, 12.98, ivory);
+    sign(
+      100.19,
+      3.97,
+      z,
+      11.96,
+      1.16,
+      shops[i],
+      '',
+      -Math.PI / 2,
+      ['#357366', '#914538', '#234859', '#b93c34'][i],
+    );
+  }
   building(109, 251, 41, 76, 26, 'office');
   building(65, 254, 35, 70, 25, 'office');
-  building(119, 89, 30, 22, 19, 'office');
+  building(28, 217, 22, 14, 3, 'home');
+  sign(28, 4.7, 209.59, 14, 1.76, '美术馆', '', Math.PI, '#484440');
+  building(119, 91, 30, 22, 19, 'office');
   sign(65, 12, 218.56, 28, 4, '万科金域国际', 'JINYU INTERNATIONAL', Math.PI);
   sign(121, 6, 18.56, 23, 3, '万科金域国际', 'JINYU INTERNATIONAL', Math.PI);
   for (let j = 0; j < 4; j++) {
     building(-133 - j * 4, -39 - j * 38, 23, 19, 8, 'home');
     building(-183 - j * 6, -17 - j * 42, 33, 18, 8, 'home');
     building(208, -85 + j * 78, 31, 52, 14, 'home');
-    for (const z of [216, 254]) building(-98 + j * 37, z, 28, 18, 7, 'home');
+    for (const z of [216, 254]) if (z !== 216 || j !== 3) building(-98 + j * 37, z, 28, 18, 7, 'home');
     building(-77 + j * 57, -156, 46, 29, 11, 'home');
   }
   for (let j = 0; j < 4; j++) {
@@ -169,8 +216,19 @@ export function city(scene: T.Scene) {
     for (let j = 0; j <= len; j += 5) edge(j - len / 2, 1.1, 0.55, 2.2, 0.55, ivory);
     k.block(x, z, side ? 0.54 : len, side ? len : 0.54, 2.2);
   }
-  fence(-41, 20, 66);
-  fence(48, 20, 80);
+  fence(-46, 20, 49);
+  // Breaks in the masonry at the two side portals are closed by metal bars.
+  for (const [x, w] of [
+    [-72.25, 3.5],
+    [82, 4],
+  ]) {
+    for (const side of [-1, 1]) solid(x + (side * w) / 2, 20, 0.54, 2.62, 0.61, stone);
+    for (let i = 0; i < 16; i++) b(x + (i / 16 - 0.5) * w, 1.17, 20, 0.05, 2.24, 0.08, metal);
+    for (const y of [0.24, 1.84, 2.21]) b(x, y, 20, w, 0.07, 0.12, metal);
+    k.block(x, 20, w, 0.14, 2.3);
+  }
+  fence(50.75, 20, 58.5);
+  fence(86, 20, 4);
   fence(88, 107, 174, true);
   fence(-1, 194, 178);
   fence(-90, 126, 136, true);
@@ -179,68 +237,8 @@ export function city(scene: T.Scene) {
   fence(-69, -21, 38);
   fence(-7, -21, 66);
   fence(94, -21, 108);
-  // The entrance is open between two orange stair towers, not an arch.
+  const setTime = frontage(scene, k);
   const red = 0xe34722;
-  for (const side of [-1, 1]) {
-    const x = side > 0 ? 9.3 : -10.4,
-      z = side > 0 ? 25 : 24;
-    solid(x, z + 3, 5.5, 20.8, 8, red);
-    solid(x + side * 0.65, z - 1.6, 3.66, 18.5, 1.52, 0x273642);
-    for (let j = 0; j < 31; j++) {
-      b(x + side * 0.65, 0.4 + j * 0.58, z - 2.4, 3.54, 0.515, 0.12, j % 3 ? 0x658699 : 0x4f7588);
-    }
-    for (let i = -1; i <= 1; i++) b(x + side * 0.65 + i * 0.9, 9.2, z - 2.51, 0.068, 18.4, 0.08, metal);
-    b(x, 20.89, z - 0.48, 5.8, 0.23, 1.85, red);
-    b(x + side * 0.65, 18.37, z - 2.4, 4.05, 0.42, 0.92, metal);
-    if (side > 0) {
-      const clock = new T.Group();
-      clock.position.set(x + 0.65, 15.89, z - 2.65);
-      scene.add(clock);
-      b(x + 0.65, 15.89, z - 2.57, 2.36, 2.36, 0.14, milk);
-      const ink = new T.MeshBasicMaterial({ color: 0x1b3240 });
-      for (let j = 0; j < 14; j++) {
-        const a = (j * Math.PI) / 6,
-          h = j === 12 ? 0.54 : j === 13 ? 0.85 : 0.14,
-          r = j < 12 ? 0.96 : h / 2;
-        const mark = new T.Mesh(new T.BoxGeometry(0.085, h, 0.06), ink);
-        mark.position.set(Math.sin(a) * r, Math.cos(a) * r, -0.04);
-        mark.rotation.z = -a;
-        clock.add(mark);
-      }
-    }
-  }
-  solid(-13.2, 19.6, 15, 5.24, 1.14, red);
-  for (let j = 1; j < 15; j++) b(-20.7 + j, 2.62, 19.017, 0.021, 5.22, 0.034, 0xb73622);
-  for (let j = 1; j <= 8; j++) b(-13.2, j * 0.6, 19.01, 15, 0.022, 0.033, 0xb73622);
-  sign(
-    -9.61,
-    3.24,
-    18.96,
-    7.52,
-    2.15,
-    '西安高新第一小学',
-    'XI’AN GAOXIN   NO. 1   PRIMARY SCHOOL',
-    Math.PI,
-    '#dc4222',
-  );
-  sign(-16.93, 3.15, 18.93, 5.58, 2.55, '欢迎返校', '科技三路 10 号', Math.PI, '#252c34');
-  solid(-13.21, 18.24, 14.95, 0.49, 0.89, ivory);
-  for (let j = 0; j < 66; j++)
-    k.leaves.push([
-      -20.26 + j * 0.216,
-      0.68,
-      18.21,
-      0.28,
-      0.25 + 0.09 * Math.sin(j * 3),
-      0.34,
-      j % 3 ? 0x617642 : 0x9e3030,
-    ]);
-  for (const side of [-1, 1])
-    for (let i = 0; i < 5; i++) {
-      const x = side * (4 + i * 1.42);
-      solid(x, 16, 0.2, 0.76, 0.2, metal);
-      for (const y of [0.31, 0.56]) b(x, y, 16, 0.215, 0.124, 0.215, 0xffc547);
-    }
   // Extend the teaching block's coloured fins around the ends of the wings.
   for (const z of [65, 100, 135]) {
     solid(-9.84, z, 5.34, 19.7, 14.4, red);
@@ -311,7 +309,7 @@ export function city(scene: T.Scene) {
   for (let i = -3; i <= 5; i++)
     for (const s of [-1, 1]) {
       const x = i * 26 + 11;
-      if ((x > 26 && x < 58) || x === -93) continue;
+      if ((x > 26 && x < 58) || x === -93 || (s > 0 && Math.abs(x) < 17)) continue;
       solid(x, s * 9, 0.15, 6, 0.15, metal);
       b(x, 6, s * 8.3, 0.14, 0.14, 1.55, metal);
       b(x, 5.87, s * 7.57, 0.51, 0.16, 0.88, milk);
@@ -322,18 +320,24 @@ export function city(scene: T.Scene) {
     k.block(x, z, 0.59, 0.59, 8);
   }
   for (let x = -80; x < 149; x += 8)
-    if (Math.abs(x) > 10 && (x < 28 || x > 54)) {
+    if (Math.abs(x) > 16 && (x < 28 || x > 54)) {
       tree(x, 10);
       tree(x, -10);
     }
   for (let z = 55; z < 190; z += 9) {
     tree(84, z);
-    tree(-86, z);
+    if (![83, 119, 158, 177].some((a) => Math.abs(z - a) < 7)) tree(-86, z);
     if (z < 151 && (z < 112 || z > 134) && z !== 73 && z !== 109 && z !== 145) tree(9, z, 3.7);
   }
   for (let x = -80; x < 85; x += 8) tree(x, 190);
   for (let z = -125; z < 295; z += 10) if (Math.abs(z) > 19) tree(149, z);
   for (let z = 37; z < 190; z += 8) tree(-106, z);
+  for (let z = 27; z < 192; z += 11) tree(90.4, z, 4.7);
+  for (let x = -74; x < 89; x += 9) tree(x, 207, 4.9);
+  for (let z = 31; z <= 53; z += 7) {
+    tree(-4.8, z, 3.6);
+    tree(5.2, z, 3.8);
+  }
   for (const z of [81, 119]) for (const x of [-65, -29, -10]) tree(x, z, 3.6);
   // Small planting beds along the sides of the main walk.
   for (const x of [-5.8, 6.5])
@@ -402,7 +406,7 @@ export function city(scene: T.Scene) {
     return car;
   });
   // One distance per lane. A car already on the crossing clears it first.
-  const positions = cars.map((_, i) => Math.floor(i / 2) * 127 - 254);
+  const positions = cars.map((_, i) => Math.floor(i / 2) * 127 - 225);
   const speeds = cars.map(() => 6);
   const crossings = [-115, -85, 148, 178];
   const near = (x: number) => crossings.find((v) => Math.abs(x - v) <= 1.95);
@@ -428,7 +432,7 @@ export function city(scene: T.Scene) {
     const at = near(x);
     return at !== undefined && cars.some((car) => Math.abs(car.position.x - at) < 4.85);
   }
-  return { tick, near, wait };
+  return { tick, near, wait, setTime };
 }
 export function roadZ(x: number) {
   return Math.max(0, (-100 - x) * 0.525);
