@@ -321,6 +321,7 @@ export function storybook(
     btn('☀️ 休息', settings);
     btn('🏠 回家', () => jump('living'));
     btn('🏫 回学校', () => jump('campus'));
+    btn('🗺 西安高新一小', () => location.assign('?kids=1&visit=gaoxin'));
     btn('🛏 布置房间', room);
     book.querySelector('header button')!.addEventListener('click', () => read(summary.innerText, true));
     read(done ? '去美术馆看看你的画吧。' : line);

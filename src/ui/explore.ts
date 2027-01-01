@@ -57,6 +57,10 @@ export function explore(
     travel(visits[key]);
     document.body.classList.toggle('exploring', key !== 'campus' || document.body.classList.contains('kids'));
   };
+  const local = document.createElement("button");
+  local.textContent = "西安高新一小 · 实景街区";
+  local.onclick = () => location.assign("?kids=1&visit=gaoxin");
+  dialog.querySelector("section")!.append(local);
   for (const [key, [name]] of Object.entries(visits)) {
     const button = document.createElement('button');
     button.textContent = name;

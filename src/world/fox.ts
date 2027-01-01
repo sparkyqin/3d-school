@@ -4,8 +4,8 @@ import { companionRoute, type HomeLayout } from './companionRoute';
 import { collidePlayer } from './collision';
 
 // Assemble coloured surfaces by joint so moving ears, paws and tail stay inexpensive.
-export function companion(scene: T.Scene, girl: T.Group, layout: () => HomeLayout) {
-  const route = companionRoute(layout);
+export function companion(scene: T.Scene, girl: T.Group, layout?: () => HomeLayout) {
+  const route = layout && companionRoute(layout);
   let upstairs = false;
   const fox = new T.Group();
   fox.name = 'orchard-fox';
@@ -86,7 +86,7 @@ export function companion(scene: T.Scene, girl: T.Group, layout: () => HomeLayou
     cheer() {
       joy = 2;
     },
-    tick(dt: number, active: boolean, yaw: number, atClub = false) {
+    tick(dt: number, active: boolean, yaw: number, atClub = false, trail?: T.Vector3) {
       const p = girl.position;
       if (!active) {
         fox.visible = false;
@@ -100,7 +100,7 @@ export function companion(scene: T.Scene, girl: T.Group, layout: () => HomeLayou
         p.z - 1.48 * Math.sin(yaw) + 0.98 * Math.cos(yaw),
       );
       // Interior camera looks along local -Z. Keep the companion in the lower field of view.
-      const home = p.y >= 5.8 && p.z > 196 && p.z < 218 && p.x > 8 && p.x < 40;
+      const home = route && !trail && p.y >= 5.8 && p.z > 196 && p.z < 218 && p.x > 8 && p.x < 40;
       if (!girl.visible && !atClub) {
         dest.set(
           p.x + 0.94 * Math.cos(yaw) - 4.6 * Math.sin(yaw),
@@ -121,7 +121,8 @@ export function companion(scene: T.Scene, girl: T.Group, layout: () => HomeLayou
         }
       }
       if (document.body.classList.contains('feeding-cat')) dest.set(p.x + 2.15, 0, p.z + 0.5);
-      if (home) {
+      if (trail) dest.copy(trail);
+      else if (home) {
         if (atClub) dest.set(Math.max(9.4, p.x - 4.6), 6.08, 214.43);
         route(p, fox.position, dest, dt, !upstairs || !fox.visible);
       } else if (upstairs || !fox.visible || fox.position.distanceToSquared(dest) > 36) {
@@ -132,13 +133,13 @@ export function companion(scene: T.Scene, girl: T.Group, layout: () => HomeLayou
       fox.visible = true;
       delta.subVectors(dest, fox.position);
       delta.y = 0;
-      const speed = Math.min(16, delta.length() * 5),
+      const speed = Math.min(16, delta.length() * (trail ? 1 / Math.max(0.001, dt) : 5)),
         moving = speed > 0.6;
-      fox.position.addScaledVector(delta, Math.min(dt * 5, 1));
-      if (p.y < 0.1) collidePlayer(fox.position);
+      fox.position.addScaledVector(delta, trail ? 1 : Math.min(dt * 5, 1));
+      if (!trail && p.y < 0.1) collidePlayer(fox.position);
       phase += speed * dt * 2.8;
       fox.position.y =
-        (home ? 6.08 : p.y) +
+        (trail ? trail.y : home ? 6.08 : p.y) +
         (joy > 0
           ? 0.41 * Math.abs(Math.sin(joy * Math.PI * 2))
           : moving
