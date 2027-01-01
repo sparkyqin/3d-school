@@ -33,19 +33,21 @@ export function city(scene: T.Scene) {
     b(x, h / 2, z, w, h, d, col);
     k.block(x, z, w, d, h);
   }
-  function building(x: number, z: number, w: number, d: number, n: number, kind = 'school') {
+  function building(x: number, z: number, w: number, d: number, n: number, kind = 'school', raised = 0) {
     const school = kind === 'school',
       glass = kind === 'office',
       step = school ? 3.65 : 3.2,
       H = n * step;
     const col = school ? ivory : glass ? 0x557482 : 0xc7ae92;
-    solid(x, z, w, H, d, col);
+    // Leave the lower storey open for the playable rooms, built in rooms.ts.
+    if (raised) b(x, (H + raised) / 2, z, w, H - raised, d, col);
+    else solid(x, z, w, H, d, col);
     b(x, H + 0.31, z, w + 0.48, 0.62, d + 0.48, school ? brick : stone);
     b(x, H + 0.65, z, w + 0.7, 0.14, d + 0.66, ivory);
     b(x - w * 0.27, H + 1.6, z, w * 0.19, 2.1, d * 0.52, col);
     for (const s of [-1, 1]) {
       const f = z + (s * d) / 2;
-      for (let j = 0; j < n; j++) {
+      for (let j = raised ? 1 : 0; j < n; j++) {
         const y = step * (j + 0.54);
         b(x, y, f, w - 0.7, step * (glass ? 0.91 : 0.59), 0.17, j % 4 === 0 ? 0x405965 : 0x526974);
         b(x, y - step * 0.3, f, w + 0.22, 0.15, 0.56, glass ? metal : milk);
@@ -58,8 +60,16 @@ export function city(scene: T.Scene) {
       const count = Math.ceil(w / (school ? 3.3 : 4.5));
       for (let j = 0; j <= count; j++) {
         let a = x - w / 2 + (w * j) / count;
-        b(a, H / 2, f, H > 65 ? 0.22 : j % 4 ? 0.33 : 1, H, 0.52, glass ? 0xa5b1ae : j % 4 ? ivory : brick);
-        if (school && j < count) b(a + w / count / 2, H / 2, f, 0.09, H, 0.26, milk);
+        b(
+          a,
+          (H + raised) / 2,
+          f,
+          H > 65 ? 0.22 : j % 4 ? 0.33 : 1,
+          H - raised,
+          0.52,
+          glass ? 0xa5b1ae : j % 4 ? ivory : brick,
+        );
+        if (school && j < count) b(a + w / count / 2, (H + raised) / 2, f, 0.09, H - raised, 0.26, milk);
       }
       for (let j = -2; j <= 2; j++)
         b(
@@ -71,7 +81,7 @@ export function city(scene: T.Scene) {
           school ? 1.3 : 0.56,
           glass ? ivory : school ? brick : col,
         );
-      if (school) {
+      if (school && !raised) {
         b(x + w * 0.32, H / 2, f, 5, H + 0.8, 1, brick);
         b(x, 1.6, f + s * 0.18, 5, 3.2, 0.41, metal);
         b(x, 3.4, f + s * 1.24, 7, 0.24, 2.74, ivory);
@@ -82,7 +92,7 @@ export function city(scene: T.Scene) {
   // Three parallel teaching wings and the galleries linking their courtyards.
   for (let i = 0; i < 3; i++) {
     const z = 65 + i * 35;
-    building(-44, z, 72, 14, 5);
+    building(-44, z, 72, 14, 5, 'school', 3.65);
     sign(-44, 4.35, z + 7.42, 6, 1.37, '教学楼  ' + (i + 1), 'GAOXIN   /   0' + (i + 1), 0, '#963d2d');
     for (const x of [-71, -18])
       if (i < 2) {
@@ -96,7 +106,7 @@ export function city(scene: T.Scene) {
   building(-42, 32, 58, 21, 5);
   building(24, 35, 34, 19, 5);
   building(52, 43, 19, 26, 3);
-  building(-16, 171, 40, 23, 2);
+
   building(-58, 177, 33, 13, 3);
   building(-48, -65, 28, 68, 6);
   // Leave an archway from the bridge landing to the northern court.
@@ -108,22 +118,47 @@ export function city(scene: T.Scene) {
   building(25, -66, 13, 63, 5);
   building(93, -41, 91, 26, 8, 'home');
   for (const z of [48, 130]) building(121, z, 35, 58, 23, 'office');
-  building(112, 222, 61, 52, 26, 'office');
-  sign(112, 15, 248.38, 28, 4, '万科金域国际', 'JINYU INTERNATIONAL');
+  building(109, 251, 41, 76, 26, 'office');
+  building(65, 254, 35, 70, 25, 'office');
+  building(119, 89, 30, 22, 19, 'office');
+  sign(65, 12, 218.56, 28, 4, '万科金域国际', 'JINYU INTERNATIONAL', Math.PI);
   sign(121, 6, 18.56, 23, 3, '万科金域国际', 'JINYU INTERNATIONAL', Math.PI);
   for (let j = 0; j < 4; j++) {
-    building(-151, -48 - j * 38, 57, 19, 8, 'home');
+    building(-133 - j * 4, -39 - j * 38, 23, 19, 8, 'home');
+    building(-183 - j * 6, -17 - j * 42, 33, 18, 8, 'home');
     building(208, -85 + j * 78, 31, 52, 14, 'home');
-    building(-70 + j * 43, 228, 32, 22, 7, 'home');
+    for (const z of [216, 254]) building(-98 + j * 37, z, 28, 18, 7, 'home');
     building(-77 + j * 57, -156, 46, 29, 11, 'home');
   }
   for (let j = 0; j < 4; j++) {
-    building(-213, 4 + j * 53, 32, 38, 9 + j, 'office');
+    if (j !== 1) building(-213, 4 + j * 53, 32, 38, 9 + j, 'office');
     building(190 - j * 82, -185, 54, 19, 12, 'home');
   }
   building(-155, 99, 46, 24, 13, 'home');
   building(-149, 164, 55, 19, 12, 'home');
-  sign(-151, 6, -38.15, 19, 3, '枫叶新新家园', 'FENGYE');
+  sign(-133, 5, -29.1, 16, 2.8, '枫叶新新家园', 'FENGYE');
+  sign(93, 5, -27.55, 18, 2.5, '丹轩梓园', 'DANXUAN');
+  for (let j = 0; j < 4; j++) building(-120 - 19 * j, 40 + 10 * j, 18, 16, 7, 'home');
+  sign(-120, 4.75, 31.56, 13, 2.25, '银河科技公寓', 'YINHE', Math.PI);
+  for (let j = 0; j < 3; j++) building(52 + j * 37, -103, 26, 42, 14, 'home');
+  // The grandstand is a narrow strip between the main path and track.
+  for (let j = 0; j < 3; j++) {
+    const z = 117 + j * 6;
+    for (const x of [6.7, 12.4]) for (const dz of [-2.84, 2.84]) solid(x, z + dz, 0.13, 4.3, 0.13, metal);
+    const roof = new T.Mesh(
+      new T.ConeGeometry(4.32, 1.25, 4, 1, false, Math.PI / 4),
+      new T.MeshStandardMaterial({ color: 0xf6f0db, side: T.DoubleSide }),
+    );
+    roof.position.set(9.55, 4.8, z);
+    roof.castShadow = true;
+    scene.add(roof);
+    for (let row = 0; row < 3; row++) {
+      solid(7.6 + row * 1.26, z, 1.24, 1.08 - row * 0.32, 5.8, 0xc9c0b2);
+      for (let seat = 0; seat < 7; seat++)
+        b(7.97 + row * 1.26, 1.15 - row * 0.32, z - 2.37 + seat * 0.79, 0.41, 0.14, 0.63, 0x4288a9);
+    }
+  }
+  for (let j = 0; j < 6; j++) building(-132 + j * 61, 369, 39, 31, 12 + (j % 4), 'home');
   // Metal pickets with masonry bases, separate collision spans at entrances.
   function fence(x: number, z: number, len: number, side = false) {
     const edge = (a: number, y: number, w: number, h: number, d: number, c: number) =>
@@ -236,7 +271,7 @@ export function city(scene: T.Scene) {
     for (let j = -len / 2; j <= len / 2; j += 0.32) b(34 + s * 2.41, 6.56, j, 0.043, 1.12, 0.05, metal);
   }
   sign(31.43, 5.88, 0, 10, 1.2, '高新一小人行天桥', '科技三路', -Math.PI / 2, '#265672');
-  for (const x of [-88, 147])
+  for (const x of [-88, 145.8])
     for (const s of [-1, 1]) {
       solid(x, 10 * s, 0.17, 4, 0.17, metal);
       sign(x, 3.54, 10 * s - s * 0.18, 5.2, 1.1, '科技三路', 'KEJI 3RD RD', s > 0 ? Math.PI : 0, '#235a88');
@@ -276,7 +311,7 @@ export function city(scene: T.Scene) {
   for (let i = -3; i <= 5; i++)
     for (const s of [-1, 1]) {
       const x = i * 26 + 11;
-      if (x > 26 && x < 58) continue;
+      if ((x > 26 && x < 58) || x === -93) continue;
       solid(x, s * 9, 0.15, 6, 0.15, metal);
       b(x, 6, s * 8.3, 0.14, 0.14, 1.55, metal);
       b(x, 5.87, s * 7.57, 0.51, 0.16, 0.88, milk);
@@ -294,10 +329,10 @@ export function city(scene: T.Scene) {
   for (let z = 55; z < 190; z += 9) {
     tree(84, z);
     tree(-86, z);
-    if (z < 151 && z !== 73 && z !== 109 && z !== 145) tree(9, z, 3.7);
+    if (z < 151 && (z < 112 || z > 134) && z !== 73 && z !== 109 && z !== 145) tree(9, z, 3.7);
   }
   for (let x = -80; x < 85; x += 8) tree(x, 190);
-  for (let z = -125; z < 225; z += 10) if (Math.abs(z) > 19) tree(149, z);
+  for (let z = -125; z < 295; z += 10) if (Math.abs(z) > 19) tree(149, z);
   for (let z = 37; z < 190; z += 8) tree(-106, z);
   for (const z of [81, 119]) for (const x of [-65, -29, -10]) tree(x, z, 3.6);
   // Small planting beds along the sides of the main walk.
@@ -324,6 +359,19 @@ export function city(scene: T.Scene) {
           k.leaves.push([x + j * 0.37, 0.35, z, 0.42, 0.27, 0.43, j % 2 ? 0x668239 : 0x48692a]);
       }
     }
+  for (let x = -174; x < -115; x += 9) {
+    if (x >= -162) tree(x, -55, 4);
+    if (x > -162 && x < -128) continue;
+    tree(x, -116, 4);
+  }
+  for (let j = 0; j < 17; j++) {
+    tree(-116 - j * 5, 27 + j * 2.62, 4.6);
+    tree(-116 - j * 5, 58 + j * 2.62, 4.7);
+  }
+  for (let x = -94; x < 34; x += 9) for (const z of [202, 234]) tree(x, z, 4.8);
+  for (let z = 25; z < 190; z += 8) tree(97, z, 5);
+  for (let x = -154; x < 144; x += 10) tree(x, 302);
+  for (let z = 203; z < 287; z += 9) tree(34, z, 4.7);
   branches(scene, trees);
   const leaves = new T.InstancedMesh(
     sprayShape(),
@@ -342,6 +390,7 @@ export function city(scene: T.Scene) {
     leaves.setMatrixAt(i, tmp.matrix);
     leaves.setColorAt(i, new T.Color([0x548147, 0x76994d, 0x889f49, 0x467343][i % 4]));
   }
+  leaves.name = 'season-leaves';
   leaves.castShadow = true;
   scene.add(leaves);
   k.finish();
@@ -352,14 +401,35 @@ export function city(scene: T.Scene) {
     car.rotation.y = i % 2 ? Math.PI : 0;
     return car;
   });
-  return (time: number) =>
+  // One distance per lane. A car already on the crossing clears it first.
+  const positions = cars.map((_, i) => Math.floor(i / 2) * 127 - 254);
+  const speeds = cars.map(() => 6);
+  const crossings = [-115, -85, 148, 178];
+  const near = (x: number) => crossings.find((v) => Math.abs(x - v) <= 1.95);
+  function tick(dt: number, player: T.Vector3, fox: T.Vector3) {
     cars.forEach((car, i) => {
-      const s = i % 2 ? -1 : 1,
-        x = ((time * 6 + Math.floor(i / 2) * 127) % 508) - 254;
-      car.position.set(s > 0 ? x : -x, 0, s * (i % 4 < 2 ? 2 : 5.5));
-      if (car.position.x < -100) {
-        car.position.z += (-100 - car.position.x) * 0.525;
-        car.rotation.y = (s > 0 ? 0 : Math.PI) + 0.484;
-      } else car.rotation.y = s > 0 ? 0 : Math.PI;
+      const s = i % 2 ? -1 : 1;
+      const front = positions[(i + 4) % 8];
+      let free = ((front - positions[i] + 508) % 508) - 7;
+      for (const cx of crossings) {
+        const d = s * cx - positions[i];
+        if (d > 4.8 && [player, fox].some((p) => Math.abs(p.x - cx) < 4.7 && Math.abs(p.z - roadZ(p.x)) < 15))
+          free = Math.min(free, d - 5.1);
+      }
+      speeds[i] = Math.min(6, speeds[i] + dt * 3, Math.sqrt(9 * Math.max(0, free)));
+      positions[i] += Math.min(speeds[i] * dt, Math.max(0, free));
+      if (positions[i] > 254) positions[i] -= 508;
+      const x = s * positions[i];
+      car.position.set(x, 0, roadZ(x) + s * (i % 4 < 2 ? 2 : 5.5));
+      car.rotation.y = (s > 0 ? 0 : Math.PI) + (x < -100 ? 0.484 : 0);
     });
+  }
+  function wait(x: number) {
+    const at = near(x);
+    return at !== undefined && cars.some((car) => Math.abs(car.position.x - at) < 4.85);
+  }
+  return { tick, near, wait };
+}
+export function roadZ(x: number) {
+  return Math.max(0, (-100 - x) * 0.525);
 }

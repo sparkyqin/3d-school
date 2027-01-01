@@ -5,8 +5,8 @@ export function ground(scene: T.Scene) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 3072;
   const c = canvas.getContext('2d')!;
-  c.scale(6, 6);
-  c.translate(256, 204);
+  c.scale(3072 / 560, 3072 / 560);
+  c.translate(280, 210);
   const rect = (x: number, z: number, w: number, h: number, col: string) => {
     c.fillStyle = col;
     c.fillRect(x - w / 2, z - h / 2, w, h);
@@ -20,10 +20,10 @@ export function ground(scene: T.Scene) {
     c.stroke();
     c.setLineDash([]);
   }
-  rect(0, 52, 512, 512, '#869565');
+  rect(0, 70, 560, 560, '#869565');
   rect(-4, 100, 182, 170, '#d4cabb');
   rect(33, -76, 245, 120, '#b5b3a8');
-  rect(123, 129, 78, 228, '#b8b0a2');
+  rect(123, 156, 78, 282, '#b8b0a2');
   rect(-130, 58, 62, 93, '#92996d');
   for (let j = 0; j < 2; j++) {
     const z = 82.5 + j * 35;
@@ -37,13 +37,41 @@ export function ground(scene: T.Scene) {
   }
   for (let j = 0; j < 2; j++)
     path([-2, 61 + j * 2, 11, 58 + j * 2, 24, 63 + j * 2, 65, 60 + j * 2], 1.9, j ? '#729aa9' : '#dd9063');
+  // The patterned courts and the blue curve are visible from the gallery.
+  for (const [x, z, r] of [
+    [-47, 83, 4],
+    [-35, 119, 4],
+    [-54, 118, 5],
+  ]) {
+    for (let j = 0; j < 4; j++) {
+      c.beginPath();
+      c.strokeStyle = '#fff3d1';
+      c.lineWidth = 0.16;
+      c.arc(x, z, r + j * 0.52, 0, Math.PI * 2);
+      c.stroke();
+    }
+  }
+  for (const [r, col] of [
+    [9, '#356594'],
+    [6, '#86c7da'],
+  ] as const) {
+    c.beginPath();
+    c.arc(11, 65, r, Math.PI, Math.PI * 2);
+    c.fillStyle = col;
+    c.fill();
+  }
+  path([-106, 17, -181, 56], 5, '#c6bca8');
+  for (const z of [201, 235, 275]) path([-120, z, 34, z], 4, '#b2ac9f');
+  path([38, 202, 38, 298, 140, 298], 6, '#a8a8a2');
+  for (const x of [-118, -161, 36, 142]) path([x, -15, x, -124], 4, '#b6b4a9');
+  for (let i = 0; i < 25; i++) rect(-100 + 4 * i, 232, 3, 0.14, '#ebe4ce');
   const road = '#646972',
     paint = '#efece1';
   for (const [line, width] of [
-    [[163, -210, 163, 310], 23],
+    [[163, -210, 163, 350], 23],
+    [[-282, 344, -182, 323, 45, 319, 282, 319], 22],
     [[-100, -210, -100, 0], 14],
-    [[-256, 82, -100, 0, 260, 0], 16],
-    [[-256, 280, 260, 280], 24],
+    [[-280, 94.5, -100, 0, 280, 0], 16],
   ] as [number[], number][]) {
     path(line, width + 13, '#c8c4b9');
     path(line, width + 0.65, paint);
@@ -62,7 +90,7 @@ export function ground(scene: T.Scene) {
     rect(x, 0, 26, 19, road);
     for (let i = -7; i <= 7; i++)
       for (const s of [-1, 1]) {
-        rect(x + s * 15, i, 4, 0.48, paint);
+        rect(x + s * 15, i + (x === -100 && s === -1 ? 7.875 : 0), 4, 0.48, paint);
         if (x > 0 || s < 0) rect(x + i * 1.45, s * 13, 0.7, 4, paint);
       }
   }
@@ -110,9 +138,35 @@ export function ground(scene: T.Scene) {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
-  const plane = new T.Mesh(new T.PlaneGeometry(512, 512), new T.MeshStandardMaterial({ map }));
+  // Keep joint widths independent of the overview texture resolution.
+  const pavement = new T.MeshStandardMaterial({ map });
+  pavement.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `
+      #include <map_fragment>
+      vec2 pos = (vMapUv - .5) * vec2(560.,-560.) + vec2(0.,70.);
+      float road = max(0.,(-100.-pos.x)*.525);
+      float edge = abs(pos.y-road);
+      bool plaza = pos.x > -90. && pos.x < 87. && pos.y>15. && pos.y<185.;
+      bool field = pos.x>11. && pos.y>67.;
+      bool sidewalk = edge>8.36 && edge<14.3 && abs(pos.x-163.)>12. && abs(pos.x+100.)>8.;
+      if((plaza&&!field)||sidewalk){
+        vec2 tile=pos*vec2(1.15,2.3);
+        tile.x+=.5*mod(floor(tile.y),2.);
+        vec2 size=fwidth(pos)*vec2(1.15,2.3);
+        vec2 seam=abs(fract(tile)-.5);
+        vec2 line=smoothstep(.481-size*.55,.5+size*.55,seam);
+        float noise=fract(sin(dot(floor(tile),vec2(17.24,47.11)))*3456.32);
+        float fade=1.-smoothstep(.2,1.,max(size.x,size.y));
+        diffuseColor.rgb*=1.+fade*((noise-.5)*.079-.24*max(line.x,line.y));
+      }
+    `,
+    );
+  };
+  const plane = new T.Mesh(new T.PlaneGeometry(560, 560), pavement);
   plane.rotation.x = -Math.PI / 2;
-  plane.position.z = 52;
+  plane.position.z = 70;
   plane.receiveShadow = true;
   scene.add(plane);
 }

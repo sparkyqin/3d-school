@@ -2,18 +2,21 @@ import * as T from 'three';
 import { makeStudent } from '../world/character';
 import { companion } from '../world/fox';
 import { collidePlayer, colliders } from '../world/collision';
-import { city } from './city';
+import { city, roadZ } from './city';
+import { contacts } from '../world/landscape';
 import './street.css';
+import { day } from './day';
+import { wings, roomAt, gymAt } from './rooms';
 
 document.title = '西安高新第一小学 · 科技三路';
 document.body.className = 'gx';
 document.body.innerHTML = `
 <canvas id="street"></canvas>
-<header><button id="map">俯瞰街区</button><strong id="spot"></strong><a href="?kids=1&visit=campus">回故事校园</a></header>
+<header><button id="map">俯瞰街区</button><strong id="spot"></strong><button id="plan"></button></header>
 <div id="pad"><i></i></div>
 <button id="run">跑起来</button>
-<div id="hint"></div><a id="door" hidden></a>
-<section id="points" hidden></section>
+<div id="hint"></div><button id="door" hidden></button><dialog id="sheet"></dialog>
+<section id="points" hidden></section><div id="pin" hidden></div><div id="north" hidden>北</div>
 <footer hidden>按公开地图近似重建 · 路线仅供游戏使用　<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者</a></footer>`;
 const $ = (s: string) => document.querySelector<HTMLElement>(s)!;
 const canvas = $('#street') as HTMLCanvasElement;
@@ -46,23 +49,38 @@ const base = new T.Mesh(new T.PlaneGeometry(1600, 1600), new T.MeshBasicMaterial
 base.rotation.x = -Math.PI / 2;
 base.position.y = -0.16;
 scene.add(base);
-const girl = makeStudent({ ponytails: true, backpack: true, ribbon: true, top: 0xcd373a, bottom: 0x223650 });
+const girl = makeStudent({ ponytails: true, backpack: false, ribbon: true, top: 0xc93b35, bottom: 0x223553 });
 girl.scale.setScalar(0.48);
 scene.add(girl);
 const buddy = companion(scene, girl);
+const shoes = new T.Group(),
+  paws = new T.Group();
+scene.add(shoes, paws);
+contacts(shoes, [
+  [-0.108, 0, 0.027, 0.28, 0.39],
+  [0.108, 0, 0.027, 0.28, 0.39],
+  [0, 0, 0, 0.85, 0.58],
+]);
+contacts(paws, [[0, 0, 0, 0.51, 0.83]]);
+function footShadow(root: T.Group, actor: T.Group, y: number) {
+  root.visible = actor.visible;
+  root.position.copy(actor.position);
+  root.position.y = y + 0.013 + (roomAt(root.position) >= 0 || gymAt(root.position) ? 0.039 : 0);
+  root.rotation.y = actor.rotation.y;
+}
 const p = girl.position,
   trail: T.Vector3[] = [];
 const stops: [string, number, number, number][] = [
   ['科技三路 · 校门', -0.5, 10.7, Math.PI - 0.28],
   ['过街天桥', 34, 0, Math.PI / 2],
-  ['教学楼庭院', -38, 85, 0.3],
+  ['教学楼庭院', -44, 81, 0],
   ['田径场', 35, 161, 0],
   ['篮球场', 62, 113, -0.55],
   ['路北球场', -6, -51, 0],
   ['高新一路', 141, 13, 1.65],
   ['高新二路', -90, -15, -1.65],
   ['万科金域国际', 98, 12.2, -2.43],
-  ['枫叶新新家园', -130, -22, 0.45],
+  ['枫叶新新家园', -130, -21, 0.26],
 ];
 let yaw = 0,
   pitch = 0.15,
@@ -74,21 +92,32 @@ let mx = 0,
 const keys = new Set<string>();
 function visit(i: number) {
   const [, x, z, a] = stops[i];
-  bridge = i === 1;
-  p.set(x, bridge ? 6 : 0, z);
+  go(x, z, a, i === 1 ? 0.32 : i === 0 ? -0.045 : i === 8 ? -0.26 : 0.11, i === 1);
+}
+function go(x: number, z: number, a: number, look: number, onBridge = false) {
+  bridge = onBridge;
+  p.set(x, onBridge ? 6 : 0, z);
   yaw = a;
-  pitch = i === 1 ? 0.32 : i === 0 ? -0.045 : i === 8 ? -0.26 : 0.11;
+  pitch = look;
+  keys.clear();
+  mx = mz = 0;
   girl.rotation.y = a + Math.PI;
   trail.length = 0;
   for (let j = 0; j < 12; j++)
     trail.push(new T.Vector3(x + Math.cos(a) * j * 0.108, p.y, z - Math.sin(a) * j * 0.108));
   buddy.fox.position.copy(trail[11]);
 }
-visit(0);
+const school = day(scene, girl, go);
+const entry = new URLSearchParams(location.search).get('visit');
+if (entry === 'lesson') go(-44, 70, 0, 0.02);
+else if (entry === 'gym') go(-16, 166, Math.PI / 2, 0);
+else if (entry === 'assembly') go(35, 80, 0, -0.33);
+else visit(0);
 function setMap(on: boolean) {
+  if (school.paused) return;
   overview = on;
   document.body.classList.toggle('survey', on);
-  $('#points').hidden = $('footer').hidden = !on;
+  $('#pin').hidden = $('#north').hidden = $('#points').hidden = $('footer').hidden = !on;
   $('#map').textContent = on ? '继续走走' : '俯瞰街区';
   scene.fog = on ? new T.Fog(0xb9d4d6, 310, 480) : fog;
   camera.far = on ? 1200 : 750;
@@ -112,6 +141,11 @@ const pins = stops.map(([name], i) => {
   return btn;
 });
 const keysDown = (e: KeyboardEvent) => {
+  if (school.paused) return;
+  if (e.code === 'KeyE' && !e.repeat && !overview) {
+    school.action()?.[1]();
+    return;
+  }
   if (e.code === 'KeyM' && !e.repeat) setMap(!overview);
   else keys.add(e.code);
 };
@@ -164,7 +198,7 @@ drag(
 drag(
   canvas,
   (x, y) => {
-    if (!overview) {
+    if (!overview && !school.paused) {
       yaw -= x * 0.006;
       pitch = T.MathUtils.clamp(pitch + y * 0.004, -0.52, 1.02);
     }
@@ -195,10 +229,11 @@ function move(dx: number, dz: number) {
   }
   // Approach the steps from the low end. Keep the moving lanes clear.
   if (x >= 36.5 && x < 50.9 && Math.abs(az - 14) < 2.43) return;
-  if (az < 8.54) return;
-  if (z > 0 && x < -100 && z + 0.525 * (x + 100) < 10.1) return;
+  const lane = Math.abs(z - roadZ(x));
+  if (lane < (x < -100 ? 9.4 : 8.54) && (traffic.near(x) === undefined || traffic.wait(x))) return;
+  if (z < 0 && Math.abs(x + 100) < 7.55 && Math.abs(z + 13) > 1.9) return;
   if (Math.abs(x - 163) < 12.1 && Math.abs(az - 13) > 1.9) return;
-  if (x < -171 || x > 180 || z > 256 || z < -127) return;
+  if (x < -171 || x > 180 || z > 306 || z < -127) return;
   p.set(x, 0, z);
   collidePlayer(p);
 }
@@ -224,7 +259,7 @@ function walkers(t: number) {
       v = u < 65 ? u : 130 - u;
     if (i < 6) o.position.set(-2 + i * 0.86, 0, 27 + v);
     else if (i < 12) o.position.set((i % 2 ? 16.4 : 53.6) + (i % 3) * 0.78, 0, 93 + v);
-    else o.position.set(-71 + v, 0, 12.5 + (i % 4));
+    else o.position.set(-71 + v, 0, 12.4 + (i % 4) * 0.8);
     o.rotation.y = (i >= 12 ? Math.PI / 2 : 0) + (u < 65 ? 0 : Math.PI);
     stride(o, Math.sin(t * 7 + i) * 0.52);
     o.visible = overview || o.position.distanceToSquared(p) < 65 * 65;
@@ -238,6 +273,22 @@ const obstructions = colliders.map(
   (c) =>
     new T.Box3(new T.Vector3(c.x0 - 0.18, 0, c.z0 - 0.18), new T.Vector3(c.x1 + 0.18, c.height, c.z1 + 0.18)),
 );
+for (const z of wings) {
+  obstructions.push(
+    new T.Box3(new T.Vector3(-80, 3.45, z - 7.15), new T.Vector3(-8, 19, z + 7.15)),
+    new T.Box3(new T.Vector3(-48, 2.8, z + 6.8), new T.Vector3(-40, 3.4, z + 8.7)),
+  );
+}
+for (const z of [82.5, 117.5])
+  for (const x of [-71, -18])
+    obstructions.push(
+      new T.Box3(new T.Vector3(x - 1.85, 3.35, z - 10.5), new T.Vector3(x + 1.85, 16, z + 10.5)),
+    );
+obstructions.push(
+  new T.Box3(new T.Vector3(-10, 4, -43.5), new T.Vector3(-3, 22, -28.5)),
+  new T.Box3(new T.Vector3(-36, 7.4, 159), new T.Vector3(4, 8.5, 183)),
+);
+obstructions.push(new T.Box3(new T.Vector3(6.2, 3.9, 113.6), new T.Vector3(12.9, 5.9, 132.4)));
 obstructions.push(new T.Box3(new T.Vector3(31.4, 5.3, -16.6), new T.Vector3(36.6, 7.25, 16.6)));
 for (const s of [-1, 1])
   for (let i = 0; i < 36; i++)
@@ -250,10 +301,17 @@ for (const s of [-1, 1])
 function view() {
   if (overview) {
     girl.visible = true;
-    const h = Math.max(261, 194 / camera.aspect);
+    const h = Math.max(
+      264,
+      2.03 * Math.max(Math.abs(p.z - 58), Math.abs(p.x) / camera.aspect),
+      194 / camera.aspect,
+    );
     camera.position.set(0, h, 90);
     camera.lookAt(0, 0, 58);
     camera.updateMatrixWorld();
+    const here = target.copy(p).project(camera);
+    $('#pin').style.left = 50 + 50 * here.x + '%';
+    $('#pin').style.top = 50 - 50 * here.y + '%';
     if (innerWidth > 670) {
       const order = [3, 5, 4, 9, 8, 0, 6, 2, 7, 1];
       for (let i = 0; i < stops.length; i++) {
@@ -274,11 +332,17 @@ function view() {
     }
     return;
   }
+  if (school.raising) {
+    girl.visible = false;
+    camera.position.set(35, 1.54, 80);
+    camera.lookAt(36, 5.02, 71);
+    return;
+  }
   target.copy(p);
   target.y += 1.39;
   ray.origin.copy(target);
   ray.direction.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-  let d = bridge ? 3.45 : 5.4;
+  let d = roomAt(p) >= 0 ? 0 : bridge ? 3.45 : 5.4;
   for (const b of obstructions) if (ray.intersectBox(b, hit)) d = Math.min(d, hit.distanceTo(target) - 0.2);
   if (ray.direction.y < 0) d = Math.min(d, (target.y - 0.23) / -ray.direction.y);
   girl.visible = d > 0.95;
@@ -287,53 +351,56 @@ function view() {
   camera.rotation.set(-pitch - (girl.visible ? 0.105 : 0), yaw, 0, 'YXZ');
 }
 const hint = $('#hint'),
-  door = $('#door') as HTMLAnchorElement;
+  door = $('#door') as HTMLButtonElement;
+door.onclick = () => school.action()?.[1]();
+
 function info() {
   const { x, z } = p;
-  const place = overview
-    ? '西安高新第一小学'
-    : x < -106 && z < -15
-      ? '枫叶新新家园'
-      : x > 93 && x < 144 && z > 10
-        ? '万科金域国际'
-        : Math.abs(x + 100) < 13 && z < 0
-          ? '高新二路'
-          : bridge
-            ? '高新一小人行天桥'
-            : z < -21
-              ? '科技三路北侧'
-              : x > 99
-                ? '高新一路街区'
-                : z < 20
-                  ? '科技三路'
-                  : z > 194
-                    ? '南侧街区'
-                    : x > 58
-                      ? '篮球场'
-                      : x > 12 && z > 64
-                        ? '田径场'
-                        : z < 56
-                          ? '西安高新第一小学'
-                          : x < -6
-                            ? '教学楼庭院'
-                            : '校园主路';
-  if ($('#spot').textContent !== place) $('#spot').textContent = place;
-  const nearClass = x < -7 && x > -84 && z > 55 && z < 155;
-  const toGym = x > -39 && x < 6 && z > 155 && z < 189;
-  const nearGate = Math.abs(x) < 9 && z > 20 && z < 34;
-  const label = nearClass ? '进教室上课' : toGym ? '去体育馆' : nearGate ? '去升旗广场' : '';
-  door.hidden = !label;
-  if (label && door.textContent !== label) {
-    door.textContent = label;
-    door.href = '?kids=1&visit=' + (nearClass ? 'lesson' : toGym ? 'gym' : 'assembly');
+  function locationName() {
+    if (overview) return '西安高新第一小学';
+    if (bridge) return '高新一小人行天桥';
+    if (roomAt(p) >= 0) return roomAt(p) + 1 + ' 号楼 · 教室';
+    if (gymAt(p)) return '体育馆';
+    if (z > 284) return '科技四路北侧';
+    if (Math.abs(x - 163) < 22) return '高新一路';
+    if (Math.abs(x + 100) < 13 && z < 0) return '高新二路';
+    if (Math.abs(z - roadZ(x)) < 17) return '科技三路';
+    if (x > 40 && z < -21 && x < 146) return '丹轩梓园';
+    if (x < -106 && z < -15) return '枫叶新新家园';
+    if (x < -105 && z > 31 && z < 88) return '银河科技公寓';
+    if ((x > 90 && x < 144 && z > 10) || (x > 40 && z > 202)) return '万科金域国际';
+    if (z < -21) return '科技三路北侧';
+    if (z > 194) return '南侧街区';
+    if (x < -90 || (x < -74 && z < 58)) return '校园西侧';
+    if (x > 88) return '高新一路街区';
+    if (x > 58 && z > 75 && z < 173) return '篮球场';
+    if (x > 12 && z > 64) return '田径场';
+    if (x < -6 && z > 55 && z < 154) return '教学楼庭院';
+    return z < 56 ? '西安高新第一小学' : '校园主路';
   }
-  const text = bridge
-    ? '沿桥面过街，两端向东下楼'
-    : Math.abs(z) < 20 && x < 66 && x > -25
-      ? '天桥楼梯在桥东侧 · 可从两端上桥'
-      : z > 55 && z < 150 && x >= -6 && x < 12
-        ? '往教学楼走，进入课堂'
-        : '';
+  const place = locationName();
+  if ($('#spot').textContent !== place) $('#spot').textContent = place;
+  const label = school.paused ? '' : school.action()?.[0] || '';
+  if (door.hidden === !!label) door.hidden = !label;
+  if (door.textContent !== label) door.textContent = label;
+  const cross = traffic.near(x) !== undefined && Math.abs(z - roadZ(x)) < 14;
+  const text = cross
+    ? traffic.wait(x)
+      ? '等车辆通过再过街'
+      : '沿斑马线过街'
+    : label
+      ? ''
+      : school.raising
+        ? '升旗仪式 · 行注目礼'
+        : bridge
+          ? '沿桥面过街，两端向东下楼'
+          : Math.abs(z) < 20 && x < 66 && x > -25
+            ? '向校门走进校园 · 右上角查看课表'
+            : Math.abs(x + 44) < 10 && wings.some((a) => z > a + 7 && z < a + 19)
+              ? '穿过敞开的门，走进教室'
+              : z > 55 && z < 150 && x >= -6 && x < 12
+                ? '教学楼和田径场分列道路两侧'
+                : '';
   if (text !== hint.textContent) hint.textContent = text;
 }
 let t = 0,
@@ -341,10 +408,17 @@ let t = 0,
   phase = 0;
 const old = new T.Vector3();
 function frame(now: number) {
-  const dt = Math.min(0.06, (now - last) * 0.001);
+  const dt = Math.max(0, Math.min(0.06, (now - last) * 0.001));
   last = now;
   t += dt;
-  if (!overview) {
+  school.tick(t, dt);
+  if (school.paused) {
+    keys.clear();
+    mx = mz = 0;
+  }
+  if ($('#plan').hidden !== school.raising)
+    $('#run').hidden = $('#map').hidden = $('#pad').hidden = $('#plan').hidden = school.raising;
+  if (!overview && !school.paused) {
     yaw += dt * 2 * (+keys.has('ArrowLeft') - +keys.has('ArrowRight'));
     let x = mx + (+keys.has('KeyD') - +keys.has('KeyA')),
       z = mz + (+keys.has('KeyS') - +keys.has('KeyW')) + (+keys.has('ArrowDown') - +keys.has('ArrowUp'));
@@ -371,15 +445,19 @@ function frame(now: number) {
       trail.length = n + 1;
     }
     stride(girl, dist > 0.001 ? Math.sin(phase) * 0.61 : 0);
+  }
+  if (!overview) {
     buddy.tick(dt, true, yaw, false, trail[trail.length - 1]);
     buddy.fox.scale.setScalar(0.53);
     sun.target.position.copy(p);
     sun.position.set(p.x - 45, 104, p.z + 56);
-    info();
   }
-  traffic(t);
+  info();
+  traffic.tick(dt, p, buddy.fox.position);
   walkers(t);
   view();
+  footShadow(shoes, girl, p.y);
+  footShadow(paws, buddy.fox, trail[trail.length - 1].y);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -391,6 +469,9 @@ if (location.hash === '#debug')
     visit,
     move,
     buddy,
+    school,
+    renderer,
+    go,
     get bridge() {
       return bridge;
     },
